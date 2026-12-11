@@ -1,0 +1,872 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/ornaments.dart';
+import '../../core/widgets/royal_scaffold.dart';
+import '../engine/chess_engine.dart';
+import '../engine/engine_runner.dart';
+import 'chess_board.dart';
+import 'chess_clock.dart';
+import 'chess_position.dart';
+
+/// Eine Partie: lokal zu zweit oder gegen den Computer.
+class GamePage extends StatefulWidget {
+  const GamePage({
+    super.key,
+    this.computerLevel,
+    this.humanColor = PieceColor.white,
+    this.thinkTime = ThinkTime.normal,
+    this.timeControl,
+    this.chess960 = false,
+  });
+
+  /// null = lokales Spiel zu zweit.
+  final EngineLevel? computerLevel;
+
+  /// Farbe des Menschen bei einer Partie gegen den Computer.
+  final PieceColor humanColor;
+
+  /// Bedenkzeit des Computers.
+  final ThinkTime thinkTime;
+
+  /// Schachuhr; null = ohne Uhr.
+  final TimeControl? timeControl;
+
+  /// Chess960 (zufällige Startstellung).
+  final bool chess960;
+
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> {
+  late ChessGame _game;
+  ChessClock? _clock;
+  Timer? _ticker;
+  int? _number960;
+  int? _selected;
+  late bool _flipped = widget.humanColor == PieceColor.black;
+  final _moveScroll = ScrollController();
+  // Rechnet im Hintergrund (Web Worker / Isolate), damit nichts ruckelt.
+  final _engine = EngineRunner();
+
+  /// Wird bei jedem Abbruch hochgezählt; alte Rechnungen werden verworfen.
+  int _searchId = 0;
+  bool _thinking = false;
+
+  ChessPosition get _position => _game.position;
+  bool get _vsComputer => widget.computerLevel != null;
+  bool get _computerToMove =>
+      _vsComputer && _position.sideToMove != widget.humanColor;
+  bool get _paused => _clock?.isPaused ?? false;
+  bool get _canInteract =>
+      _game.outcome == null && !_thinking && !_computerToMove && !_paused;
+
+  @override
+  void initState() {
+    super.initState();
+    _setupGame();
+    if (_computerToMove) _startComputer();
+  }
+
+  void _setupGame() {
+    if (widget.chess960) {
+      _number960 = Random().nextInt(960);
+      _game = ChessGame(ChessPosition.chess960(_number960!));
+    } else {
+      _game = ChessGame();
+    }
+    _ticker?.cancel();
+    _clock = null;
+    final tc = widget.timeControl;
+    if (tc != null) {
+      _clock = ChessClock(tc);
+      _ticker = Timer.periodic(const Duration(milliseconds: 100), _tick);
+    }
+  }
+
+  void _tick(Timer _) {
+    final clock = _clock;
+    if (clock == null || !mounted) return;
+    if (!clock.isRunning) return;
+    final flagged = clock.flagged;
+    if (flagged != null && _game.outcome == null) {
+      _cancelComputer();
+      _game.flag(flagged);
+      clock.stop();
+      setState(() => _selected = null);
+      _showGameOver(_game.outcome!);
+      return;
+    }
+    setState(() {}); // Anzeige aktualisieren
+  }
+
+  /// Uhr nach einem Zug weiterschalten.
+  void _clockAfterMove() {
+    final clock = _clock;
+    if (clock == null) return;
+    if (_game.outcome != null) {
+      clock.stop();
+      return;
+    }
+    final mover = _position.sideToMove.opposite;
+    if (_game.moves.length == 1) {
+      // Der erste Zug von Weiß kostet keine Zeit; jetzt startet Schwarz.
+      clock.start(_position.sideToMove);
+    } else {
+      clock.onMove(mover);
+    }
+  }
+
+  void _togglePause() {
+    final clock = _clock;
+    if (clock == null) return;
+    setState(() {
+      if (clock.isPaused) {
+        clock.resume();
+      } else {
+        clock.pause();
+        _selected = null;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchId++;
+    _engine.dispose();
+    _ticker?.cancel();
+    _moveScroll.dispose();
+    super.dispose();
+  }
+
+  void _onSquareTap(int sq) {
+    if (!_canInteract) return;
+    final piece = _position.pieceAt(sq);
+    if (_selected != null && _position.isLegal(_selected!, sq)) {
+      _tryMove(_selected!, sq);
+      return;
+    }
+    setState(() {
+      if (piece != null &&
+          piece.color == _position.sideToMove &&
+          _selected != sq) {
+        _selected = sq;
+      } else {
+        _selected = null;
+      }
+    });
+  }
+
+  void _onDragStart(int sq) => setState(() => _selected = sq);
+
+  Future<void> _tryMove(int from, int to) async {
+    if (!_canInteract) return;
+    PieceType? promotion;
+    if (_position.isPromotion(from, to)) {
+      promotion = await _askPromotion(_position.sideToMove);
+      if (promotion == null) {
+        setState(() => _selected = null); // abgebrochen
+        return;
+      }
+    }
+    setState(() {
+      _game.play(from, to, promotion: promotion);
+      _selected = null;
+    });
+    _afterMove();
+  }
+
+  void _afterMove() {
+    _clockAfterMove();
+    _scrollMovesToEnd();
+    final outcome = _game.outcome;
+    if (outcome != null) {
+      if (mounted) _showGameOver(outcome);
+    } else if (_computerToMove) {
+      _startComputer();
+    }
+  }
+
+  Future<void> _startComputer() async {
+    final id = ++_searchId;
+    setState(() => _thinking = true);
+    bool cancelled() => id != _searchId || !mounted;
+    // Mit Uhr: etwa 1/30 der Restzeit plus den Großteil des Inkrements.
+    int? budget;
+    final clock = _clock;
+    if (clock != null) {
+      final left = clock.timeLeft(_position.sideToMove);
+      budget = left ~/ 30 + (clock.control.incrementSeconds * 800);
+      if (budget > left ~/ 3) budget = left ~/ 3;
+    }
+    final minDelay = clock == null ? 500 : min(300, (budget ?? 300) ~/ 2);
+    final results = await Future.wait([
+      _engine.findMove(_position, widget.computerLevel!,
+          history: _game.positions,
+          thinkTime: widget.thinkTime,
+          maxTimeMs: budget),
+      // Kurze Mindest-Bedenkzeit, damit der Zug nicht „aus dem Nichts“ kommt.
+      Future<void>.delayed(Duration(milliseconds: minDelay)),
+    ]);
+    if (cancelled()) return;
+    final result = results.first as EngineResult?;
+    setState(() {
+      _thinking = false;
+      if (result != null) {
+        _game.play(result.move.from, result.move.to,
+            promotion: result.move.promotion);
+      }
+    });
+    _afterMove();
+  }
+
+  void _cancelComputer() {
+    _searchId++;
+    _engine.cancel();
+    _thinking = false;
+  }
+
+  void _scrollMovesToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_moveScroll.hasClients) {
+        _moveScroll.animateTo(_moveScroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut);
+      }
+    });
+  }
+
+  Future<PieceType?> _askPromotion(PieceColor color) {
+    return showDialog<PieceType>(
+      context: context,
+      builder: (context) => _RoyalDialog(
+        title: 'Bauernumwandlung',
+        subtitle: 'Wähle die neue Figur',
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final t in const [
+                PieceType.queen,
+                PieceType.rook,
+                PieceType.bishop,
+                PieceType.knight,
+              ])
+                Padding(
+                  padding: const EdgeInsets.all(5),
+                  child: Material(
+                    color: AppColors.lightSquare,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      key: Key('promote_${t.name}'),
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => Navigator.of(context).pop(t),
+                      child: SizedBox(
+                        width: 62,
+                        height: 62,
+                        child: PieceView(Piece(t, color), size: 62),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showGameOver(GameOutcome outcome) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => _RoyalDialog(
+        title: outcome.winner == null || !_vsComputer
+            ? outcome.title
+            : outcome.winner == widget.humanColor
+                ? 'Du gewinnst!'
+                : 'Der Computer gewinnt',
+        subtitle: outcome.reason.label,
+        children: [
+          Text(outcome.result,
+              key: const Key('game_result_text'),
+              style: AppText.display(34, color: AppColors.gold)),
+          const SizedBox(height: 22),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              _ActionChip(
+                key: const Key('dialog_view_board'),
+                icon: Icons.visibility_outlined,
+                label: 'Brett ansehen',
+                onTap: () => Navigator.of(context).pop(),
+              ),
+              _ActionChip(
+                key: const Key('dialog_new_game'),
+                icon: Icons.refresh,
+                label: 'Neue Partie',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _newGame();
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _undo() {
+    if (!_game.canUndo) return;
+    setState(() {
+      if (_thinking) {
+        // Computer rechnet noch: eigenen letzten Zug zurücknehmen.
+        _cancelComputer();
+        _game.undo();
+      } else {
+        _game.undo();
+        // Gegen den Computer bis zum eigenen Zug zurückgehen.
+        if (_vsComputer && _computerToMove && _game.canUndo) _game.undo();
+      }
+      _selected = null;
+      // Uhr: Die Restzeiten bleiben, es läuft die Seite am Zug.
+      final clock = _clock;
+      if (clock != null) {
+        if (_game.moves.isEmpty) {
+          clock.stop();
+        } else {
+          clock.start(_position.sideToMove);
+        }
+      }
+    });
+    if (_computerToMove) _startComputer();
+  }
+
+  void _newGame() {
+    setState(() {
+      _cancelComputer();
+      _setupGame();
+      _selected = null;
+    });
+    if (_computerToMove) _startComputer();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final outcome = _game.outcome;
+    final level = widget.computerLevel;
+    final topColor = _flipped ? PieceColor.white : PieceColor.black;
+    final bottomColor = topColor.opposite;
+
+    Widget strip(PieceColor color) => _PlayerStrip(
+          color: color,
+          isComputer: _vsComputer && color != widget.humanColor,
+          isHuman: _vsComputer && color == widget.humanColor,
+          level: level,
+          active: outcome == null && _position.sideToMove == color,
+          thinking: _thinking && _position.sideToMove == color,
+          clockMs: _clock?.timeLeft(color),
+          clockRunning: _clock?.running == color && !_paused,
+          clockLow: _clock?.isLow(color) ?? false,
+        );
+
+    final modeParts = [
+      if (widget.chess960) 'Chess960 · Nr. $_number960',
+      widget.timeControl?.longLabel ?? 'Ohne Uhr',
+    ];
+
+    return RoyalScaffold(
+      appBar: AppBar(
+        title: Text(_vsComputer ? 'Gegen den Computer' : 'Lokales Spiel',
+            style: AppText.display(22)),
+        centerTitle: true,
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          // Brett so groß wie möglich, aber Platz für Status und Buttons lassen.
+          final boardSize =
+              (c.maxHeight - 300).clamp(260.0, c.maxWidth - 32).toDouble();
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+            child: Column(
+              children: [
+                _StatusBar(
+                  side: _position.sideToMove,
+                  inCheck: _position.isInCheck(_position.sideToMove),
+                  moveNumber: _position.fullmoveNumber,
+                  outcome: outcome,
+                  thinking: _thinking,
+                  vsComputer: _vsComputer,
+                  humanColor: widget.humanColor,
+                ),
+                const SizedBox(height: 4),
+                Text(modeParts.join(' · '),
+                    key: const Key('mode_text'),
+                    style: const TextStyle(
+                        color: AppColors.textMuted, fontSize: 13)),
+                const SizedBox(height: 10),
+                SizedBox(width: boardSize, child: strip(topColor)),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: boardSize,
+                  child: Stack(
+                    children: [
+                      ChessBoard(
+                        key: const Key('chess_board'),
+                        position: _position,
+                        selected: _selected,
+                        lastMove: _game.lastMove?.move,
+                        flipped: _flipped,
+                        interactive: _canInteract,
+                        onSquareTap: _onSquareTap,
+                        onDragStart: _onDragStart,
+                        onDrop: _tryMove,
+                      ),
+                      if (_paused)
+                        Positioned.fill(
+                          child: GestureDetector(
+                            onTap: _togglePause,
+                            child: Container(
+                              key: const Key('pause_overlay'),
+                              decoration: BoxDecoration(
+                                color: AppColors.background
+                                    .withValues(alpha: 0.82),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              alignment: Alignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.pause_circle_outline,
+                                      color: AppColors.gold, size: 56),
+                                  const SizedBox(height: 10),
+                                  Text('Pausiert',
+                                      style: AppText.display(28)),
+                                  const SizedBox(height: 4),
+                                  const Text('Tippen zum Fortsetzen',
+                                      style: TextStyle(
+                                          color: AppColors.textMuted)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(width: boardSize, child: strip(bottomColor)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: boardSize,
+                  child: _MoveList(
+                    moves: _game.moves,
+                    controller: _moveScroll,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _ActionChip(
+                      key: const Key('undo_button'),
+                      icon: Icons.undo,
+                      label: 'Zurück',
+                      onTap: _game.canUndo ? _undo : null,
+                    ),
+                    if (_clock != null && !_vsComputer)
+                      _ActionChip(
+                        key: const Key('pause_button'),
+                        icon: _paused ? Icons.play_arrow : Icons.pause,
+                        label: _paused ? 'Weiter' : 'Pause',
+                        onTap: outcome == null && (_clock!.running != null)
+                            ? _togglePause
+                            : null,
+                      ),
+                    _ActionChip(
+                      key: const Key('flip_button'),
+                      icon: Icons.swap_vert,
+                      label: 'Brett drehen',
+                      onTap: () => setState(() => _flipped = !_flipped),
+                    ),
+                    _ActionChip(
+                      key: const Key('new_game_button'),
+                      icon: Icons.refresh,
+                      label: 'Neue Partie',
+                      onTap: _newGame,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Spielerzeile über/unter dem Brett. Der Computer ist klar gekennzeichnet.
+class _PlayerStrip extends StatelessWidget {
+  const _PlayerStrip({
+    required this.color,
+    required this.isComputer,
+    required this.isHuman,
+    required this.level,
+    required this.active,
+    required this.thinking,
+    this.clockMs,
+    this.clockRunning = false,
+    this.clockLow = false,
+  });
+
+  final int? clockMs;
+  final bool clockRunning;
+  final bool clockLow;
+  final PieceColor color;
+  final bool isComputer;
+  final bool isHuman;
+  final EngineLevel? level;
+  final bool active;
+  final bool thinking;
+
+  @override
+  Widget build(BuildContext context) {
+    final white = color == PieceColor.white;
+    final name = isComputer
+        ? 'Computer'
+        : isHuman
+            ? 'Du'
+            : color.label;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: active ? AppColors.surfaceHigh : AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.gold.withValues(alpha: active ? 0.6 : 0.15),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: white ? const Color(0xFFFBF7EE) : const Color(0xFF1B1A1F),
+              border: Border.all(color: AppColors.gold, width: 1.5),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Icon(
+            isComputer ? Icons.smart_toy_outlined : Icons.person_outline,
+            size: 20,
+            color: AppColors.gold,
+          ),
+          const SizedBox(width: 6),
+          Text(name,
+              key: isComputer ? const Key('computer_label') : null,
+              style: const TextStyle(
+                  color: AppColors.text,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15)),
+          if (isComputer && level != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.gold.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'Stufe ${level!.number} · ${level!.name}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (thinking)
+            const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: AppColors.gold),
+            ),
+          if (clockMs != null) ...[
+            const SizedBox(width: 10),
+            _ClockFace(
+              key: Key('clock_${color.name}'),
+              ms: clockMs!,
+              running: clockRunning,
+              low: clockLow,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Anzeige der Restzeit. Läuft = hell hervorgehoben, wenig Zeit = rot.
+class _ClockFace extends StatelessWidget {
+  const _ClockFace(
+      {super.key, required this.ms, required this.running, required this.low});
+
+  final int ms;
+  final bool running;
+  final bool low;
+
+  @override
+  Widget build(BuildContext context) {
+    const warn = Color(0xFFE0452F);
+    final bg = low && running
+        ? warn
+        : running
+            ? AppColors.text
+            : AppColors.surfaceLow;
+    final fg = low && running
+        ? Colors.white
+        : running
+            ? AppColors.background
+            : low
+                ? const Color(0xFFE8705C)
+                : AppColors.textMuted;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        ChessClock.format(ms),
+        style: TextStyle(
+          color: fg,
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// Zugliste in Notation, z. B. „1. e4 e5 2. Sf3“.
+class _MoveList extends StatelessWidget {
+  const _MoveList({required this.moves, required this.controller});
+
+  final List<PlayedMove> moves;
+  final ScrollController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 42,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.25)),
+      ),
+      alignment: Alignment.centerLeft,
+      child: moves.isEmpty
+          ? const Text('Tippe eine Figur an oder ziehe sie.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 14))
+          : SingleChildScrollView(
+              controller: controller,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < moves.length; i++) ...[
+                    if (i.isEven)
+                      Padding(
+                        padding: EdgeInsets.only(left: i == 0 ? 0 : 10),
+                        child: Text('${i ~/ 2 + 1}.',
+                            style: const TextStyle(
+                                color: AppColors.textMuted, fontSize: 14)),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(
+                        moves[i].notation,
+                        style: TextStyle(
+                          color: i == moves.length - 1
+                              ? AppColors.gold
+                              : AppColors.text,
+                          fontSize: 15,
+                          fontWeight: i == moves.length - 1
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _StatusBar extends StatelessWidget {
+  const _StatusBar({
+    required this.side,
+    required this.inCheck,
+    required this.moveNumber,
+    required this.outcome,
+    required this.thinking,
+    required this.vsComputer,
+    required this.humanColor,
+  });
+
+  final PieceColor side;
+  final bool inCheck;
+  final int moveNumber;
+  final GameOutcome? outcome;
+  final bool thinking;
+  final bool vsComputer;
+  final PieceColor humanColor;
+
+  @override
+  Widget build(BuildContext context) {
+    if (outcome != null) {
+      return Text(
+        '${outcome!.title} · ${outcome!.reason.label}',
+        key: const Key('turn_text'),
+        textAlign: TextAlign.center,
+        style: AppText.display(20, color: AppColors.gold),
+      );
+    }
+    final white = side == PieceColor.white;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: white ? const Color(0xFFFBF7EE) : const Color(0xFF1B1A1F),
+            border: Border.all(color: AppColors.gold, width: 1.5),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          !vsComputer
+              ? '${side.label} am Zug'
+              : side == humanColor
+                  ? 'Du bist am Zug'
+                  : 'Computer denkt nach …',
+          key: const Key('turn_text'),
+          style: AppText.display(20),
+        ),
+        if (inCheck) ...[
+          const SizedBox(width: 10),
+          Text('Schach!',
+              style: AppText.display(20, color: const Color(0xFFE8705C))),
+        ],
+        const SizedBox(width: 14),
+        Text('Zug $moveNumber',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 14)),
+      ],
+    );
+  }
+}
+
+/// Dialog im Royal-Luxury-Stil.
+class _RoyalDialog extends StatelessWidget {
+  const _RoyalDialog(
+      {required this.title, required this.subtitle, required this.children});
+
+  final String title;
+  final String subtitle;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: AppColors.gold.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CrownMark(size: 26),
+            const SizedBox(height: 12),
+            Text(title,
+                textAlign: TextAlign.center, style: AppText.display(26)),
+            const SizedBox(height: 6),
+            Text(subtitle,
+                textAlign: TextAlign.center,
+                style:
+                    const TextStyle(color: AppColors.textMuted, fontSize: 15)),
+            const SizedBox(height: 20),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionChip extends StatelessWidget {
+  const _ActionChip(
+      {super.key, required this.icon, required this.label, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Opacity(
+      opacity: enabled ? 1 : 0.4,
+      child: Material(
+        color: AppColors.surfaceHigh,
+        shape: StadiumBorder(
+          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.45)),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: AppColors.gold),
+                const SizedBox(width: 8),
+                Text(label,
+                    style: const TextStyle(
+                        color: AppColors.text, fontWeight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

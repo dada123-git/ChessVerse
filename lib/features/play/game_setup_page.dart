@@ -1,0 +1,916 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/gold_button.dart';
+import '../../core/widgets/luxury_card.dart';
+import '../../core/widgets/royal_scaffold.dart';
+import '../board/chess_clock.dart';
+import '../board/chess_position.dart';
+import '../board/game_page.dart';
+import '../engine/chess_engine.dart';
+
+/// Gegen wen gespielt wird.
+enum Opponent { computer, local }
+
+enum _ColorChoice { white, random, black }
+
+/// Neue Partie einrichten – klar in Schritten:
+/// 1. Gegner, 2. (nur Computer) Stärke und Farbe, 3. Zeit, dazu dezent
+/// die Variante. Unten stehen eine Zusammenfassung und der Start-Button.
+/// Alle Optionen bleiben erhalten; seltene liegen hinter „Mehr …“.
+class GameSetupPage extends StatefulWidget {
+  const GameSetupPage({
+    super.key,
+    this.opponent = Opponent.computer,
+    this.chess960 = false,
+  });
+
+  /// Vorauswahl des Gegners.
+  final Opponent opponent;
+
+  /// Chess960 vorauswählen (z. B. aus „Schachvarianten“).
+  final bool chess960;
+
+  @override
+  State<GameSetupPage> createState() => _GameSetupPageState();
+}
+
+class _GameSetupPageState extends State<GameSetupPage> {
+  late Opponent _opponent = widget.opponent;
+  int _level = 3;
+  _ColorChoice _color = _ColorChoice.white;
+  ThinkTime _thinkTime = ThinkTime.normal;
+  late bool _chess960 = widget.chess960;
+
+  /// null = ohne Uhr
+  TimeControl? _timeControl;
+  bool _custom = false;
+  bool _showMoreTimes = false;
+  bool _showAdvanced = false;
+  int _customMinutes = 10;
+  int _customIncrement = 5;
+
+  /// Die beliebtesten Zeiten als große Kacheln.
+  static const _mainTimes = [
+    TimeControl(180, 2),
+    TimeControl(600, 0),
+    TimeControl(1800, 0),
+  ];
+
+  static const _minuteSteps = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+  static const _incrementSteps = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];
+
+  bool get _vsComputer => _opponent == Opponent.computer;
+  EngineLevel get _engineLevel => EngineLevel.all[_level - 1];
+
+  TimeControl? get _effectiveTc => _custom
+      ? TimeControl(_customMinutes * 60, _customIncrement)
+      : _timeControl;
+
+  void _start() {
+    final PieceColor human = switch (_color) {
+      _ColorChoice.white => PieceColor.white,
+      _ColorChoice.black => PieceColor.black,
+      _ColorChoice.random =>
+        Random().nextBool() ? PieceColor.white : PieceColor.black,
+    };
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => GamePage(
+        computerLevel: _vsComputer ? _engineLevel : null,
+        humanColor: human,
+        thinkTime: _thinkTime,
+        timeControl: _effectiveTc,
+        chess960: _chess960,
+      ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var step = 1;
+    return RoyalScaffold(
+      appBar: AppBar(
+        title: Text('Neue Partie', style: AppText.display(22)),
+        centerTitle: true,
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _StepTitle(step++, 'Gegen wen spielst du?'),
+                ..._opponentStep(),
+                if (_vsComputer) ...[
+                  const SizedBox(height: 26),
+                  _StepTitle(step++, 'Wie stark ist der Computer?'),
+                  _LevelPicker(
+                    level: _engineLevel,
+                    onChanged: (n) => setState(() => _level = n),
+                  ),
+                  const SizedBox(height: 14),
+                  const _SmallLabel('Deine Farbe'),
+                  const SizedBox(height: 8),
+                  _ColorPicker(
+                    value: _color,
+                    onChanged: (c) => setState(() => _color = c),
+                  ),
+                ],
+                const SizedBox(height: 26),
+                _StepTitle(step++, 'Wie viel Zeit?'),
+                ..._timeStep(),
+                const SizedBox(height: 18),
+                _VariantSwitch(
+                  value: _chess960,
+                  onChanged: (v) => setState(() => _chess960 = v),
+                ),
+                if (_vsComputer) ...[
+                  const SizedBox(height: 8),
+                  _ExpandRow(
+                    key: const Key('more_settings'),
+                    label: 'Weitere Einstellungen',
+                    open: _showAdvanced,
+                    onTap: () =>
+                        setState(() => _showAdvanced = !_showAdvanced),
+                  ),
+                  if (_showAdvanced) ...[
+                    const SizedBox(height: 8),
+                    const _SmallLabel('Rechenzeit des Computers pro Zug'),
+                    const SizedBox(height: 4),
+                    const Text(
+                        'Mehr Rechenzeit macht ihn ab Stufe 5 spürbar stärker. '
+                        'Mit Schachuhr richtet er sich zusätzlich nach der Uhr.',
+                        style: TextStyle(
+                            color: AppColors.textMuted, fontSize: 13)),
+                    const SizedBox(height: 8),
+                    _Segmented<ThinkTime>(
+                      values: ThinkTime.values,
+                      selected: _thinkTime,
+                      label: (t) => t.label,
+                      keyOf: (t) => Key('think_${t.name}'),
+                      onChanged: (t) => setState(() => _thinkTime = t),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+          _SummaryBar(
+            summary: _summary(),
+            onStart: _start,
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _summary() {
+    final tc = _effectiveTc;
+    final parts = <String>[
+      _vsComputer
+          ? 'Gegen den Computer (Stufe $_level · ${_engineLevel.name})'
+          : 'Zu zweit an diesem Gerät',
+      if (_vsComputer)
+        switch (_color) {
+          _ColorChoice.white => 'Du spielst Weiß',
+          _ColorChoice.black => 'Du spielst Schwarz',
+          _ColorChoice.random => 'Farbe per Zufall',
+        },
+      tc == null ? 'Ohne Uhr' : tc.longLabel,
+      if (_chess960) 'Chess960',
+    ];
+    return parts.join(' · ');
+  }
+
+  List<Widget> _opponentStep() => [
+        _OpponentCard(
+          key: const Key('opp_computer'),
+          icon: Icons.smart_toy_outlined,
+          title: 'Computer',
+          subtitle: 'Offline gegen die ChessVerse-Engine, 9 Stufen',
+          selected: _opponent == Opponent.computer,
+          onTap: () => setState(() => _opponent = Opponent.computer),
+        ),
+        const SizedBox(height: 10),
+        _OpponentCard(
+          key: const Key('opp_local'),
+          icon: Icons.people_outline,
+          title: 'Freund am selben Gerät',
+          subtitle: 'Ihr spielt abwechselnd auf diesem Bildschirm',
+          selected: _opponent == Opponent.local,
+          onTap: () => setState(() => _opponent = Opponent.local),
+        ),
+        const SizedBox(height: 10),
+        const _OpponentCard(
+          key: Key('opp_online'),
+          icon: Icons.public,
+          title: 'Online gegen echte Spieler',
+          subtitle: 'Kommt in einer späteren Version',
+          selected: false,
+          badge: 'Bald verfügbar',
+          onTap: null,
+        ),
+      ];
+
+  List<Widget> _timeStep() {
+    Widget tile(TimeControl? tc) {
+      final selected = !_custom && _timeControl == tc;
+      return _TimeTile(
+        key: Key(tc == null ? 'tc_none' : 'tc_${tc.label}'),
+        big: tc?.label,
+        small: tc == null ? 'Ohne Uhr' : tc.category.label,
+        selected: selected,
+        onTap: () => setState(() {
+          _custom = false;
+          _timeControl = tc;
+        }),
+      );
+    }
+
+    final moreTimes =
+        TimeControl.presets.where((t) => !_mainTimes.contains(t)).toList();
+    final selectedIsHidden = _custom ||
+        (_timeControl != null && !_mainTimes.contains(_timeControl));
+
+    return [
+      LayoutBuilder(builder: (context, c) {
+        final perRow = c.maxWidth < 420 ? 2 : 4;
+        final w = (c.maxWidth - 10 * (perRow - 1)) / perRow;
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final tc in [null, ..._mainTimes])
+              SizedBox(width: w, child: tile(tc)),
+          ],
+        );
+      }),
+      const SizedBox(height: 10),
+      _ExpandRow(
+        key: const Key('more_times'),
+        label: selectedIsHidden
+            ? 'Mehr Zeitkontrollen (gewählt: ${_effectiveTc!.label})'
+            : 'Mehr Zeitkontrollen',
+        open: _showMoreTimes,
+        onTap: () => setState(() => _showMoreTimes = !_showMoreTimes),
+      ),
+      if (_showMoreTimes) ...[
+        const SizedBox(height: 10),
+        for (final cat in ClockCategory.values)
+          if (moreTimes.any((t) => t.category == cat)) ...[
+            _SmallLabel(cat.label),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final tc in moreTimes.where((t) => t.category == cat))
+                  _Chip(
+                    key: Key('tc_${tc.label}'),
+                    label: tc.label,
+                    selected: !_custom && _timeControl == tc,
+                    onTap: () => setState(() {
+                      _custom = false;
+                      _timeControl = tc;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+        const _SmallLabel('Eigene Zeit'),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _Chip(
+            key: const Key('tc_custom'),
+            label: 'Eigene Zeit einstellen',
+            selected: _custom,
+            onTap: () => setState(() => _custom = true),
+          ),
+        ),
+        if (_custom) ...[
+          const SizedBox(height: 10),
+          _Stepper(
+            key: const Key('custom_minutes'),
+            label: 'Minuten pro Spieler',
+            value: '$_customMinutes',
+            onMinus: () => setState(() =>
+                _customMinutes = _step(_minuteSteps, _customMinutes, -1)),
+            onPlus: () => setState(() =>
+                _customMinutes = _step(_minuteSteps, _customMinutes, 1)),
+          ),
+          const SizedBox(height: 8),
+          _Stepper(
+            key: const Key('custom_increment'),
+            label: 'Sekunden Gutschrift pro Zug',
+            value: '$_customIncrement',
+            onMinus: () => setState(() => _customIncrement =
+                _step(_incrementSteps, _customIncrement, -1)),
+            onPlus: () => setState(() => _customIncrement =
+                _step(_incrementSteps, _customIncrement, 1)),
+          ),
+          const SizedBox(height: 6),
+          Text('Ergibt: ${_effectiveTc!.longLabel}',
+              style: const TextStyle(color: AppColors.gold, fontSize: 13)),
+        ],
+      ],
+    ];
+  }
+
+  static int _step(List<int> steps, int value, int dir) {
+    final i = steps.indexOf(value);
+    return steps[(i + dir).clamp(0, steps.length - 1)];
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Bausteine
+// -----------------------------------------------------------------------------
+
+class _StepTitle extends StatelessWidget {
+  const _StepTitle(this.number, this.title);
+
+  final int number;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: AppColors.goldGradient,
+            ),
+            child: Text('$number',
+                style: const TextStyle(
+                    color: AppColors.background,
+                    fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(title, style: AppText.display(21))),
+        ],
+      ),
+    );
+  }
+}
+
+class _SmallLabel extends StatelessWidget {
+  const _SmallLabel(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text.toUpperCase(), style: AppText.overline());
+}
+
+LinearGradient _selectedBackground() => LinearGradient(colors: [
+      AppColors.gold.withValues(alpha: 0.24),
+      AppColors.surfaceLow,
+    ]);
+
+class _OpponentCard extends StatelessWidget {
+  const _OpponentCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+    this.badge,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback? onTap;
+  final String? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    final disabled = onTap == null;
+    return Opacity(
+      opacity: disabled ? 0.5 : 1,
+      child: LuxuryCard(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        background: selected ? _selectedBackground() : null,
+        child: Row(
+          children: [
+            Icon(icon, color: AppColors.gold, size: 30),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          color: AppColors.text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(subtitle,
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 13)),
+                ],
+              ),
+            ),
+            if (badge != null)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                      color: AppColors.gold.withValues(alpha: 0.6)),
+                ),
+                child: Text(badge!,
+                    style: const TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700)),
+              )
+            else
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: selected ? AppColors.gold : AppColors.textMuted,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Stufe 1–9 als Leiste zum Antippen, mit Name und Beschreibung.
+class _LevelPicker extends StatelessWidget {
+  const _LevelPicker({required this.level, required this.onChanged});
+
+  final EngineLevel level;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = level.number;
+    final max = EngineLevel.all.length;
+    return LuxuryCard(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 14),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('level_minus'),
+                onPressed: n > 1 ? () => onChanged(n - 1) : null,
+                icon: const Icon(Icons.remove_circle_outline),
+                color: AppColors.gold,
+              ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Text('STUFE $n von $max',
+                        style: AppText.overline(),
+                        key: const Key('level_number')),
+                    const SizedBox(height: 2),
+                    Text(level.name,
+                        textAlign: TextAlign.center,
+                        style: AppText.display(22)),
+                    const SizedBox(height: 2),
+                    Text(level.description,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            color: AppColors.textMuted, fontSize: 13)),
+                  ],
+                ),
+              ),
+              IconButton(
+                key: const Key('level_plus'),
+                onPressed: n < max ? () => onChanged(n + 1) : null,
+                icon: const Icon(Icons.add_circle_outline),
+                color: AppColors.gold,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              children: [
+                for (var i = 1; i <= max; i++)
+                  Expanded(
+                    child: GestureDetector(
+                      key: Key('level_$i'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => onChanged(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 2, vertical: 8),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          height: i == n ? 12 : 8,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            gradient: i <= n ? AppColors.goldGradient : null,
+                            color: i <= n ? null : AppColors.divider,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(10, 0, 10, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('leicht',
+                    style:
+                        TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                Text('sehr stark',
+                    style:
+                        TextStyle(color: AppColors.textMuted, fontSize: 11)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ColorPicker extends StatelessWidget {
+  const _ColorPicker({required this.value, required this.onChanged});
+
+  final _ColorChoice value;
+  final ValueChanged<_ColorChoice> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return _Segmented<_ColorChoice>(
+      values: _ColorChoice.values,
+      selected: value,
+      keyOf: (c) => Key('color_${c.name}'),
+      label: (c) => switch (c) {
+        _ColorChoice.white => 'Weiß',
+        _ColorChoice.random => 'Zufall',
+        _ColorChoice.black => 'Schwarz',
+      },
+      leading: (c) => switch (c) {
+        _ColorChoice.white => const _Dot(Color(0xFFFBF7EE)),
+        _ColorChoice.black => const _Dot(Color(0xFF1B1A1F)),
+        _ColorChoice.random =>
+          const Icon(Icons.shuffle, size: 16, color: AppColors.gold),
+      },
+      onChanged: onChanged,
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot(this.color);
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          border: Border.all(color: AppColors.gold, width: 1.5),
+        ),
+      );
+}
+
+/// Schlichter Umschalter mit mehreren Feldern (Segmente).
+class _Segmented<T> extends StatelessWidget {
+  const _Segmented({
+    required this.values,
+    required this.selected,
+    required this.label,
+    required this.keyOf,
+    required this.onChanged,
+    this.leading,
+  });
+
+  final List<T> values;
+  final T selected;
+  final String Function(T) label;
+  final Key Function(T) keyOf;
+  final Widget Function(T)? leading;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          for (final v in values)
+            Expanded(
+              child: GestureDetector(
+                key: keyOf(v),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(v),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(10),
+                    gradient: v == selected ? AppColors.goldGradient : null,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (leading != null) ...[
+                        leading!(v),
+                        const SizedBox(width: 6),
+                      ],
+                      Flexible(
+                        child: Text(
+                          label(v),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: v == selected
+                                ? AppColors.background
+                                : AppColors.text,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimeTile extends StatelessWidget {
+  const _TimeTile({
+    super.key,
+    this.big,
+    required this.small,
+    required this.selected,
+    required this.onTap,
+  });
+
+  /// null = Unendlich-Symbol (ohne Uhr)
+  final String? big;
+  final String small;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LuxuryCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      background: selected ? _selectedBackground() : null,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 32,
+            child: big == null
+                ? Icon(Icons.all_inclusive,
+                    size: 30,
+                    color: selected ? AppColors.gold : AppColors.text)
+                : Text(big!,
+                    style: AppText.display(26,
+                        color: selected ? AppColors.gold : AppColors.text)),
+          ),
+          const SizedBox(height: 4),
+          Text(small,
+              style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.gold : AppColors.surfaceHigh,
+      shape: StadiumBorder(
+          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.45))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          child: Text(label,
+              style: TextStyle(
+                  color: selected ? AppColors.background : AppColors.text,
+                  fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+}
+
+class _ExpandRow extends StatelessWidget {
+  const _ExpandRow({
+    super.key,
+    required this.label,
+    required this.open,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+        child: Row(
+          children: [
+            Icon(open ? Icons.expand_less : Icons.expand_more,
+                color: AppColors.gold),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(label,
+                  style: const TextStyle(
+                      color: AppColors.gold, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VariantSwitch extends StatelessWidget {
+  const _VariantSwitch({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.shuffle, color: AppColors.gold, size: 20),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Chess960',
+                    style: TextStyle(
+                        color: AppColors.text, fontWeight: FontWeight.w700)),
+                Text('Variante mit zufälliger Grundreihe',
+                    style:
+                        TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              ],
+            ),
+          ),
+          Switch(
+            key: const Key('variant_960'),
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: AppColors.background,
+            activeTrackColor: AppColors.gold,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final String label;
+  final String value;
+  final VoidCallback onMinus;
+  final VoidCallback onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    return LuxuryCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(label,
+                style: const TextStyle(
+                    color: AppColors.text, fontWeight: FontWeight.w600)),
+          ),
+          IconButton(
+            key: const Key('minus'),
+            onPressed: onMinus,
+            icon: const Icon(Icons.remove_circle_outline,
+                color: AppColors.gold),
+          ),
+          SizedBox(
+            width: 40,
+            child: Text(value,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: AppColors.text,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800)),
+          ),
+          IconButton(
+            key: const Key('plus'),
+            onPressed: onPlus,
+            icon:
+                const Icon(Icons.add_circle_outline, color: AppColors.gold),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Feste Leiste unten: Zusammenfassung und großer Start-Button.
+class _SummaryBar extends StatelessWidget {
+  const _SummaryBar({required this.summary, required this.onStart});
+
+  final String summary;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        border: Border(
+            top: BorderSide(color: AppColors.gold.withValues(alpha: 0.3))),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(summary,
+              key: const Key('setup_summary'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  color: AppColors.text, fontSize: 14, height: 1.35)),
+          const SizedBox(height: 10),
+          GoldButton(
+            key: const Key('start_game'),
+            label: 'Partie starten',
+            icon: Icons.play_arrow_rounded,
+            onPressed: onStart,
+          ),
+        ],
+      ),
+    );
+  }
+}

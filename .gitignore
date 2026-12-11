@@ -1,0 +1,52 @@
+# ── ChessVerse .gitignore ─────────────────────────────────────────
+# Was hier steht, lädt Git NICHT hoch.
+
+# Flutter / Dart (wird automatisch neu erzeugt)
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+**/doc/api/
+*.g.dart.tmp
+
+# Editoren / Betriebssystem
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.log
+
+# Android (lokale Pfade, Build-Ergebnisse)
+android/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/captures/
+android/.cxx/
+
+# Web-Worker-Hilfsdateien (nicht gebraucht)
+web/engine_worker.js.deps
+web/engine_worker.js.map
+
+# Installer und Archive gehören nicht ins Projekt
+*.exe
+*.msi
+*.zip
+
+# Geheimnisse NIEMALS hochladen (Passwörter, Schlüssel, Signaturen)
+.env
+.env.*
+*.keystore
+*.jks
+key.properties
+**/google-services.json
+**/GoogleService-Info.plist

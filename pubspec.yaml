@@ -1,0 +1,30 @@
+name: chessverse
+description: "ChessVerse – All-in-One-Schach-App (Alpha)."
+publish_to: 'none'
+version: 0.7.0+9
+
+environment:
+  sdk: '>=3.13.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+  # Playfair Display (SIL Open Font License, kostenlos auch kommerziell).
+  fonts:
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay.ttf
+
+  # Schachfiguren "Celtic" (Maurizio Monge, MIT), Royal-Luxury-Farben.
+  # Lizenz: assets/pieces/LICENSE.txt
+  assets:
+    - assets/pieces/

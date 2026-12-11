@@ -1,0 +1,6 @@
+# Bewusst ohne Zusatzpakete. Strengere Regeln (flutter_lints) kommen später.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - web/**
