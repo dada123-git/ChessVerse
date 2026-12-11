@@ -168,7 +168,8 @@ class _RatingHistory extends StatelessWidget {
             children: [
               Text('${values.last}', style: AppText.display(26, weight: 700)),
               const SizedBox(width: 10),
-              Text(
+              Expanded(
+                child: Text(
                 isEnglish
                     ? '${change >= 0 ? '+' : ''}$change since the start · '
                         '${games.length} ${games.length == 1 ? 'game' : 'games'}'
@@ -180,6 +181,7 @@ class _RatingHistory extends StatelessWidget {
                       : const Color(0xFFE07A6A),
                   fontSize: 13,
                 ),
+              ),
               ),
             ],
           ),

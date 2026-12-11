@@ -1,6 +1,10 @@
-# ChessVerse – Alpha 0.18.0
+# ChessVerse – Alpha 0.19.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+## Testrunde (Alpha 0.19.0)
+- Alle Überläufe (RenderFlex overflow) auf Handybreite behoben, die ein automatischer Klick-Rundgang über alle Bereiche gefunden hat (Deutsch/dunkel und Englisch/hell).
+- Bibliothek mit Banner „Eröffnung des Tages“ (`LibraryPage.openingOfToday`).
 
 ## Design-Update (Alpha 0.18.0)
 - Neuer Hintergrund (`RoyalBackdrop` in `lib/core/widgets/royal_scaffold.dart`): Schachbrett-Ecken, auf breiten Bildschirmen blasse Goldfiguren links und rechts.
@@ -264,3 +268,4 @@ flutter test
 | Alpha 0.16.0 | Karriere | Karrieremodus offline: Spieler erstellen, 40 Computerspieler mit Charakter, 10 Turniere pro Saison (Schweizer System, Rundenturnier, Arena), Weltrangliste, Rivalen, Sponsoren, Wochenentscheidungen, virtuelle CV-Titel |
 | Alpha 0.17.0 | Wettkampf | Wettkampfzentrum offline (Schweizer System, Rundenturnier, Arena, Bestenliste), 20 Erfolge, Tagesziele, Online-Vorschau mit Clan-Entwurf, Online-Konzept |
 | Alpha 0.18.0 | Design | Volle Seiten: Hintergrund-Ornamente, Kachel-Raster, Startseite mit Tagesrätsel-Brett, Tageszielen, letzten Partien und Begriff des Tages, Banner mit echten Zahlen |
+| Alpha 0.19.0 | Testrunde | Rundgang durch alle Seiten auf Handy und PC, 10 Layoutfehler behoben, Bibliothek mit Eröffnung des Tages |

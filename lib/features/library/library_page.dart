@@ -10,6 +10,7 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/pgn_import.dart';
 import '../board/chess_position.dart';
+import '../home/showcase_widgets.dart';
 import '../profile/game_labels.dart';
 import '../profile/game_review_page.dart';
 import '../storage/app_data.dart';
@@ -23,33 +24,111 @@ class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key});
 
   static List<MenuEntry> get entries => [
-        MenuEntry(tx('Eröffnungslexikon', 'Opening lexicon'), Icons.auto_stories_outlined,
-            subtitle: tx('${openings.length} Eröffnungen mit Idee und Brett',
-                '${openings.length} openings with idea and board'),
-            page: (_) => const OpeningsPage()),
-        MenuEntry(tx('Schachbegriffe', 'Chess terms'), Icons.translate,
-            subtitle: tx('${glossary.length} Begriffe einfach erklärt',
-                '${glossary.length} terms explained simply'),
-            page: (_) => const GlossaryPage()),
-        MenuEntry(tx('Klassische Partien', 'Classic games'), Icons.history_edu,
-            subtitle: tx('Berühmte Partien zum Nachspielen', 'Famous games to replay'),
-            page: (_) => const ClassicGamesPage()),
-        MenuEntry(tx('Mein Repertoire', 'My repertoire'), Icons.playlist_play,
-            subtitle: tx('Deine Eröffnungen als Weiß und Schwarz',
-                'Your openings as White and Black'),
-            page: (_) => const RepertoirePage()),
-        MenuEntry(tx('Favoriten und Notizen', 'Favourites and notes'), Icons.star_outline,
-            subtitle: tx('Alles, was du dir gemerkt hast', 'Everything you saved'),
-            page: (_) => const FavoritesPage()),
-      ];
+    MenuEntry(
+      tx('Eröffnungslexikon', 'Opening lexicon'),
+      Icons.auto_stories_outlined,
+      subtitle: tx(
+        '${openings.length} Eröffnungen mit Idee und Brett',
+        '${openings.length} openings with idea and board',
+      ),
+      page: (_) => const OpeningsPage(),
+    ),
+    MenuEntry(
+      tx('Schachbegriffe', 'Chess terms'),
+      Icons.translate,
+      subtitle: tx(
+        '${glossary.length} Begriffe einfach erklärt',
+        '${glossary.length} terms explained simply',
+      ),
+      page: (_) => const GlossaryPage(),
+    ),
+    MenuEntry(
+      tx('Klassische Partien', 'Classic games'),
+      Icons.history_edu,
+      subtitle: tx(
+        'Berühmte Partien zum Nachspielen',
+        'Famous games to replay',
+      ),
+      page: (_) => const ClassicGamesPage(),
+    ),
+    MenuEntry(
+      tx('Mein Repertoire', 'My repertoire'),
+      Icons.playlist_play,
+      subtitle: tx(
+        'Deine Eröffnungen als Weiß und Schwarz',
+        'Your openings as White and Black',
+      ),
+      page: (_) => const RepertoirePage(),
+    ),
+    MenuEntry(
+      tx('Favoriten und Notizen', 'Favourites and notes'),
+      Icons.star_outline,
+      subtitle: tx('Alles, was du dir gemerkt hast', 'Everything you saved'),
+      page: (_) => const FavoritesPage(),
+    ),
+  ];
+
+  /// Eröffnung des Tages (wechselt täglich).
+  static Opening openingOfToday([DateTime? now]) {
+    final d = now ?? DateTime.now();
+    final day = DateTime.utc(
+      d.year,
+      d.month,
+      d.day,
+    ).difference(DateTime.utc(2026)).inDays;
+    return openings[day.abs() % openings.length];
+  }
 
   @override
-  Widget build(BuildContext context) => MenuListPage(
-        overline: tx('Lernen', 'Learn'),
-        title: tx('Bibliothek', 'Library'),
-        subtitle: tx('Nachschlagen, nachspielen, merken.', 'Look up, replay, remember.'),
-        entries: entries,
-      );
+  Widget build(BuildContext context) {
+    final o = openingOfToday();
+    return MenuListPage(
+      overline: tx('Lernen', 'Learn'),
+      title: tx('Bibliothek', 'Library'),
+      subtitle: tx(
+        'Nachschlagen, nachspielen, merken.',
+        'Look up, replay, remember.',
+      ),
+      hero: HeroBanner(
+        key: const Key('library_hero'),
+        overline: tx('Eröffnung des Tages', 'Opening of the day'),
+        title: o.name,
+        text: '${o.eco} · ${lineMovesLabel(o.moves)}',
+        stats: [
+          StatCell(
+            Icons.auto_stories_outlined,
+            '${openings.length}',
+            tx('Eröffnungen', 'Openings'),
+          ),
+          StatCell(
+            Icons.translate,
+            '${glossary.length}',
+            tx('Begriffe', 'Terms'),
+          ),
+          StatCell(
+            Icons.history_edu,
+            '${classicGames.length}',
+            tx('Klassiker', 'Classics'),
+          ),
+        ],
+        actions: [
+          GhostButton(
+            label: tx('Ansehen', 'Open'),
+            icon: Icons.visibility_outlined,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => OpeningDetailPage(opening: o),
+              ),
+            ),
+          ),
+        ],
+        side: MiniBoard(position: gameFromMoves(o.moves).position, size: 140),
+      ),
+      sectionTitle: tx('Bereiche', 'Sections'),
+      entries: entries,
+      footer: const [TipOfTheDayCard()],
+    );
+  }
 }
 
 // ---------------------------------------------------------------- Begriffe
@@ -69,15 +148,23 @@ class _GlossaryPageState extends State<GlossaryPage> {
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
-    final list = glossary.where((t) {
-      if (_category != null && t.category != _category) return false;
-      return q.isEmpty || t.term.toLowerCase().contains(q) || t.text.toLowerCase().contains(q);
-    }).toList()
-      ..sort((a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()));
+    final list =
+        glossary.where((t) {
+          if (_category != null && t.category != _category) return false;
+          return q.isEmpty ||
+              t.term.toLowerCase().contains(q) ||
+              t.text.toLowerCase().contains(q);
+        }).toList()..sort(
+          (a, b) => a.term.toLowerCase().compareTo(b.term.toLowerCase()),
+        );
     return RoyalScaffold(
       appBar: AppBar(
-          title: Text(tx('Schachbegriffe', 'Chess terms'), style: AppText.display(20)),
-          centerTitle: true),
+        title: Text(
+          tx('Schachbegriffe', 'Chess terms'),
+          style: AppText.display(20),
+        ),
+        centerTitle: true,
+      ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
@@ -90,40 +177,64 @@ class _GlossaryPageState extends State<GlossaryPage> {
             onChanged: (t) => setState(() => _query = t),
           ),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            ChoiceChip(
-              label: Text(tx('Alle', 'All')),
-              selected: _category == null,
-              onSelected: (_) => setState(() => _category = null),
-            ),
-            for (final c in TermCategory.values)
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
               ChoiceChip(
-                key: Key('cat_${c.name}'),
-                label: Text(c.label),
-                selected: _category == c,
-                onSelected: (_) => setState(() => _category = c),
+                label: Text(tx('Alle', 'All')),
+                selected: _category == null,
+                onSelected: (_) => setState(() => _category = null),
               ),
-          ]),
+              for (final c in TermCategory.values)
+                ChoiceChip(
+                  key: Key('cat_${c.name}'),
+                  label: Text(c.label),
+                  selected: _category == c,
+                  onSelected: (_) => setState(() => _category = c),
+                ),
+            ],
+          ),
           const SizedBox(height: 14),
           if (list.isEmpty)
-            Text(tx('Nichts gefunden.', 'Nothing found.'),
-                style: TextStyle(color: AppColors.textMuted)),
+            Text(
+              tx('Nichts gefunden.', 'Nothing found.'),
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           for (final t in list) ...[
             LuxuryCard(
               key: Key('term_${t.id}'),
-              onTap: () => setState(() => _open.contains(t.id) ? _open.remove(t.id) : _open.add(t.id)),
+              onTap: () => setState(
+                () =>
+                    _open.contains(t.id) ? _open.remove(t.id) : _open.add(t.id),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: [
-                    Expanded(
-                        child: Text(t.term, style: const TextStyle(fontWeight: FontWeight.w700))),
-                    Text(t.category.label,
-                        style: TextStyle(color: AppColors.textMuted, fontSize: 11.5)),
-                    Icon(_open.contains(t.id) ? Icons.expand_less : Icons.expand_more,
-                        color: AppColors.gold),
-                  ]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          t.term,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        t.category.label,
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      Icon(
+                        _open.contains(t.id)
+                            ? Icons.expand_less
+                            : Icons.expand_more,
+                        color: AppColors.gold,
+                      ),
+                    ],
+                  ),
                   if (_open.contains(t.id) || q.isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(t.text, key: Key('term_text_${t.id}')),
@@ -148,15 +259,21 @@ class ClassicGamesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return RoyalScaffold(
       appBar: AppBar(
-          title: Text(tx('Klassische Partien', 'Classic games'), style: AppText.display(20)),
-          centerTitle: true),
+        title: Text(
+          tx('Klassische Partien', 'Classic games'),
+          style: AppText.display(20),
+        ),
+        centerTitle: true,
+      ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
           Text(
-            tx('Berühmte Partien aus der Schachgeschichte (gemeinfrei). Zum Nachspielen, '
-                    'Analysieren und Weiterspielen.',
-                'Famous games from chess history (public domain). Replay, analyse and play on.'),
+            tx(
+              'Berühmte Partien aus der Schachgeschichte (gemeinfrei). Zum Nachspielen, '
+                  'Analysieren und Weiterspielen.',
+              'Famous games from chess history (public domain). Replay, analyse and play on.',
+            ),
             style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
@@ -164,14 +281,22 @@ class ClassicGamesPage extends StatelessWidget {
             LuxuryCard(
               key: Key('classic_${g.id}'),
               onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => ClassicGamePage(game: g))),
+                MaterialPageRoute<void>(
+                  builder: (_) => ClassicGamePage(game: g),
+                ),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(g.title, style: AppText.display(17, weight: 700)),
-                  Text('${g.white} – ${g.black} · ${g.event} ${g.year} · ${g.result}',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+                  Text(
+                    '${g.white} – ${g.black} · ${g.event} ${g.year} · ${g.result}',
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -233,8 +358,12 @@ class _RepertoirePageState extends State<RepertoirePage> {
   Widget build(BuildContext context) {
     return RoyalScaffold(
       appBar: AppBar(
-          title: Text(tx('Mein Repertoire', 'My repertoire'), style: AppText.display(20)),
-          centerTitle: true),
+        title: Text(
+          tx('Mein Repertoire', 'My repertoire'),
+          style: AppText.display(20),
+        ),
+        centerTitle: true,
+      ),
       child: ListenableBuilder(
         listenable: LibraryService.instance,
         builder: (context, _) {
@@ -243,41 +372,69 @@ class _RepertoirePageState extends State<RepertoirePage> {
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: [
               Text(
-                tx('Sammle die Eröffnungen, die du spielen willst. Aus dem Lexikon '
-                        'oder als eigene Zugfolge.',
-                    'Collect the openings you want to play. From the lexicon or as your own moves.'),
+                tx(
+                  'Sammle die Eröffnungen, die du spielen willst. Aus dem Lexikon '
+                      'oder als eigene Zugfolge.',
+                  'Collect the openings you want to play. From the lexicon or as your own moves.',
+                ),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
               ),
               const SizedBox(height: 10),
-              Wrap(spacing: 8, children: [
-                for (final c in PieceColor.values)
-                  ChoiceChip(
-                    key: Key('rep_tab_${c.name}'),
-                    label: Text(c == PieceColor.white
-                        ? tx('Als Weiß (${LibraryService.instance.linesFor(c).length})',
-                            'As White (${LibraryService.instance.linesFor(c).length})')
-                        : tx('Als Schwarz (${LibraryService.instance.linesFor(c).length})',
-                            'As Black (${LibraryService.instance.linesFor(c).length})')),
-                    selected: _color == c,
-                    onSelected: (_) => setState(() => _color = c),
-                  ),
-              ]),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final c in PieceColor.values)
+                    ChoiceChip(
+                      key: Key('rep_tab_${c.name}'),
+                      label: Text(
+                        c == PieceColor.white
+                            ? tx(
+                                'Als Weiß (${LibraryService.instance.linesFor(c).length})',
+                                'As White (${LibraryService.instance.linesFor(c).length})',
+                              )
+                            : tx(
+                                'Als Schwarz (${LibraryService.instance.linesFor(c).length})',
+                                'As Black (${LibraryService.instance.linesFor(c).length})',
+                              ),
+                      ),
+                      selected: _color == c,
+                      onSelected: (_) => setState(() => _color = c),
+                    ),
+                ],
+              ),
               const SizedBox(height: 14),
               if (lines.isEmpty)
-                Text(tx('Noch keine Zugfolgen.', 'No lines yet.'),
-                    key: const Key('rep_empty'), style: TextStyle(color: AppColors.textMuted)),
+                Text(
+                  tx('Noch keine Zugfolgen.', 'No lines yet.'),
+                  key: const Key('rep_empty'),
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
               for (final l in lines) ...[
                 LuxuryCard(
                   key: Key('line_${l.id}'),
                   onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => RepertoireLinePage(line: l))),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    MaterialPageRoute<void>(
+                      builder: (_) => RepertoireLinePage(line: l),
+                    ),
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text(lineMovesLabel(l.moves),
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+                      Text(
+                        l.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        lineMovesLabel(l.moves),
+                        style: TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 12.5,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -288,15 +445,21 @@ class _RepertoirePageState extends State<RepertoirePage> {
                 key: const Key('rep_new'),
                 label: tx('Eigene Zugfolge', 'Own line'),
                 icon: Icons.add,
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => NewLinePage(color: _color))),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => NewLinePage(color: _color),
+                  ),
+                ),
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 icon: const Icon(Icons.auto_stories_outlined),
-                label: Text(tx('Aus dem Eröffnungslexikon', 'From the opening lexicon')),
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => const OpeningsPage())),
+                label: Text(
+                  tx('Aus dem Eröffnungslexikon', 'From the opening lexicon'),
+                ),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const OpeningsPage()),
+                ),
               ),
             ],
           );
@@ -331,12 +494,16 @@ class _NewLinePageState extends State<NewLinePage> {
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = tx('Bitte einen Namen eingeben.', 'Please enter a name.'));
+      setState(
+        () =>
+            _error = tx('Bitte einen Namen eingeben.', 'Please enter a name.'),
+      );
       return;
     }
     try {
       final g = importGame(_moves.text).game;
-      if (g.moves.isEmpty) throw ImportException(tx('Keine Züge gefunden.', 'No moves found.'));
+      if (g.moves.isEmpty)
+        throw ImportException(tx('Keine Züge gefunden.', 'No moves found.'));
     } on ImportException catch (e) {
       setState(() => _error = e.message);
       return;
@@ -349,8 +516,12 @@ class _NewLinePageState extends State<NewLinePage> {
   Widget build(BuildContext context) {
     return RoyalScaffold(
       appBar: AppBar(
-          title: Text(tx('Eigene Zugfolge', 'Own line'), style: AppText.display(20)),
-          centerTitle: true),
+        title: Text(
+          tx('Eigene Zugfolge', 'Own line'),
+          style: AppText.display(20),
+        ),
+        centerTitle: true,
+      ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
@@ -367,30 +538,44 @@ class _NewLinePageState extends State<NewLinePage> {
             maxLines: 5,
             decoration: InputDecoration(
               labelText: tx('Züge', 'Moves'),
-              hintText: tx('z. B. 1. e4 e5 2. Sf3 Sc6 3. Lc4', 'e.g. 1. e4 e5 2. Nf3 Nc6 3. Bc4'),
+              hintText: tx(
+                'z. B. 1. e4 e5 2. Sf3 Sc6 3. Lc4',
+                'e.g. 1. e4 e5 2. Nf3 Nc6 3. Bc4',
+              ),
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            tx('Deutsche (S, L, T, D) oder englische Buchstaben (N, B, R, Q) gehen beide.',
-                'German (S, L, T, D) or English letters (N, B, R, Q) both work.'),
+            tx(
+              'Deutsche (S, L, T, D) oder englische Buchstaben (N, B, R, Q) gehen beide.',
+              'German (S, L, T, D) or English letters (N, B, R, Q) both work.',
+            ),
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, children: [
-            for (final c in PieceColor.values)
-              ChoiceChip(
-                key: Key('line_color_${c.name}'),
-                label: Text(c == PieceColor.white ? tx('Ich spiele Weiß', 'I play White')
-                    : tx('Ich spiele Schwarz', 'I play Black')),
-                selected: _color == c,
-                onSelected: (_) => setState(() => _color = c),
-              ),
-          ]),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final c in PieceColor.values)
+                ChoiceChip(
+                  key: Key('line_color_${c.name}'),
+                  label: Text(
+                    c == PieceColor.white
+                        ? tx('Ich spiele Weiß', 'I play White')
+                        : tx('Ich spiele Schwarz', 'I play Black'),
+                  ),
+                  selected: _color == c,
+                  onSelected: (_) => setState(() => _color = c),
+                ),
+            ],
+          ),
           if (_error != null) ...[
             const SizedBox(height: 10),
-            Text(_error!, key: const Key('line_error'),
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              key: const Key('line_error'),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
           const SizedBox(height: 16),
           GoldButton(
@@ -417,11 +602,15 @@ class RepertoireLinePage extends StatelessWidget {
         title: Text(tx('Zugfolge löschen?', 'Delete this line?')),
         content: Text(line.name),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tx('Abbrechen', 'Cancel'))),
           TextButton(
-              key: const Key('line_delete_ok'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(tx('Löschen', 'Delete'))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(tx('Abbrechen', 'Cancel')),
+          ),
+          TextButton(
+            key: const Key('line_delete_ok'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(tx('Löschen', 'Delete')),
+          ),
         ],
       ),
     );
@@ -450,9 +639,12 @@ class RepertoireLinePage extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
-          Text(line.color == PieceColor.white ? tx('Du spielst Weiß', 'You play White')
-              : tx('Du spielst Schwarz', 'You play Black'),
-              style: TextStyle(color: AppColors.textMuted)),
+          Text(
+            line.color == PieceColor.white
+                ? tx('Du spielst Weiß', 'You play White')
+                : tx('Du spielst Schwarz', 'You play Black'),
+            style: TextStyle(color: AppColors.textMuted),
+          ),
           const SizedBox(height: 12),
           MovesViewer(game: g, flipped: line.color == PieceColor.black),
           const SizedBox(height: 16),
@@ -474,9 +666,12 @@ class FavoritesPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return RoyalScaffold(
       appBar: AppBar(
-          title: Text(tx('Favoriten und Notizen', 'Favourites and notes'),
-              style: AppText.display(20)),
-          centerTitle: true),
+        title: Text(
+          tx('Favoriten und Notizen', 'Favourites and notes'),
+          style: AppText.display(20),
+        ),
+        centerTitle: true,
+      ),
       child: ListenableBuilder(
         listenable: LibraryService.instance,
         builder: (context, _) {
@@ -487,44 +682,75 @@ class FavoritesPage extends StatelessWidget {
             final item = _SavedItem.resolve(id);
             if (item != null) items.add(item);
           }
-          items.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+          items.sort(
+            (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+          );
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
             children: [
               Text(
-                tx('Tippe in Eröffnungen, Partien oder deinem Verlauf auf den Stern, um sie hier zu sammeln.',
-                    'Tap the star in openings, games or your history to collect them here.'),
+                tx(
+                  'Tippe in Eröffnungen, Partien oder deinem Verlauf auf den Stern, um sie hier zu sammeln.',
+                  'Tap the star in openings, games or your history to collect them here.',
+                ),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
               ),
               const SizedBox(height: 14),
               if (items.isEmpty)
-                Text(tx('Noch nichts gespeichert.', 'Nothing saved yet.'),
-                    key: const Key('fav_empty'), style: TextStyle(color: AppColors.textMuted)),
+                Text(
+                  tx('Noch nichts gespeichert.', 'Nothing saved yet.'),
+                  key: const Key('fav_empty'),
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
               for (final it in items) ...[
                 LuxuryCard(
                   key: Key('saved_${it.id}'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: it.page)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Row(children: [
-                    Icon(it.icon, color: AppColors.gold),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(it.title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          if (lib.note(it.id).isNotEmpty)
-                            Text('📝 ${lib.note(it.id)}',
+                  onTap: () =>
+                      Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: it.page)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(it.icon, color: AppColors.gold),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              it.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (lib.note(it.id).isNotEmpty)
+                              Text(
+                                '📝 ${lib.note(it.id)}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5))
-                          else
-                            Text(it.kind, style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
-                        ],
+                                style: TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12.5,
+                                ),
+                              )
+                            else
+                              Text(
+                                it.kind,
+                                style: TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (lib.isFavorite(it.id)) Icon(Icons.star, color: AppColors.gold, size: 18),
-                  ]),
+                      if (lib.isFavorite(it.id))
+                        Icon(Icons.star, color: AppColors.gold, size: 18),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 10),
               ],
@@ -554,24 +780,47 @@ class _SavedItem {
       case 'opening':
         final o = openingById(key);
         if (o == null) return null;
-        return _SavedItem(id, o.name, tx('Eröffnung', 'Opening'), Icons.auto_stories_outlined,
-            (_) => OpeningDetailPage(opening: o));
+        return _SavedItem(
+          id,
+          o.name,
+          tx('Eröffnung', 'Opening'),
+          Icons.auto_stories_outlined,
+          (_) => OpeningDetailPage(opening: o),
+        );
       case 'classic':
         final g = classicById(key);
         if (g == null) return null;
-        return _SavedItem(id, g.title, tx('Klassische Partie', 'Classic game'), Icons.history_edu,
-            (_) => ClassicGamePage(game: g));
+        return _SavedItem(
+          id,
+          g.title,
+          tx('Klassische Partie', 'Classic game'),
+          Icons.history_edu,
+          (_) => ClassicGamePage(game: g),
+        );
       case 'line':
-        final l = LibraryService.instance.repertoire.where((l) => l.id == key).firstOrNull;
+        final l = LibraryService.instance.repertoire
+            .where((l) => l.id == key)
+            .firstOrNull;
         if (l == null) return null;
-        return _SavedItem(id, l.name, tx('Repertoire', 'Repertoire'), Icons.playlist_play,
-            (_) => RepertoireLinePage(line: l));
+        return _SavedItem(
+          id,
+          l.name,
+          tx('Repertoire', 'Repertoire'),
+          Icons.playlist_play,
+          (_) => RepertoireLinePage(line: l),
+        );
       case 'game':
-        final r = AppData.instance.history.where((r) => r.id == key).firstOrNull;
+        final r = AppData.instance.history
+            .where((r) => r.id == key)
+            .firstOrNull;
         if (r == null) return null;
-        return _SavedItem(id, '${resultLabel(r)} · ${dateLabel(r.endedAt)}',
-            tx('Eigene Partie', 'Own game'), Icons.person_outline,
-            (_) => GameReviewPage(record: r));
+        return _SavedItem(
+          id,
+          '${resultLabel(r)} · ${dateLabel(r.endedAt)}',
+          tx('Eigene Partie', 'Own game'),
+          Icons.person_outline,
+          (_) => GameReviewPage(record: r),
+        );
     }
     return null;
   }

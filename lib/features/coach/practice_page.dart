@@ -236,10 +236,13 @@ class _PracticePageState extends State<PracticePage> {
               children: [
                 Icon(Icons.query_stats, color: AppColors.gold, size: 18),
                 const SizedBox(width: 6),
-                Text(
-                  '${tx('Bewertung', 'Evaluation')}: ${_evalLabel()}',
-                  key: const Key('practice_eval'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Text(
+                    '${tx('Bewertung', 'Evaluation')}: ${_evalLabel()}',
+                    key: const Key('practice_eval'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 ),
                 if (_evaluating || _thinking) ...[
                   const SizedBox(width: 8),

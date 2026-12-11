@@ -55,6 +55,7 @@ class _GoldButtonState extends State<GoldButton> {
                   ),
                 ],
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -62,10 +63,16 @@ class _GoldButtonState extends State<GoldButton> {
                     Icon(widget.icon, color: AppColors.onGold, size: 26),
                     const SizedBox(width: 10),
                   ],
-                  Text(
-                    widget.label,
-                    style: AppText.display(20, weight: 700,
-                        color: AppColors.onGold),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        style: AppText.display(20, weight: 700,
+                            color: AppColors.onGold),
+                      ),
+                    ),
                   ),
                 ],
               ),

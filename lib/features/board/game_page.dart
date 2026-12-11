@@ -1039,7 +1039,10 @@ class _StatusBar extends StatelessWidget {
       );
     }
     final white = side == PieceColor.white;
-    return Row(
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+      mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
@@ -1074,6 +1077,7 @@ class _StatusBar extends StatelessWidget {
           style: TextStyle(color: AppColors.textMuted, fontSize: 14),
         ),
       ],
+    ),
     );
   }
 }

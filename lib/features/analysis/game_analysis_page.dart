@@ -196,52 +196,58 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
       color: AppColors.gold,
       disabledColor: AppColors.textMuted.withValues(alpha: 0.4),
     );
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        btn(Icons.first_page, 'an_first', _ply > 0 ? () => _go(0) : null),
-        btn(
-          Icons.chevron_left,
-          'an_back',
-          _ply > 0 ? () => _go(_ply - 1) : null,
-        ),
-        SizedBox(
-          width: 80,
-          child: Text(
-            _ply == 0 ? 'Start' : '${tx('Zug', 'Move')} ${(_ply + 1) ~/ 2}',
-            key: const Key('an_ply'),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          btn(Icons.first_page, 'an_first', _ply > 0 ? () => _go(0) : null),
+          btn(
+            Icons.chevron_left,
+            'an_back',
+            _ply > 0 ? () => _go(_ply - 1) : null,
           ),
-        ),
-        btn(
-          Icons.chevron_right,
-          'an_forward',
-          _ply < n ? () => _go(_ply + 1) : null,
-        ),
-        btn(Icons.last_page, 'an_last', _ply < n ? () => _go(n) : null),
-        btn(
-          Icons.swap_vert,
-          'an_flip',
-          () => setState(() => _flipped = !_flipped),
-        ),
-        btn(
-          Icons.alt_route,
-          'an_whatif',
-          () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => PracticePage(
-              start: _game.positions[_ply],
-              title: 'What If?',
-              intro: tx(
-                'Probiere hier andere Züge aus. Der Computer bewertet jede Stellung '
-                    'und zieht auf Wunsch für die andere Seite.',
-                'Try other moves here. The computer evaluates every position and '
-                    'moves for the other side if you like.',
+          SizedBox(
+            width: 80,
+            child: Text(
+              _ply == 0 ? 'Start' : '${tx('Zug', 'Move')} ${(_ply + 1) ~/ 2}',
+              key: const Key('an_ply'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          btn(
+            Icons.chevron_right,
+            'an_forward',
+            _ply < n ? () => _go(_ply + 1) : null,
+          ),
+          btn(Icons.last_page, 'an_last', _ply < n ? () => _go(n) : null),
+          btn(
+            Icons.swap_vert,
+            'an_flip',
+            () => setState(() => _flipped = !_flipped),
+          ),
+          btn(
+            Icons.alt_route,
+            'an_whatif',
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => PracticePage(
+                  start: _game.positions[_ply],
+                  title: 'What If?',
+                  intro: tx(
+                    'Probiere hier andere Züge aus. Der Computer bewertet jede Stellung '
+                        'und zieht auf Wunsch für die andere Seite.',
+                    'Try other moves here. The computer evaluates every position and '
+                        'moves for the other side if you like.',
+                  ),
+                ),
               ),
             ),
-          )),
-        ),
-      ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -388,33 +394,41 @@ class _MoveCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              if (move != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: moveClassColor(move.moveClass)
-                        .withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: moveClassColor(move.moveClass)),
-                  ),
-                  child: Text(
-                    '${san(move.playedSan)}  ${move.moveClass.symbol} ${move.moveClass.label}',
-                    key: const Key('move_class'),
-                    style: TextStyle(
-                      color: moveClassColor(move.moveClass),
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: move != null
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: moveClassColor(move.moveClass)
+                                .withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: moveClassColor(move.moveClass),
+                            ),
+                          ),
+                          child: Text(
+                            '${san(move.playedSan)}  ${move.moveClass.symbol} ${move.moveClass.label}',
+                            key: const Key('move_class'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: moveClassColor(move.moveClass),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        )
+                      : Text(
+                          tx('Startstellung', 'Starting position'),
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                 ),
-              ] else
-                Text(
-                  tx('Startstellung', 'Starting position'),
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-              const Spacer(),
+              ),
+              const SizedBox(width: 8),
               Text(
                 evalText,
                 key: const Key('eval_text'),
@@ -437,16 +451,15 @@ class _MoveCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     '${tx('Bester Zug jetzt', 'Best move now')}: $bestHere',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
                   ),
                 ),
                 TextButton(
                   key: const Key('toggle_best'),
                   onPressed: onToggleBest,
-                  child: Text(showBest ? tx('Ausblenden', 'Hide') : tx('Zeigen', 'Show')),
+                  child: Text(
+                    showBest ? tx('Ausblenden', 'Hide') : tx('Zeigen', 'Show'),
+                  ),
                 ),
               ],
             ),

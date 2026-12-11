@@ -2,6 +2,11 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Alpha 0.19.0 – 11.12.2026 (Testrunde)
+- Automatischer Rundgang durch rund 300 Seiten und Unterseiten, jeweils in Handy- (390 px) und PC-Breite (1366 px), auf Deutsch (dunkel) und Englisch (hell).
+- Behoben: abgeschnittene Inhalte auf schmalen Bildschirmen – Goldknöpfe mit langer Beschriftung (Klassiker, Turniere, Clan), Steuerleiste der Partieanalyse, Zug-Karte der Analyse (Englisch), „Am Zug“-Zeile bei Turnier- und Trainerpartien, Bewertungszeile in What If/Second Chance, Wertungsverlauf in der Statistik, Zahlenleiste auf der Startseite.
+- Bibliothek: neues Banner „Eröffnung des Tages“ mit Mini-Brett und Begriff des Tages.
+
 ## Alpha 0.18.0 – 11.12.2026 (Design-Update)
 - Hintergrund: Schachbrett-Ornamente und auf breiten Bildschirmen große, blasse Goldfiguren an den Seiten.
 - Kacheln mit Wasserzeichen-Symbol, Menüs im Raster (2–3 Spalten am PC).

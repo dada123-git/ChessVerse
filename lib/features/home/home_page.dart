@@ -353,19 +353,26 @@ class _Stat extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: AppColors.gold),
-              const SizedBox(width: 6),
-              Text(value, style: AppText.display(20, weight: 700)),
-            ],
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: AppColors.gold),
+                const SizedBox(width: 6),
+                Text(value, style: AppText.display(20, weight: 700)),
+              ],
+            ),
           ),
           const SizedBox(height: 4),
-          Text(
-            label.toUpperCase(),
-            style: AppText.overline(color: AppColors.textMuted)
-                .copyWith(fontSize: 10, letterSpacing: 1.6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              style: AppText.overline(color: AppColors.textMuted)
+                  .copyWith(fontSize: 10, letterSpacing: 1.6),
+            ),
           ),
         ],
       ),
