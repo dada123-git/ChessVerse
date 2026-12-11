@@ -2,10 +2,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chessverse/app.dart';
+import 'package:chessverse/features/storage/app_data.dart';
+import 'package:chessverse/features/storage/key_value_store.dart';
+import 'package:chessverse/features/storage/models.dart';
+import 'package:chessverse/features/storage/pgn.dart';
+import 'package:chessverse/features/board/chess_board.dart';
+import 'package:chessverse/features/board/chess_position.dart';
 
 void main() {
-  testWidgets('Startseite und alle 5 Hauptbereiche sind erreichbar',
-      (tester) async {
+  // Jeder Test startet mit leerem Speicher.
+  setUp(() => AppData.instance = AppData(MemoryStore()));
+
+  testWidgets('Startseite und alle 5 Hauptbereiche sind erreichbar', (
+    tester,
+  ) async {
     await tester.pumpWidget(const ChessVerseApp());
 
     // Startseite
@@ -30,7 +40,8 @@ void main() {
     // Profil
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
-    expect(find.text('Statistiken'), findsOneWidget);
+    expect(find.byKey(const Key('profile_name')), findsOneWidget);
+    expect(find.byKey(const Key('stats_computer')), findsOneWidget);
 
     // Zurück zu Home, „Jetzt spielen“ öffnet das Brett
     await tester.tap(find.byKey(const Key('nav_home')));
@@ -124,6 +135,13 @@ void main() {
     expect(find.text('Schachmatt'), findsOneWidget);
     expect(find.byKey(const Key('game_result_text')), findsOneWidget);
 
+    // Beendete Partie steht im Verlauf, nichts mehr zum Fortsetzen
+    final data = AppData.instance;
+    expect(data.history, hasLength(1));
+    expect(data.history.first.result, '0-1');
+    expect(data.history.first.pgn, contains('1. f3 e5 2. g4 Qh4# 0-1'));
+    expect(data.currentGame, isNull);
+
     await tester.tap(find.byKey(const Key('dialog_new_game')));
     await tester.pumpAndSettle();
     expect(find.text('Weiß am Zug'), findsOneWidget);
@@ -137,8 +155,9 @@ void main() {
     fail('Computer hat nicht gezogen');
   }
 
-  testWidgets('Computergegner: Stufe/Farbe wählen, Computer antwortet',
-      (tester) async {
+  testWidgets('Computergegner: Stufe/Farbe wählen, Computer antwortet', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(800, 2600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const ChessVerseApp());
@@ -175,8 +194,9 @@ void main() {
     expect(find.text('Tippe eine Figur an oder ziehe sie.'), findsOneWidget);
   });
 
-  testWidgets('Computergegner: Als Schwarz zieht der Computer zuerst',
-      (tester) async {
+  testWidgets('Computergegner: Als Schwarz zieht der Computer zuerst', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(800, 2600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const ChessVerseApp());
@@ -198,37 +218,39 @@ void main() {
     expect(find.text('1.'), findsOneWidget);
   });
 
-  testWidgets('Schachuhr: läuft nach dem ersten Zug, Pause, Zeitüberschreitung',
-      (tester) async {
-    await tester.binding.setSurfaceSize(const Size(800, 2600));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(const ChessVerseApp());
-    await tester.tap(find.byKey(const Key('play_now_button')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('opp_local')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('more_times')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('tc_1+0')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('start_game')));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Schachuhr: läuft nach dem ersten Zug, Pause, Zeitüberschreitung',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 2600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(const ChessVerseApp());
+      await tester.tap(find.byKey(const Key('play_now_button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('opp_local')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('more_times')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('tc_1+0')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('start_game')));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Bullet 1+0'), findsOneWidget);
-    expect(find.text('1:00'), findsNWidgets(2));
+      expect(find.text('Bullet 1+0'), findsOneWidget);
+      expect(find.text('1:00'), findsNWidgets(2));
 
-    await tester.tap(find.byKey(const Key('square_e2')));
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('square_e4')));
-    await tester.pump();
-    // Pause und weiter
-    await tester.tap(find.byKey(const Key('pause_button')));
-    await tester.pump();
-    expect(find.text('Pausiert'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('pause_button')));
-    await tester.pump();
-    expect(find.text('Pausiert'), findsNothing);
-  });
+      await tester.tap(find.byKey(const Key('square_e2')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('square_e4')));
+      await tester.pump();
+      // Pause und weiter
+      await tester.tap(find.byKey(const Key('pause_button')));
+      await tester.pump();
+      expect(find.text('Pausiert'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('pause_button')));
+      await tester.pump();
+      expect(find.text('Pausiert'), findsNothing);
+    },
+  );
 
   testWidgets('Chess960 und eigene Zeit lassen sich wählen', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 2600));
@@ -243,9 +265,12 @@ void main() {
     await tester.tap(find.byKey(const Key('tc_custom')));
     await tester.pump();
     expect(find.text('Ergibt: Rapid 10+5'), findsOneWidget);
-    await tester.tap(find.descendant(
+    await tester.tap(
+      find.descendant(
         of: find.byKey(const Key('custom_minutes')),
-        matching: find.byKey(const Key('plus'))));
+        matching: find.byKey(const Key('plus')),
+      ),
+    );
     await tester.pump();
     expect(find.text('Ergibt: Rapid 15+5'), findsOneWidget);
     await tester.tap(find.byKey(const Key('start_game')));
@@ -254,8 +279,9 @@ void main() {
     expect(find.text('15:00'), findsNWidgets(2));
   });
 
-  testWidgets('Neue Partie: Gegner klar wählbar, Online ist deaktiviert',
-      (tester) async {
+  testWidgets('Neue Partie: Gegner klar wählbar, Online ist deaktiviert', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(800, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const ChessVerseApp());
@@ -273,5 +299,129 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Zu zweit an diesem Gerät'), findsOneWidget);
     expect(find.text('Wie stark ist der Computer?'), findsNothing);
+  });
+
+  testWidgets('Laufende Partie wird gespeichert und lässt sich fortsetzen', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1200));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const ChessVerseApp());
+    expect(find.byKey(const Key('resume_game')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('play_now_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('opp_local')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('start_game')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('square_e2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('square_e4')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('square_c7')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('square_c5')));
+    await tester.pumpAndSettle();
+
+    expect(AppData.instance.currentGame?.moves, ['e2e4', 'c7c5']);
+
+    // Zurück zur Startseite: Karte „Partie fortsetzen“
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('resume_game')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('resume_game')));
+    await tester.pumpAndSettle();
+    expect(find.text('Weiß am Zug'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('square_c5')),
+        matching: find.byType(PieceView),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('square_c7')),
+        matching: find.byType(PieceView),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('Profil: Name ändern, Verlauf und Partie ansehen', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    // Eine beendete Partie vorbereiten (Narrenmatt)
+    final game = ChessGame();
+    for (final (f, t) in [
+      ('f2', 'f3'),
+      ('e7', 'e5'),
+      ('g2', 'g4'),
+      ('d8', 'h4'),
+    ]) {
+      game.play(parseSquare(f), parseSquare(t));
+    }
+    await AppData.instance.recordFinished(
+      id: 'test-1',
+      settings: const GameSettings(mode: GameMode.computer, computerLevel: 3),
+      startFen: ChessPosition.initialFen,
+      moves: [for (final m in game.moves) m.move.uci],
+      pgn: buildPgn(
+        game: game,
+        white: 'Ich',
+        black: 'Computer',
+        date: DateTime(2026, 12, 11),
+        outcome: game.outcome,
+      ),
+      result: '0-1',
+      reason: 'checkmate',
+      startedAt: DateTime(2026, 12, 11),
+    );
+
+    await tester.pumpWidget(const ChessVerseApp());
+    await tester.tap(find.byKey(const Key('nav_profile')));
+    await tester.pumpAndSettle();
+    expect(find.text('Niederlagen'), findsOneWidget);
+
+    // Name ändern
+    await tester.tap(find.byKey(const Key('edit_profile')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('profile_name_field')), 'M');
+    await tester.tap(find.byKey(const Key('avatar_color_2')));
+    await tester.tap(find.byKey(const Key('profile_save')));
+    await tester.pumpAndSettle();
+    expect(AppData.instance.profile.name, 'M');
+    expect(find.byKey(const Key('profile_name')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('profile_name'))).data,
+      'M',
+    );
+
+    // Verlauf -> Partie ansehen -> zurückblättern
+    await tester.tap(find.byKey(const Key('profile_entry_Partieverlauf')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('history_test-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Zug 2'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('review_first')));
+    await tester.pump();
+    expect(find.text('Start'), findsOneWidget);
+    expect(find.byKey(const Key('copy_pgn')), findsOneWidget);
+
+    // Startseite zeigt Name und neue Spielstärke
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .popUntil((r) => r.isFirst);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('nav_home')));
+    await tester.pumpAndSettle();
+    expect(find.text('Willkommen zurück, M!'), findsOneWidget);
+    expect(find.text('${AppData.instance.rating}'), findsOneWidget);
   });
 }

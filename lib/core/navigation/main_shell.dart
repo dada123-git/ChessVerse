@@ -22,14 +22,14 @@ class _MainShellState extends State<MainShell> {
   void _select(int i) => setState(() => _index = i);
 
   /// „Jetzt spielen“ öffnet „Neue Partie“.
-  void _openLocalGame() => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const GameSetupPage()),
-      );
+  void _openLocalGame() =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const GameSetupPage()));
 
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      HomePage(onPlayNow: _openLocalGame),
+      HomePage(onPlayNow: _openLocalGame, onOpenProfile: () => _select(4)),
       const PlayPage(),
       const LearnPage(),
       const CareerPage(),

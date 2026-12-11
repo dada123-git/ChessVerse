@@ -9,6 +9,9 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../engine/chess_engine.dart';
 import '../engine/engine_runner.dart';
+import '../storage/app_data.dart';
+import '../storage/models.dart';
+import '../storage/pgn.dart';
 import 'chess_board.dart';
 import 'chess_clock.dart';
 import 'chess_position.dart';
@@ -22,7 +25,29 @@ class GamePage extends StatefulWidget {
     this.thinkTime = ThinkTime.normal,
     this.timeControl,
     this.chess960 = false,
+    this.resume,
   });
+
+  /// Gespeicherte, unterbrochene Partie fortsetzen.
+  factory GamePage.resume(SavedGame saved, {Key? key}) {
+    final s = saved.settings;
+    return GamePage(
+      key: key,
+      computerLevel: s.computerLevel == null
+          ? null
+          : EngineLevel.all[(s.computerLevel! - 1).clamp(0, 8)],
+      humanColor: s.humanColor,
+      thinkTime: ThinkTime.values.firstWhere(
+        (t) => t.name == s.thinkTime,
+        orElse: () => ThinkTime.normal,
+      ),
+      timeControl: s.timeBase == null
+          ? null
+          : TimeControl(s.timeBase!, s.timeIncrement ?? 0),
+      chess960: s.chess960,
+      resume: saved,
+    );
+  }
 
   /// null = lokales Spiel zu zweit.
   final EngineLevel? computerLevel;
@@ -39,6 +64,8 @@ class GamePage extends StatefulWidget {
   /// Chess960 (zufällige Startstellung).
   final bool chess960;
 
+  final SavedGame? resume;
+
   @override
   State<GamePage> createState() => _GamePageState();
 }
@@ -49,6 +76,12 @@ class _GamePageState extends State<GamePage> {
   Timer? _ticker;
   int? _number960;
   int? _selected;
+
+  // Speichern: jede Partie hat eine eigene ID.
+  late String _gameId;
+  late DateTime _startedAt;
+  SavedGame? _resumeOnce;
+  AppData get _data => AppData.instance;
   late bool _flipped = widget.humanColor == PieceColor.black;
   final _moveScroll = ScrollController();
   // Rechnet im Hintergrund (Web Worker / Isolate), damit nichts ruckelt.
@@ -69,24 +102,130 @@ class _GamePageState extends State<GamePage> {
   @override
   void initState() {
     super.initState();
+    _resumeOnce = widget.resume;
     _setupGame();
     if (_computerToMove) _startComputer();
   }
 
   void _setupGame() {
-    if (widget.chess960) {
-      _number960 = Random().nextInt(960);
-      _game = ChessGame(ChessPosition.chess960(_number960!));
+    final resume = _resumeOnce;
+    _resumeOnce = null;
+    if (resume != null) {
+      // Unterbrochene Partie wiederherstellen
+      _gameId = resume.id;
+      _startedAt = resume.startedAt;
+      _number960 = resume.settings.chess960Number;
+      _game = replayGame(
+        resume.startFen,
+        resume.moves,
+        chess960: resume.settings.chess960,
+      );
     } else {
-      _game = ChessGame();
+      _gameId = newId();
+      _startedAt = DateTime.now();
+      if (widget.chess960) {
+        _number960 = Random().nextInt(960);
+        _game = ChessGame(ChessPosition.chess960(_number960!));
+      } else {
+        _number960 = null;
+        _game = ChessGame();
+      }
     }
     _ticker?.cancel();
     _clock = null;
     final tc = widget.timeControl;
     if (tc != null) {
-      _clock = ChessClock(tc);
+      final clock = ChessClock(tc);
+      _clock = clock;
+      if (resume != null && resume.whiteMs != null && resume.blackMs != null) {
+        clock.setRemaining(resume.whiteMs!, resume.blackMs!);
+        if (_game.moves.isNotEmpty && _game.outcome == null) {
+          clock.start(_position.sideToMove);
+          // Lokal: erst weiterlaufen lassen, wenn beide bereit sind.
+          if (!_vsComputer) clock.pause();
+        }
+      }
       _ticker = Timer.periodic(const Duration(milliseconds: 100), _tick);
     }
+  }
+
+  // ── Speichern ─────────────────────────────────────────────────────────
+
+  GameSettings get _settings => GameSettings(
+    mode: _vsComputer ? GameMode.computer : GameMode.local,
+    computerLevel: widget.computerLevel?.number,
+    humanColor: widget.humanColor,
+    thinkTime: widget.thinkTime.name,
+    timeBase: widget.timeControl?.baseSeconds,
+    timeIncrement: widget.timeControl?.incrementSeconds,
+    chess960Number: _number960,
+  );
+
+  List<String> get _uciMoves => [for (final m in _game.moves) m.move.uci];
+
+  String get _startFen => _game.positions.first.toFen();
+
+  /// Speichert den aktuellen Stand: laufende Partie zum Fortsetzen oder
+  /// beendete Partie im Verlauf. Liefert bei beendeter Partie den Eintrag.
+  Future<GameRecord?> _persist() async {
+    final outcome = _game.outcome;
+    if (outcome != null) {
+      final name = _data.profile.name;
+      final level = widget.computerLevel;
+      final computer = level == null
+          ? null
+          : 'ChessVerse Computer (Stufe ${level.number})';
+      final white = _vsComputer
+          ? (widget.humanColor == PieceColor.white ? name : computer!)
+          : 'Weiß';
+      final black = _vsComputer
+          ? (widget.humanColor == PieceColor.black ? name : computer!)
+          : 'Schwarz';
+      final record = await _data.recordFinished(
+        id: _gameId,
+        settings: _settings,
+        startFen: _startFen,
+        moves: _uciMoves,
+        pgn: buildPgn(
+          game: _game,
+          white: white,
+          black: black,
+          date: _startedAt,
+          outcome: outcome,
+          timeBase: widget.timeControl?.baseSeconds,
+          timeIncrement: widget.timeControl?.incrementSeconds,
+        ),
+        result: pgnResult(outcome),
+        reason: outcome.reason.name,
+        startedAt: _startedAt,
+      );
+      await _data.clearCurrent(id: _gameId);
+      return record;
+    }
+    if (_game.moves.isEmpty) {
+      await _data.clearCurrent(id: _gameId);
+      return null;
+    }
+    final clock = _clock;
+    await _data.saveCurrent(
+      SavedGame(
+        id: _gameId,
+        settings: _settings,
+        startFen: _startFen,
+        moves: _uciMoves,
+        startedAt: _startedAt,
+        updatedAt: DateTime.now(),
+        whiteMs: clock?.timeLeft(PieceColor.white),
+        blackMs: clock?.timeLeft(PieceColor.black),
+      ),
+    );
+    return null;
+  }
+
+  /// Partie beendet: speichern, dann Ergebnis anzeigen.
+  Future<void> _finish(GameOutcome outcome) async {
+    final record = await _persist();
+    if (mounted) _showGameOver(outcome, record);
   }
 
   void _tick(Timer _) {
@@ -99,7 +238,7 @@ class _GamePageState extends State<GamePage> {
       _game.flag(flagged);
       clock.stop();
       setState(() => _selected = null);
-      _showGameOver(_game.outcome!);
+      _finish(_game.outcome!);
       return;
     }
     setState(() {}); // Anzeige aktualisieren
@@ -137,6 +276,9 @@ class _GamePageState extends State<GamePage> {
 
   @override
   void dispose() {
+    // Uhrzeiten der laufenden Partie sichern, falls die Seite verlassen wird.
+    // Erst nach dem Abbau speichern (Listener dürfen jetzt nicht neu bauen).
+    if (_game.outcome == null) Future.microtask(_persist);
     _searchId++;
     _engine.dispose();
     _ticker?.cancel();
@@ -186,9 +328,10 @@ class _GamePageState extends State<GamePage> {
     _scrollMovesToEnd();
     final outcome = _game.outcome;
     if (outcome != null) {
-      if (mounted) _showGameOver(outcome);
-    } else if (_computerToMove) {
-      _startComputer();
+      _finish(outcome);
+    } else {
+      _persist();
+      if (_computerToMove) _startComputer();
     }
   }
 
@@ -206,10 +349,13 @@ class _GamePageState extends State<GamePage> {
     }
     final minDelay = clock == null ? 500 : min(300, (budget ?? 300) ~/ 2);
     final results = await Future.wait([
-      _engine.findMove(_position, widget.computerLevel!,
-          history: _game.positions,
-          thinkTime: widget.thinkTime,
-          maxTimeMs: budget),
+      _engine.findMove(
+        _position,
+        widget.computerLevel!,
+        history: _game.positions,
+        thinkTime: widget.thinkTime,
+        maxTimeMs: budget,
+      ),
       // Kurze Mindest-Bedenkzeit, damit der Zug nicht „aus dem Nichts“ kommt.
       Future<void>.delayed(Duration(milliseconds: minDelay)),
     ]);
@@ -218,8 +364,11 @@ class _GamePageState extends State<GamePage> {
     setState(() {
       _thinking = false;
       if (result != null) {
-        _game.play(result.move.from, result.move.to,
-            promotion: result.move.promotion);
+        _game.play(
+          result.move.from,
+          result.move.to,
+          promotion: result.move.promotion,
+        );
       }
     });
     _afterMove();
@@ -234,9 +383,11 @@ class _GamePageState extends State<GamePage> {
   void _scrollMovesToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_moveScroll.hasClients) {
-        _moveScroll.animateTo(_moveScroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 250),
-            curve: Curves.easeOut);
+        _moveScroll.animateTo(
+          _moveScroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
       }
     });
   }
@@ -281,20 +432,33 @@ class _GamePageState extends State<GamePage> {
     );
   }
 
-  void _showGameOver(GameOutcome outcome) {
+  void _showGameOver(GameOutcome outcome, [GameRecord? record]) {
+    final before = record?.ratingBefore;
+    final after = record?.ratingAfter;
     showDialog<void>(
       context: context,
       builder: (context) => _RoyalDialog(
         title: outcome.winner == null || !_vsComputer
             ? outcome.title
             : outcome.winner == widget.humanColor
-                ? 'Du gewinnst!'
-                : 'Der Computer gewinnt',
+            ? 'Du gewinnst!'
+            : 'Der Computer gewinnt',
         subtitle: outcome.reason.label,
         children: [
-          Text(outcome.result,
-              key: const Key('game_result_text'),
-              style: AppText.display(34, color: AppColors.gold)),
+          Text(
+            outcome.result,
+            key: const Key('game_result_text'),
+            style: AppText.display(34, color: AppColors.gold),
+          ),
+          if (before != null && after != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Spielstärke $before → $after '
+              '(${after >= before ? '+' : ''}${after - before})',
+              key: const Key('rating_change_text'),
+              style: const TextStyle(color: AppColors.text, fontSize: 15),
+            ),
+          ],
           const SizedBox(height: 22),
           Wrap(
             spacing: 10,
@@ -346,10 +510,13 @@ class _GamePageState extends State<GamePage> {
         }
       }
     });
+    _persist();
     if (_computerToMove) _startComputer();
   }
 
   void _newGame() {
+    // Bewusst neu angefangen: die alte, unbeendete Partie verwerfen.
+    if (_game.outcome == null) _data.clearCurrent(id: _gameId);
     setState(() {
       _cancelComputer();
       _setupGame();
@@ -366,16 +533,16 @@ class _GamePageState extends State<GamePage> {
     final bottomColor = topColor.opposite;
 
     Widget strip(PieceColor color) => _PlayerStrip(
-          color: color,
-          isComputer: _vsComputer && color != widget.humanColor,
-          isHuman: _vsComputer && color == widget.humanColor,
-          level: level,
-          active: outcome == null && _position.sideToMove == color,
-          thinking: _thinking && _position.sideToMove == color,
-          clockMs: _clock?.timeLeft(color),
-          clockRunning: _clock?.running == color && !_paused,
-          clockLow: _clock?.isLow(color) ?? false,
-        );
+      color: color,
+      isComputer: _vsComputer && color != widget.humanColor,
+      isHuman: _vsComputer && color == widget.humanColor,
+      level: level,
+      active: outcome == null && _position.sideToMove == color,
+      thinking: _thinking && _position.sideToMove == color,
+      clockMs: _clock?.timeLeft(color),
+      clockRunning: _clock?.running == color && !_paused,
+      clockLow: _clock?.isLow(color) ?? false,
+    );
 
     final modeParts = [
       if (widget.chess960) 'Chess960 · Nr. $_number960',
@@ -384,15 +551,18 @@ class _GamePageState extends State<GamePage> {
 
     return RoyalScaffold(
       appBar: AppBar(
-        title: Text(_vsComputer ? 'Gegen den Computer' : 'Lokales Spiel',
-            style: AppText.display(22)),
+        title: Text(
+          _vsComputer ? 'Gegen den Computer' : 'Lokales Spiel',
+          style: AppText.display(22),
+        ),
         centerTitle: true,
       ),
       child: LayoutBuilder(
         builder: (context, c) {
           // Brett so groß wie möglich, aber Platz für Status und Buttons lassen.
-          final boardSize =
-              (c.maxHeight - 300).clamp(260.0, c.maxWidth - 32).toDouble();
+          final boardSize = (c.maxHeight - 300)
+              .clamp(260.0, c.maxWidth - 32)
+              .toDouble();
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
             child: Column(
@@ -407,10 +577,14 @@ class _GamePageState extends State<GamePage> {
                   humanColor: widget.humanColor,
                 ),
                 const SizedBox(height: 4),
-                Text(modeParts.join(' · '),
-                    key: const Key('mode_text'),
-                    style: const TextStyle(
-                        color: AppColors.textMuted, fontSize: 13)),
+                Text(
+                  modeParts.join(' · '),
+                  key: const Key('mode_text'),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 10),
                 SizedBox(width: boardSize, child: strip(topColor)),
                 const SizedBox(height: 8),
@@ -436,23 +610,29 @@ class _GamePageState extends State<GamePage> {
                             child: Container(
                               key: const Key('pause_overlay'),
                               decoration: BoxDecoration(
-                                color: AppColors.background
-                                    .withValues(alpha: 0.82),
+                                color: AppColors.background.withValues(
+                                  alpha: 0.82,
+                                ),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               alignment: Alignment.center,
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.pause_circle_outline,
-                                      color: AppColors.gold, size: 56),
+                                  const Icon(
+                                    Icons.pause_circle_outline,
+                                    color: AppColors.gold,
+                                    size: 56,
+                                  ),
                                   const SizedBox(height: 10),
-                                  Text('Pausiert',
-                                      style: AppText.display(28)),
+                                  Text('Pausiert', style: AppText.display(28)),
                                   const SizedBox(height: 4),
-                                  const Text('Tippen zum Fortsetzen',
-                                      style: TextStyle(
-                                          color: AppColors.textMuted)),
+                                  const Text(
+                                    'Tippen zum Fortsetzen',
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -466,10 +646,7 @@ class _GamePageState extends State<GamePage> {
                 const SizedBox(height: 10),
                 SizedBox(
                   width: boardSize,
-                  child: _MoveList(
-                    moves: _game.moves,
-                    controller: _moveScroll,
-                  ),
+                  child: _MoveList(moves: _game.moves, controller: _moveScroll),
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -545,8 +722,8 @@ class _PlayerStrip extends StatelessWidget {
     final name = isComputer
         ? 'Computer'
         : isHuman
-            ? 'Du'
-            : color.label;
+        ? 'Du'
+        : color.label;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -575,12 +752,15 @@ class _PlayerStrip extends StatelessWidget {
             color: AppColors.gold,
           ),
           const SizedBox(width: 6),
-          Text(name,
-              key: isComputer ? const Key('computer_label') : null,
-              style: const TextStyle(
-                  color: AppColors.text,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15)),
+          Text(
+            name,
+            key: isComputer ? const Key('computer_label') : null,
+            style: const TextStyle(
+              color: AppColors.text,
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
           if (isComputer && level != null) ...[
             const SizedBox(width: 8),
             Flexible(
@@ -594,9 +774,10 @@ class _PlayerStrip extends StatelessWidget {
                   'Stufe ${level!.number} · ${level!.name}',
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      color: AppColors.gold,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600),
+                    color: AppColors.gold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
@@ -607,7 +788,9 @@ class _PlayerStrip extends StatelessWidget {
               width: 16,
               height: 16,
               child: CircularProgressIndicator(
-                  strokeWidth: 2, color: AppColors.gold),
+                strokeWidth: 2,
+                color: AppColors.gold,
+              ),
             ),
           if (clockMs != null) ...[
             const SizedBox(width: 10),
@@ -626,8 +809,12 @@ class _PlayerStrip extends StatelessWidget {
 
 /// Anzeige der Restzeit. Läuft = hell hervorgehoben, wenig Zeit = rot.
 class _ClockFace extends StatelessWidget {
-  const _ClockFace(
-      {super.key, required this.ms, required this.running, required this.low});
+  const _ClockFace({
+    super.key,
+    required this.ms,
+    required this.running,
+    required this.low,
+  });
 
   final int ms;
   final bool running;
@@ -639,15 +826,15 @@ class _ClockFace extends StatelessWidget {
     final bg = low && running
         ? warn
         : running
-            ? AppColors.text
-            : AppColors.surfaceLow;
+        ? AppColors.text
+        : AppColors.surfaceLow;
     final fg = low && running
         ? Colors.white
         : running
-            ? AppColors.background
-            : low
-                ? const Color(0xFFE8705C)
-                : AppColors.textMuted;
+        ? AppColors.background
+        : low
+        ? const Color(0xFFE8705C)
+        : AppColors.textMuted;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -688,8 +875,10 @@ class _MoveList extends StatelessWidget {
       ),
       alignment: Alignment.centerLeft,
       child: moves.isEmpty
-          ? const Text('Tippe eine Figur an oder ziehe sie.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 14))
+          ? const Text(
+              'Tippe eine Figur an oder ziehe sie.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+            )
           : SingleChildScrollView(
               controller: controller,
               scrollDirection: Axis.horizontal,
@@ -699,9 +888,13 @@ class _MoveList extends StatelessWidget {
                     if (i.isEven)
                       Padding(
                         padding: EdgeInsets.only(left: i == 0 ? 0 : 10),
-                        child: Text('${i ~/ 2 + 1}.',
-                            style: const TextStyle(
-                                color: AppColors.textMuted, fontSize: 14)),
+                        child: Text(
+                          '${i ~/ 2 + 1}.',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 14,
+                          ),
+                        ),
                       ),
                     Padding(
                       padding: const EdgeInsets.only(left: 6),
@@ -773,19 +966,23 @@ class _StatusBar extends StatelessWidget {
           !vsComputer
               ? '${side.label} am Zug'
               : side == humanColor
-                  ? 'Du bist am Zug'
-                  : 'Computer denkt nach …',
+              ? 'Du bist am Zug'
+              : 'Computer denkt nach …',
           key: const Key('turn_text'),
           style: AppText.display(20),
         ),
         if (inCheck) ...[
           const SizedBox(width: 10),
-          Text('Schach!',
-              style: AppText.display(20, color: const Color(0xFFE8705C))),
+          Text(
+            'Schach!',
+            style: AppText.display(20, color: const Color(0xFFE8705C)),
+          ),
         ],
         const SizedBox(width: 14),
-        Text('Zug $moveNumber',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 14)),
+        Text(
+          'Zug $moveNumber',
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+        ),
       ],
     );
   }
@@ -793,8 +990,11 @@ class _StatusBar extends StatelessWidget {
 
 /// Dialog im Royal-Luxury-Stil.
 class _RoyalDialog extends StatelessWidget {
-  const _RoyalDialog(
-      {required this.title, required this.subtitle, required this.children});
+  const _RoyalDialog({
+    required this.title,
+    required this.subtitle,
+    required this.children,
+  });
 
   final String title;
   final String subtitle;
@@ -815,13 +1015,17 @@ class _RoyalDialog extends StatelessWidget {
           children: [
             const CrownMark(size: 26),
             const SizedBox(height: 12),
-            Text(title,
-                textAlign: TextAlign.center, style: AppText.display(26)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: AppText.display(26),
+            ),
             const SizedBox(height: 6),
-            Text(subtitle,
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(color: AppColors.textMuted, fontSize: 15)),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+            ),
             const SizedBox(height: 20),
             ...children,
           ],
@@ -832,8 +1036,12 @@ class _RoyalDialog extends StatelessWidget {
 }
 
 class _ActionChip extends StatelessWidget {
-  const _ActionChip(
-      {super.key, required this.icon, required this.label, this.onTap});
+  const _ActionChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -859,9 +1067,13 @@ class _ActionChip extends StatelessWidget {
               children: [
                 Icon(icon, size: 18, color: AppColors.gold),
                 const SizedBox(width: 8),
-                Text(label,
-                    style: const TextStyle(
-                        color: AppColors.text, fontWeight: FontWeight.w600)),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    color: AppColors.text,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),

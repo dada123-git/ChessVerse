@@ -1,0 +1,317 @@
+/// Datenmodelle für Profil, Partieverlauf und laufende Partie.
+///
+/// Alle Modelle haben eine eindeutige `id` und `updatedAt`. Damit lassen sie
+/// sich später mit einem Online-Konto (z. B. Supabase) abgleichen:
+/// der neuere Stand gewinnt. Zeiten werden als UTC-ISO-Text gespeichert.
+library;
+
+import 'dart:math';
+
+import '../board/chess_position.dart';
+
+/// Zufällige, eindeutige ID (UUID Version 4).
+String newId([Random? random]) {
+  final r = random ?? Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  String hex(int i, int j) =>
+      b.sublist(i, j).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex(0, 4)}-${hex(4, 6)}-${hex(6, 8)}-${hex(8, 10)}-${hex(10, 16)}';
+}
+
+DateTime _time(Object? v) => DateTime.parse(v as String);
+String _iso(DateTime t) => t.toUtc().toIso8601String();
+
+enum GameMode {
+  computer('Gegen den Computer'),
+  local('Zu zweit am Gerät');
+
+  const GameMode(this.label);
+  final String label;
+}
+
+/// Spielerprofil (nur auf diesem Gerät, kein Konto nötig).
+class PlayerProfile {
+  PlayerProfile({
+    required this.id,
+    required this.name,
+    required this.avatarColor,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory PlayerProfile.create({DateTime? now}) {
+    final t = now ?? DateTime.now();
+    return PlayerProfile(
+      id: newId(),
+      name: 'Spieler',
+      avatarColor: 0,
+      createdAt: t,
+      updatedAt: t,
+    );
+  }
+
+  final String id;
+  final String name;
+
+  /// Index in [kAvatarColors].
+  final int avatarColor;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+
+  String get initial =>
+      name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+
+  PlayerProfile copyWith({String? name, int? avatarColor, DateTime? now}) =>
+      PlayerProfile(
+        id: id,
+        name: name ?? this.name,
+        avatarColor: avatarColor ?? this.avatarColor,
+        createdAt: createdAt,
+        updatedAt: now ?? DateTime.now(),
+      );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'avatarColor': avatarColor,
+    'createdAt': _iso(createdAt),
+    'updatedAt': _iso(updatedAt),
+  };
+
+  factory PlayerProfile.fromJson(Map<String, Object?> j) => PlayerProfile(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    avatarColor: j['avatarColor'] as int? ?? 0,
+    createdAt: _time(j['createdAt']),
+    updatedAt: _time(j['updatedAt']),
+  );
+}
+
+/// Farben für den Avatar-Kreis (Royal-Luxury-Töne).
+const List<int> kAvatarColors = [
+  0xFFD4B477, // Gold
+  0xFFB5651D, // Bernstein
+  0xFF8C2F39, // Bordeaux
+  0xFF2F5D50, // Smaragd
+  0xFF2E4A7D, // Saphir
+  0xFF6B4E8C, // Amethyst
+];
+
+/// Einstellungen einer Partie (für Fortsetzen und Verlauf).
+class GameSettings {
+  const GameSettings({
+    required this.mode,
+    this.computerLevel,
+    this.humanColor = PieceColor.white,
+    this.thinkTime = 'normal',
+    this.timeBase,
+    this.timeIncrement,
+    this.chess960Number,
+  });
+
+  final GameMode mode;
+
+  /// Stufe 1–9 (nur gegen den Computer).
+  final int? computerLevel;
+  final PieceColor humanColor;
+
+  /// Name der ThinkTime (short/normal/long).
+  final String thinkTime;
+
+  /// Zeitkontrolle in Sekunden; null = ohne Uhr.
+  final int? timeBase;
+  final int? timeIncrement;
+
+  /// Startstellungs-Nummer bei Chess960; null = normales Schach.
+  final int? chess960Number;
+
+  bool get chess960 => chess960Number != null;
+  bool get hasClock => timeBase != null;
+
+  Map<String, Object?> toJson() => {
+    'mode': mode.name,
+    'computerLevel': computerLevel,
+    'humanColor': humanColor.name,
+    'thinkTime': thinkTime,
+    'timeBase': timeBase,
+    'timeIncrement': timeIncrement,
+    'chess960Number': chess960Number,
+  };
+
+  factory GameSettings.fromJson(Map<String, Object?> j) => GameSettings(
+    mode: GameMode.values.byName(j['mode'] as String),
+    computerLevel: j['computerLevel'] as int?,
+    humanColor: PieceColor.values.byName(j['humanColor'] as String),
+    thinkTime: j['thinkTime'] as String? ?? 'normal',
+    timeBase: j['timeBase'] as int?,
+    timeIncrement: j['timeIncrement'] as int?,
+    chess960Number: j['chess960Number'] as int?,
+  );
+}
+
+/// Eine laufende, noch nicht beendete Partie (zum Fortsetzen).
+class SavedGame {
+  SavedGame({
+    required this.id,
+    required this.settings,
+    required this.startFen,
+    required this.moves,
+    required this.startedAt,
+    required this.updatedAt,
+    this.whiteMs,
+    this.blackMs,
+  });
+
+  final String id;
+  final GameSettings settings;
+  final String startFen;
+
+  /// Züge in Koordinaten-Schreibweise (z. B. "e2e4", "e7e8q").
+  final List<String> moves;
+  final DateTime startedAt;
+  final DateTime updatedAt;
+
+  /// Restzeiten der Uhr in Millisekunden (nur mit Uhr).
+  final int? whiteMs;
+  final int? blackMs;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'settings': settings.toJson(),
+    'startFen': startFen,
+    'moves': moves,
+    'startedAt': _iso(startedAt),
+    'updatedAt': _iso(updatedAt),
+    'whiteMs': whiteMs,
+    'blackMs': blackMs,
+  };
+
+  factory SavedGame.fromJson(Map<String, Object?> j) => SavedGame(
+    id: j['id'] as String,
+    settings: GameSettings.fromJson(
+      (j['settings'] as Map).cast<String, Object?>(),
+    ),
+    startFen: j['startFen'] as String,
+    moves: (j['moves'] as List).cast<String>(),
+    startedAt: _time(j['startedAt']),
+    updatedAt: _time(j['updatedAt']),
+    whiteMs: j['whiteMs'] as int?,
+    blackMs: j['blackMs'] as int?,
+  );
+}
+
+/// Eine beendete Partie im Verlauf.
+class GameRecord {
+  GameRecord({
+    required this.id,
+    required this.settings,
+    required this.startFen,
+    required this.moves,
+    required this.pgn,
+    required this.result,
+    required this.reason,
+    required this.startedAt,
+    required this.endedAt,
+    required this.updatedAt,
+    required this.ratingAfter,
+    required this.xpAfter,
+    this.ratingBefore,
+  });
+
+  final String id;
+  final GameSettings settings;
+  final String startFen;
+  final List<String> moves;
+
+  /// Partie im Standardformat PGN (englische Notation), z. B. für Export.
+  final String pgn;
+
+  /// "1-0", "0-1" oder "1/2-1/2"
+  final String result;
+
+  /// Name von GameEndReason (checkmate, stalemate, timeout …).
+  final String reason;
+  final DateTime startedAt;
+  final DateTime endedAt;
+  final DateTime updatedAt;
+
+  /// Spielstärke vor/nach der Partie (vorher nur bei Computerpartien).
+  final int? ratingBefore;
+  final int ratingAfter;
+
+  /// Gesammelte Erfahrungspunkte nach dieser Partie (insgesamt).
+  final int xpAfter;
+
+  GameMode get mode => settings.mode;
+
+  /// Ergebnis aus Sicht des Spielers (nur gegen den Computer):
+  /// 1 Sieg, 0.5 Remis, 0 Niederlage. Bei lokalen Partien null.
+  double? get playerScore {
+    if (mode != GameMode.computer) return null;
+    if (result == '1/2-1/2') return 0.5;
+    final whiteWon = result == '1-0';
+    return whiteWon == (settings.humanColor == PieceColor.white) ? 1 : 0;
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'settings': settings.toJson(),
+    'startFen': startFen,
+    'moves': moves,
+    'pgn': pgn,
+    'result': result,
+    'reason': reason,
+    'startedAt': _iso(startedAt),
+    'endedAt': _iso(endedAt),
+    'updatedAt': _iso(updatedAt),
+    'ratingBefore': ratingBefore,
+    'ratingAfter': ratingAfter,
+    'xpAfter': xpAfter,
+  };
+
+  factory GameRecord.fromJson(Map<String, Object?> j) => GameRecord(
+    id: j['id'] as String,
+    settings: GameSettings.fromJson(
+      (j['settings'] as Map).cast<String, Object?>(),
+    ),
+    startFen: j['startFen'] as String,
+    moves: (j['moves'] as List).cast<String>(),
+    pgn: j['pgn'] as String,
+    result: j['result'] as String,
+    reason: j['reason'] as String,
+    startedAt: _time(j['startedAt']),
+    endedAt: _time(j['endedAt']),
+    updatedAt: _time(j['updatedAt']),
+    ratingBefore: j['ratingBefore'] as int?,
+    ratingAfter: j['ratingAfter'] as int,
+    xpAfter: j['xpAfter'] as int,
+  );
+}
+
+/// Spielt Züge in Koordinaten-Schreibweise ab [startFen] nach.
+/// Ungültige Züge beenden das Nachspielen (beschädigte Daten).
+ChessGame replayGame(
+  String startFen,
+  List<String> moves, {
+  bool chess960 = false,
+}) {
+  final game = ChessGame(ChessPosition.fromFen(startFen, chess960: chess960));
+  for (final uci in moves) {
+    if (uci.length < 4) break;
+    final from = parseSquare(uci.substring(0, 2));
+    final to = parseSquare(uci.substring(2, 4));
+    final promo = uci.length > 4
+        ? switch (uci[4]) {
+            'q' => PieceType.queen,
+            'r' => PieceType.rook,
+            'b' => PieceType.bishop,
+            'n' => PieceType.knight,
+            _ => null,
+          }
+        : null;
+    if (game.play(from, to, promotion: promo) == null) break;
+  }
+  return game;
+}

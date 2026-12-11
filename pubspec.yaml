@@ -1,7 +1,7 @@
 name: chessverse
 description: "ChessVerse – All-in-One-Schach-App (Alpha)."
 publish_to: 'none'
-version: 0.7.0+9
+version: 0.8.0+10
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.13.0
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:

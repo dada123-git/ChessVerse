@@ -1,6 +1,17 @@
-# ChessVerse – Alpha 0.7.0
+# ChessVerse – Alpha 0.8.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+## Phase 6.6 (Alpha 0.8.0) – Speichern und Profil
+- **Ohne Konto, nur auf diesem Gerät.** Speicher: Paket `shared_preferences` (flutter.dev, BSD-3-Clause; im Browser „localStorage“, auf Android die App-Einstellungen). Gekapselt hinter `KeyValueStore` (`lib/features/storage/key_value_store.dart`), damit später SQLite/Supabase eingesetzt werden kann, ohne die App umzubauen.
+  - Warum nicht gleich SQLite: Im Browser bräuchte SQLite zusätzliche WebAssembly- und Worker-Dateien plus Code-Generator. Für Profil und einige hundert Partien reicht der einfache Speicher; der Wechsel ist vorbereitet.
+- **Laufende Partie wird nach jedem Zug gespeichert** (Züge, Einstellungen, Restzeiten der Uhr). Startseite zeigt „Partie fortsetzen“. Im lokalen Spiel startet die Uhr nach dem Fortsetzen pausiert.
+- **Partieverlauf** (Profil → Partieverlauf): alle beendeten Partien, Nachspielen Zug für Zug, „PGN kopieren“ (Standardformat, englische Notation, z. B. für Lichess). Höchstens 500 Partien.
+- **Profil:** Name und Avatar-Farbe änderbar, Spielstärke (Elo-ähnlich, nur aus Partien gegen den Computer; Stufen-Werte 400–2100 sind Schätzungen), Level aus Erfahrungspunkten (Sieg 30, Remis 15, Niederlage 10), Serie (Tage in Folge mit einer beendeten Partie), Statistik je Modus und je Computer-Stufe.
+- **Startseite** zeigt echte Werte statt Platzhaltern und begrüßt mit Namen; Avatar oben rechts öffnet das Profil.
+- **Sync-fähig:** jede Partie und das Profil haben eine eindeutige ID (UUID) und `updatedAt`; Daten als JSON (`lib/features/storage/models.dart`).
+
+Geprüft am 11.12.2026 auf dem Linux-Testrechner: `flutter analyze` ohne Meldungen, `flutter test` 81/81 bestanden, Web-Build und Screenshots in Chrome. Auf dem Windows-PC noch nicht getestet.
 
 ## Alpha 0.7.0 – Fundament-Update
 - **material_ui statt material.dart:** Flutter 3.50 hat `package:flutter/material.dart` als veraltet markiert. Alle Dateien nutzen jetzt das offizielle Nachfolgepaket `material_ui` (Herausgeber flutter.dev, Lizenz BSD-3-Clause, kostenlos auch kommerziell). Aussehen unverändert.
@@ -91,12 +102,15 @@ lib/
     board/                  Schachlogik, Brett, Partie-Seite
     engine/                 Computergegner (Engine, Hintergrund-Start)
     play/                   „Neue Partie“-Seite
+    storage/                Speichern: Profil, Partien, PGN, Spielstärke
+    profile/                Profil, Partieverlauf, Partie ansehen, Statistik
 test/
   widget_test.dart
   chess_position_test.dart
   chess_engine_test.dart
   chess_clock_test.dart
   engine_runner_test.dart
+  storage_test.dart
 tool/engine_worker.dart     Quelle für web/engine_worker.js
 web/engine_worker.js        Engine als Web Worker (erzeugt)
 assets/fonts/               Playfair Display + Lizenz (OFL)
@@ -125,3 +139,4 @@ flutter test
 | Alpha 0.6.0 | 6.5 | Schachuhren (Presets + eigene Zeit), Zeitüberschreitung, Pause, Chess960 |
 | Alpha 0.6.1 | 6.5 | Spielstart-Seite übersichtlich in Schritten, Online als „bald verfügbar“ |
 | Alpha 0.7.0 | 6.5 | Fundament: material_ui, App-ID de.chessverse.app, Engine im Hintergrund, neue Figuren (Celtic, MIT), Brett-Feinschliff, Git vorbereitet |
+| Alpha 0.8.0 | 6.6 | Speichern ohne Konto: Partie fortsetzen, Partieverlauf mit PGN, Profil (Name, Avatar, Spielstärke, Level, Serie, Statistik) |

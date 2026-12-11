@@ -36,8 +36,8 @@ class TimeControl {
     final minutes = baseSeconds == 30
         ? '½'
         : m == m.roundToDouble()
-            ? '${m.round()}'
-            : m.toStringAsFixed(1);
+        ? '${m.round()}'
+        : m.toStringAsFixed(1);
     return '$minutes+$incrementSeconds';
   }
 
@@ -71,8 +71,8 @@ class TimeControl {
 /// [now] ist austauschbar, damit Tests die Zeit vorspulen können.
 class ChessClock {
   ChessClock(this.control, {int Function()? now})
-      : _now = now ?? _systemNow,
-        _remaining = [control.baseSeconds * 1000, control.baseSeconds * 1000];
+    : _now = now ?? _systemNow,
+      _remaining = [control.baseSeconds * 1000, control.baseSeconds * 1000];
 
   static int _systemNow() => DateTime.now().millisecondsSinceEpoch;
 
@@ -113,6 +113,13 @@ class ChessClock {
       _remaining[_i(mover)] += control.incrementSeconds * 1000;
     }
     _running = mover.opposite;
+    _since = _now();
+  }
+
+  /// Restzeiten setzen (beim Fortsetzen einer gespeicherten Partie).
+  void setRemaining(int whiteMs, int blackMs) {
+    _remaining[0] = whiteMs;
+    _remaining[1] = blackMs;
     _since = _now();
   }
 
