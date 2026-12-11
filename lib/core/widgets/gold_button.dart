@@ -59,13 +59,13 @@ class _GoldButtonState extends State<GoldButton> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (widget.icon != null) ...[
-                    Icon(widget.icon, color: AppColors.background, size: 26),
+                    Icon(widget.icon, color: AppColors.onGold, size: 26),
                     const SizedBox(width: 10),
                   ],
                   Text(
                     widget.label,
                     style: AppText.display(20, weight: 700,
-                        color: AppColors.background),
+                        color: AppColors.onGold),
                   ),
                 ],
               ),

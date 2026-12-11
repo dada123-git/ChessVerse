@@ -1,6 +1,26 @@
-# ChessVerse – Alpha 0.9.0
+# ChessVerse – Alpha 0.11.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+## Phase 6.9/6.10 (Alpha 0.11.0) – Fehlerbehebung, erste spielbare Alpha
+- **Englisch komplett**: Alle Seiten, Meldungen, Engine-Stufen, Analyse-Erklärungen und Fehlermeldungen beim Import. Zugnotation auf Englisch (N/B/R/Q, O-O), intern bleibt sie deutsch.
+- Übersetzen im Code: `tx('Deutsch', 'English')` und `san(notation)` aus `lib/core/l10n/strings.dart`.
+- **Fehler behoben**: Die Zug-Animation brach ab, wenn die Schachuhr lief, und der erste Zug nach „Fortsetzen“ wurde nicht animiert.
+- **Engine-Worker** wird mit Versionsnummer geladen (`engine_worker.js?v=…`), damit Browser nach einem Update nicht die alte Datei benutzen.
+- **Robustheit geprüft** (`test/robustness_test.dart`): 140 Zufallspartien (normal + Chess960) mit Speichern, Fortsetzen und PGN hin und zurück, alle 960 Startstellungen, Analyse einer 960-Partie mit Rochade.
+- Englisch-Tests: `test/english_test.dart`. Insgesamt 116 Tests.
+- Web-Release-Build geprüft: `flutter build web --release` läuft durch (App-Code ca. 3 MB).
+- Änderungsübersicht aller Versionen: `CHANGELOG.md`.
+
+## Phase 6.8 (Alpha 0.10.0) – Einstellungen und Personalisierung
+- **Personalisierung** (Profil → Personalisierung): Dunkel / Hell („Royal Ivory“) / wie Gerät, 6 Bretter (Royal Gold, Ebenholz, Smaragd, Saphir, Bordeaux, Marmor), 3 Figurensätze, Animationen an/aus + Geschwindigkeit. Mit Live-Vorschau.
+- **Einstellungen** (Profil → Einstellungen): Zug-Hinweise, Koordinaten, letzten Zug markieren, Auto-Dame, Sound an/aus + Lautstärke + Probehören, Sprache Deutsch/English, Schriftgröße (Normal/Groß/Sehr groß), hoher Kontrast, Lizenzen, Zurücksetzen.
+- Alles wird sofort gespeichert (`chessverse.settings.v1`, gleicher Speicher wie das Profil). Unbekannte/alte Werte fallen auf den Standard zurück.
+- **Farben**: `AppColors` liest jetzt aus dem aktuellen Farbsatz (`AppPalette`: dunkel, hell, je mit hohem Kontrast). Neue Farben bitte immer über `AppColors` holen, nicht fest eintragen.
+- **Sprache**: `lib/core/l10n/strings.dart` (`tr.navPlay` usw.). Seit 0.11.0 vollständig übersetzt.
+- **Figuren**: Celtic (Maurizio Monge, MIT), Fantasy (Maurizio Monge, MIT), Chessnut (Alexis Luengas, Apache 2.0). Lizenzen in `assets/pieces/…/LICENSE.txt`, SVG-Quellen in `design/pieces/`.
+- **Sounds**: selbst erzeugt mit `tool/make_sounds.py` (numpy), Lizenz CC0 (`assets/sounds/LICENSE.txt`). Abspielen mit dem Paket audioplayers (MIT).
+- Neue Tests: `test/settings_test.dart`.
 
 ## Phase 6.7 (Alpha 0.9.0) – Partieanalyse und Statistik
 - **Analyse mit der eigenen Engine** (`lib/features/analysis/`), läuft im Hintergrund (Web Worker / Isolate). Jede beendete Partie wird automatisch analysiert (ca. 0,25 s je Stellung).
@@ -107,7 +127,8 @@ lib/
   app.dart                  MaterialApp + Theme
   core/
     app_info.dart           Name, Version, Phase
-    theme/                  Farben, Schriften, Theme
+    theme/                  Farben (dunkel/hell/Kontrast), Schriften, Theme
+    l10n/                   Texte Deutsch/Englisch
     navigation/             Untere Navigationsleiste
     widgets/                Wiederverwendbare Bausteine
   features/
@@ -118,6 +139,8 @@ lib/
     storage/                Speichern: Profil, Partien, PGN, Spielstärke
     profile/                Profil, Partieverlauf, Partie ansehen, Statistik
     analysis/               Partieanalyse, PGN/FEN-Import, Diagramme
+    settings/               Einstellungen, Personalisierung, Bretter, Figurensätze
+    sound/                  Sounds (Zug, Schlagen, Schach, Spielende)
 test/
   widget_test.dart
   chess_position_test.dart
@@ -126,10 +149,15 @@ test/
   engine_runner_test.dart
   storage_test.dart
   analysis_test.dart
+  settings_test.dart
+  robustness_test.dart
+  english_test.dart
 tool/engine_worker.dart     Quelle für web/engine_worker.js
 web/engine_worker.js        Engine als Web Worker (erzeugt)
 assets/fonts/               Playfair Display + Lizenz (OFL)
-assets/pieces/              Figuren (PNG, 1x/2x/3x) + Lizenz (MIT)
+assets/pieces/              Figuren (PNG, 1x/2x/3x) + Lizenzen (MIT, Apache 2.0)
+assets/sounds/              Sounds (WAV, CC0)
+tool/make_sounds.py         erzeugt die Sounds
 design/pieces/              Figuren als SVG (Quelle)
 ```
 
@@ -156,3 +184,5 @@ flutter test
 | Alpha 0.7.0 | 6.5 | Fundament: material_ui, App-ID de.chessverse.app, Engine im Hintergrund, neue Figuren (Celtic, MIT), Brett-Feinschliff, Git vorbereitet |
 | Alpha 0.8.0 | 6.6 | Speichern ohne Konto: Partie fortsetzen, Partieverlauf mit PGN, Profil (Name, Avatar, Spielstärke, Level, Serie, Statistik) |
 | Alpha 0.9.0 | 6.7 | Partieanalyse (Einstufung, bester Zug, Erklärungen, Genauigkeit, Graph), PGN/FEN-Import, Statistik mit Spielstärke-Verlauf und Fehlerarten |
+| Alpha 0.10.0 | 6.8 | Einstellungen und Personalisierung: Hell/Dunkel, 6 Bretter, 3 Figurensätze, Animationen, Sounds, Zug-Hinweise, Koordinaten, Auto-Dame, Deutsch/Englisch, große Schrift, hoher Kontrast |
+| Alpha 0.11.0 | 6.9/6.10 | Erste spielbare Alpha: Englisch komplett, Animationsfehler behoben, Robustheitstests (Zufallspartien, Chess960), Release-Build geprüft, CHANGELOG |

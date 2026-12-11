@@ -9,6 +9,7 @@ import '../storage/app_data.dart';
 import '../storage/models.dart';
 import 'game_labels.dart';
 import 'game_review_page.dart';
+import '../../core/l10n/strings.dart';
 
 /// Liste aller beendeten Partien (neueste zuerst).
 class GameHistoryPage extends StatelessWidget {
@@ -19,12 +20,12 @@ class GameHistoryPage extends StatelessWidget {
     final data = AppData.instance;
     return RoyalScaffold(
       appBar: AppBar(
-        title: const Text('Partieverlauf'),
+        title: Text(tx('Partieverlauf', 'Game history')),
         centerTitle: true,
         actions: [
           IconButton(
             key: const Key('history_import'),
-            tooltip: 'Fremde Partie analysieren',
+            tooltip: tx('Fremde Partie analysieren', 'Analyse another game'),
             icon: const Icon(Icons.post_add),
             onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const ImportGamePage())),
@@ -39,11 +40,17 @@ class GameHistoryPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
               PageHeader(
-                overline: 'Dein Profil',
-                title: 'Partieverlauf',
+                overline: tx('Dein Profil', 'Your profile'),
+                title: tx('Partieverlauf', 'Game history'),
                 subtitle: games.isEmpty
-                    ? 'Noch keine beendeten Partien. Spiel eine Partie zu Ende, '
-                          'dann erscheint sie hier.'
+                    ? tx(
+                        'Noch keine beendeten Partien. Spiel eine Partie zu Ende, '
+                            'dann erscheint sie hier.',
+                        'No finished games yet. Finish a game and it will '
+                            'appear here.')
+                    : isEnglish
+                    ? '${games.length} finished '
+                          '${games.length == 1 ? 'game' : 'games'} on this device.'
                     : '${games.length} beendete '
                           '${games.length == 1 ? 'Partie' : 'Partien'} auf diesem Gerät.',
               ),
@@ -124,7 +131,7 @@ class _GameTile extends StatelessWidget {
                   '${reasonLabel(r.reason)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     color: AppColors.textMuted,
                   ),

@@ -9,70 +9,74 @@ class AppText {
   static const String serif = 'PlayfairDisplay';
 
   static TextStyle display(double size,
-          {double weight = 600, Color color = AppColors.text}) =>
+          {double weight = 600, Color? color}) =>
       TextStyle(
         fontFamily: serif,
         fontSize: size,
         height: 1.15,
-        color: color,
+        color: color ?? AppColors.text,
         fontWeight: _w(weight),
         fontVariations: [FontVariation.weight(weight)],
-        fontFeatures: const [FontFeature.liningFigures()],
+        fontFeatures: [FontFeature.liningFigures()],
       );
 
-  static TextStyle overline({Color color = AppColors.gold}) => TextStyle(
+  static TextStyle overline({Color? color}) => TextStyle(
         fontSize: 11,
         letterSpacing: 2.4,
         fontWeight: FontWeight.w600,
-        color: color,
+        color: color ?? AppColors.gold,
       );
 
   static FontWeight _w(double w) =>
       FontWeight.values[((w / 100).round() - 1).clamp(0, 8)];
 }
 
-/// App-weites Theme. Light Mode folgt in Phase 6.8.
+/// App-weites Theme aus dem aktuellen Farbsatz (dunkel oder hell).
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get dark {
-    const scheme = ColorScheme(
-      brightness: Brightness.dark,
-      primary: AppColors.gold,
-      onPrimary: AppColors.background,
+  /// Theme zum aktuellen Farbsatz [AppColors.palette].
+  static ThemeData get current => of(AppColors.palette);
+
+  static ThemeData of(AppPalette p) {
+    final scheme = ColorScheme(
+      brightness: p.brightness,
+      primary: p.gold,
+      onPrimary: p.onGold,
       secondary: AppColors.darkSquare,
-      onSecondary: AppColors.text,
+      onSecondary: p.text,
       error: Color(0xFFCF6679),
-      onError: AppColors.background,
-      surface: AppColors.surface,
-      onSurface: AppColors.text,
+      onError: p.onGold,
+      surface: p.surface,
+      onSurface: p.text,
     );
 
     final base = ThemeData(useMaterial3: true, colorScheme: scheme);
 
     return base.copyWith(
-      scaffoldBackgroundColor: AppColors.background,
+      scaffoldBackgroundColor: p.background,
       textTheme: base.textTheme.apply(
-        bodyColor: AppColors.text,
-        displayColor: AppColors.text,
+        bodyColor: p.text,
+        displayColor: p.text,
       ),
       splashFactory: InkSparkle.splashFactory,
+      dialogTheme: DialogThemeData(backgroundColor: p.surface),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        foregroundColor: AppColors.gold,
+        foregroundColor: p.gold,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppText.display(20, color: AppColors.text),
+        titleTextStyle: AppText.display(20, color: p.text),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AppColors.surfaceLow,
+        backgroundColor: p.surfaceLow,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: AppColors.gold.withValues(alpha: 0.14),
+        indicatorColor: p.gold.withValues(alpha: 0.14),
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.35)),
+          side: BorderSide(color: p.gold.withValues(alpha: 0.35)),
         ),
         height: 70,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
@@ -81,18 +85,18 @@ class AppTheme {
             fontSize: 12,
             letterSpacing: 0.3,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? AppColors.gold : AppColors.textMuted,
+            color: selected ? p.gold : p.textMuted,
           );
         }),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: 24,
-            color: selected ? AppColors.gold : AppColors.textMuted,
+            color: selected ? p.gold : p.textMuted,
           );
         }),
       ),
-      dividerTheme: const DividerThemeData(color: AppColors.divider),
+      dividerTheme: DividerThemeData(color: p.divider),
     );
   }
 }

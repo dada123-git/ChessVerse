@@ -2,20 +2,90 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/app_info.dart';
 import 'core/navigation/main_shell.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/settings/settings_service.dart';
 
-/// Wurzel-Widget der App.
-class ChessVerseApp extends StatelessWidget {
+/// Wurzel-Widget der App. Hört auf die Einstellungen: Farben (Hell/Dunkel,
+/// hoher Kontrast), Sprache und Schriftgröße wirken sofort überall.
+class ChessVerseApp extends StatefulWidget {
   const ChessVerseApp({super.key});
 
   @override
+  State<ChessVerseApp> createState() => _ChessVerseAppState();
+}
+
+class _ChessVerseAppState extends State<ChessVerseApp>
+    with WidgetsBindingObserver {
+  SettingsService get _settings => SettingsService.instance;
+  late String _look;
+
+  /// Alles, was eine Neuzeichnung aller Seiten braucht.
+  String _lookKey() =>
+      '${AppColors.palette.name}|${_settings.value.language.name}';
+
+  @override
+  void initState() {
+    super.initState();
+    _look = _lookKey();
+    WidgetsBinding.instance.addObserver(this);
+    _settings.setPlatformBrightness(
+        WidgetsBinding.instance.platformDispatcher.platformBrightness);
+    _settings.addListener(_onSettings);
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    _settings.setPlatformBrightness(
+        WidgetsBinding.instance.platformDispatcher.platformBrightness);
+  }
+
+  void _onSettings() {
+    final look = _lookKey();
+    if (look != _look) {
+      _look = look;
+      // Farben und Texte werden direkt gelesen. Damit auch schon offene
+      // Seiten (z. B. die Einstellungen selbst) sofort umschalten, werden
+      // alle Bausteine einmal neu gebaut.
+      void rebuild(Element e) {
+        e.markNeedsBuild();
+        e.visitChildren(rebuild);
+      }
+
+      if (mounted) (context as Element).visitChildren(rebuild);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _settings.removeListener(_onSettings);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final theme = AppTheme.current;
+    final scale = _settings.value.textSize.factor;
     return MaterialApp(
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.dark,
+      theme: theme,
+      darkTheme: theme,
+      themeMode: AppColors.isDark ? ThemeMode.dark : ThemeMode.light,
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          // Größere Schrift (Barrierefreiheit) zusätzlich zur Geräte-Einstellung
+          data: mq.copyWith(
+            textScaler: scale == 1
+                ? mq.textScaler
+                : TextScaler.linear(mq.textScaler.scale(1) * scale),
+          ),
+          child: child!,
+        );
+      },
       home: const MainShell(),
     );
   }

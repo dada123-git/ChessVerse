@@ -154,14 +154,15 @@ class LineChart extends StatelessWidget {
 }
 
 class _LinePainter extends CustomPainter {
-  _LinePainter(this.values);
+  _LinePainter(this.values) : palette = AppColors.palette;
   final List<int> values;
+  final AppPalette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(
       Offset.zero & size,
-      Paint()..color = const Color(0xFF1B1A1F),
+      Paint()..color = palette.isDark ? const Color(0xFF1B1A1F) : palette.surfaceLow,
     );
     if (values.isEmpty) return;
     var lo = values.reduce((a, b) => a < b ? a : b);
@@ -183,7 +184,7 @@ class _LinePainter extends CustomPainter {
     for (final v in [lo, hi]) {
       text.text = TextSpan(
         text: '$v',
-        style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 11),
       );
       text.layout();
       text.paint(canvas, Offset(4, y(v) - text.height / 2));
@@ -231,5 +232,6 @@ class _LinePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LinePainter old) => old.values != values;
+  bool shouldRepaint(_LinePainter old) =>
+      old.values != values || old.palette != palette;
 }

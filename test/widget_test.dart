@@ -2,7 +2,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chessverse/app.dart';
+import 'package:chessverse/core/l10n/strings.dart';
+import 'package:chessverse/core/theme/app_colors.dart';
 import 'package:chessverse/features/analysis/analysis_service.dart';
+import 'package:chessverse/features/settings/settings_service.dart';
+import 'package:chessverse/features/sound/sound_service.dart';
 import 'package:chessverse/features/storage/app_data.dart';
 import 'package:chessverse/features/storage/key_value_store.dart';
 import 'package:chessverse/features/storage/models.dart';
@@ -13,6 +17,10 @@ import 'package:chessverse/features/board/chess_position.dart';
 void main() {
   // Jeder Test startet mit leerem Speicher.
   setUp(() {
+    SettingsService.instance = SettingsService(MemoryStore());
+    AppColors.palette = AppPalette.dark;
+    AppStrings.current = const StringsDe();
+    SoundService.instance = SoundService(SilentSoundBackend());
     AppData.instance = AppData(MemoryStore());
     AnalysisService.instance = AnalysisService(
       MemoryStore(),

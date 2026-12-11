@@ -11,6 +11,7 @@ import '../board/chess_clock.dart';
 import '../board/chess_position.dart';
 import '../board/game_page.dart';
 import '../engine/chess_engine.dart';
+import '../../core/l10n/strings.dart';
 
 /// Gegen wen gespielt wird.
 enum Opponent { computer, local }
@@ -93,7 +94,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
     var step = 1;
     return RoyalScaffold(
       appBar: AppBar(
-        title: Text('Neue Partie', style: AppText.display(22)),
+        title: Text(tx('Neue Partie', 'New game'), style: AppText.display(22)),
         centerTitle: true,
       ),
       child: Column(
@@ -102,17 +103,17 @@ class _GameSetupPageState extends State<GameSetupPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                _StepTitle(step++, 'Gegen wen spielst du?'),
+                _StepTitle(step++, tx('Gegen wen spielst du?', 'Who do you play against?')),
                 ..._opponentStep(),
                 if (_vsComputer) ...[
                   const SizedBox(height: 26),
-                  _StepTitle(step++, 'Wie stark ist der Computer?'),
+                  _StepTitle(step++, tx('Wie stark ist der Computer?', 'How strong is the computer?')),
                   _LevelPicker(
                     level: _engineLevel,
                     onChanged: (n) => setState(() => _level = n),
                   ),
                   const SizedBox(height: 14),
-                  const _SmallLabel('Deine Farbe'),
+                  _SmallLabel(tx('Deine Farbe', 'Your colour')),
                   const SizedBox(height: 8),
                   _ColorPicker(
                     value: _color,
@@ -120,7 +121,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
                   ),
                 ],
                 const SizedBox(height: 26),
-                _StepTitle(step++, 'Wie viel Zeit?'),
+                _StepTitle(step++, tx('Wie viel Zeit?', 'How much time?')),
                 ..._timeStep(),
                 const SizedBox(height: 18),
                 _VariantSwitch(
@@ -131,18 +132,21 @@ class _GameSetupPageState extends State<GameSetupPage> {
                   const SizedBox(height: 8),
                   _ExpandRow(
                     key: const Key('more_settings'),
-                    label: 'Weitere Einstellungen',
+                    label: tx('Weitere Einstellungen', 'More settings'),
                     open: _showAdvanced,
                     onTap: () =>
                         setState(() => _showAdvanced = !_showAdvanced),
                   ),
                   if (_showAdvanced) ...[
                     const SizedBox(height: 8),
-                    const _SmallLabel('Rechenzeit des Computers pro Zug'),
+                    _SmallLabel(tx('Rechenzeit des Computers pro Zug', 'Computer thinking time per move')),
                     const SizedBox(height: 4),
-                    const Text(
-                        'Mehr Rechenzeit macht ihn ab Stufe 5 spürbar stärker. '
-                        'Mit Schachuhr richtet er sich zusätzlich nach der Uhr.',
+                    Text(
+                        tx(
+                            'Mehr Rechenzeit macht ihn ab Stufe 5 spürbar stärker. '
+                                'Mit Schachuhr richtet er sich zusätzlich nach der Uhr.',
+                            'More thinking time makes it noticeably stronger from '
+                                'level 5. With a clock it also follows the clock.'),
                         style: TextStyle(
                             color: AppColors.textMuted, fontSize: 13)),
                     const SizedBox(height: 8),
@@ -171,15 +175,16 @@ class _GameSetupPageState extends State<GameSetupPage> {
     final tc = _effectiveTc;
     final parts = <String>[
       _vsComputer
-          ? 'Gegen den Computer (Stufe $_level · ${_engineLevel.name})'
-          : 'Zu zweit an diesem Gerät',
+          ? tx('Gegen den Computer (Stufe $_level · ${_engineLevel.name})',
+              'Against the computer (level $_level · ${_engineLevel.name})')
+          : tx('Zu zweit an diesem Gerät', 'Two players on this device'),
       if (_vsComputer)
         switch (_color) {
-          _ColorChoice.white => 'Du spielst Weiß',
-          _ColorChoice.black => 'Du spielst Schwarz',
-          _ColorChoice.random => 'Farbe per Zufall',
+          _ColorChoice.white => tx('Du spielst Weiß', 'You play White'),
+          _ColorChoice.black => tx('Du spielst Schwarz', 'You play Black'),
+          _ColorChoice.random => tx('Farbe per Zufall', 'Random colour'),
         },
-      tc == null ? 'Ohne Uhr' : tc.longLabel,
+      tc == null ? tx('Ohne Uhr', 'No clock') : tc.longLabel,
       if (_chess960) 'Chess960',
     ];
     return parts.join(' · ');
@@ -189,8 +194,8 @@ class _GameSetupPageState extends State<GameSetupPage> {
         _OpponentCard(
           key: const Key('opp_computer'),
           icon: Icons.smart_toy_outlined,
-          title: 'Computer',
-          subtitle: 'Offline gegen die ChessVerse-Engine, 9 Stufen',
+          title: tx('Computer', 'Computer'),
+          subtitle: tx('Offline gegen die ChessVerse-Engine, 9 Stufen', 'Offline against the ChessVerse engine, 9 levels'),
           selected: _opponent == Opponent.computer,
           onTap: () => setState(() => _opponent = Opponent.computer),
         ),
@@ -198,19 +203,19 @@ class _GameSetupPageState extends State<GameSetupPage> {
         _OpponentCard(
           key: const Key('opp_local'),
           icon: Icons.people_outline,
-          title: 'Freund am selben Gerät',
-          subtitle: 'Ihr spielt abwechselnd auf diesem Bildschirm',
+          title: tx('Freund am selben Gerät', 'Friend on the same device'),
+          subtitle: tx('Ihr spielt abwechselnd auf diesem Bildschirm', 'Take turns on this screen'),
           selected: _opponent == Opponent.local,
           onTap: () => setState(() => _opponent = Opponent.local),
         ),
         const SizedBox(height: 10),
-        const _OpponentCard(
+        _OpponentCard(
           key: Key('opp_online'),
           icon: Icons.public,
-          title: 'Online gegen echte Spieler',
-          subtitle: 'Kommt in einer späteren Version',
+          title: tx('Online gegen echte Spieler', 'Online against real players'),
+          subtitle: tx('Kommt in einer späteren Version', 'Coming in a later version'),
           selected: false,
-          badge: 'Bald verfügbar',
+          badge: tx('Bald verfügbar', 'Coming soon'),
           onTap: null,
         ),
       ];
@@ -221,7 +226,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
       return _TimeTile(
         key: Key(tc == null ? 'tc_none' : 'tc_${tc.label}'),
         big: tc?.label,
-        small: tc == null ? 'Ohne Uhr' : tc.category.label,
+        small: tc == null ? tx('Ohne Uhr', 'No clock') : tc.category.label,
         selected: selected,
         onTap: () => setState(() {
           _custom = false;
@@ -252,8 +257,9 @@ class _GameSetupPageState extends State<GameSetupPage> {
       _ExpandRow(
         key: const Key('more_times'),
         label: selectedIsHidden
-            ? 'Mehr Zeitkontrollen (gewählt: ${_effectiveTc!.label})'
-            : 'Mehr Zeitkontrollen',
+            ? tx('Mehr Zeitkontrollen (gewählt: ${_effectiveTc!.label})',
+                'More time controls (selected: ${_effectiveTc!.label})')
+            : tx('Mehr Zeitkontrollen', 'More time controls'),
         open: _showMoreTimes,
         onTap: () => setState(() => _showMoreTimes = !_showMoreTimes),
       ),
@@ -281,13 +287,13 @@ class _GameSetupPageState extends State<GameSetupPage> {
             ),
             const SizedBox(height: 12),
           ],
-        const _SmallLabel('Eigene Zeit'),
+        _SmallLabel(tx('Eigene Zeit', 'Custom time')),
         const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
           child: _Chip(
             key: const Key('tc_custom'),
-            label: 'Eigene Zeit einstellen',
+            label: tx('Eigene Zeit einstellen', 'Set custom time'),
             selected: _custom,
             onTap: () => setState(() => _custom = true),
           ),
@@ -296,7 +302,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
           const SizedBox(height: 10),
           _Stepper(
             key: const Key('custom_minutes'),
-            label: 'Minuten pro Spieler',
+            label: tx('Minuten pro Spieler', 'Minutes per player'),
             value: '$_customMinutes',
             onMinus: () => setState(() =>
                 _customMinutes = _step(_minuteSteps, _customMinutes, -1)),
@@ -306,7 +312,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
           const SizedBox(height: 8),
           _Stepper(
             key: const Key('custom_increment'),
-            label: 'Sekunden Gutschrift pro Zug',
+            label: tx('Sekunden Gutschrift pro Zug', 'Seconds added per move'),
             value: '$_customIncrement',
             onMinus: () => setState(() => _customIncrement =
                 _step(_incrementSteps, _customIncrement, -1)),
@@ -314,8 +320,8 @@ class _GameSetupPageState extends State<GameSetupPage> {
                 _step(_incrementSteps, _customIncrement, 1)),
           ),
           const SizedBox(height: 6),
-          Text('Ergibt: ${_effectiveTc!.longLabel}',
-              style: const TextStyle(color: AppColors.gold, fontSize: 13)),
+          Text(tx('Ergibt: ${_effectiveTc!.longLabel}', 'Result: ${_effectiveTc!.longLabel}'),
+              style: TextStyle(color: AppColors.gold, fontSize: 13)),
         ],
       ],
     ];
@@ -347,13 +353,13 @@ class _StepTitle extends StatelessWidget {
             width: 28,
             height: 28,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: AppColors.goldGradient,
             ),
             child: Text('$number',
-                style: const TextStyle(
-                    color: AppColors.background,
+                style: TextStyle(
+                    color: AppColors.onGold,
                     fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 12),
@@ -414,13 +420,13 @@ class _OpponentCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.text,
                           fontSize: 17,
                           fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: AppColors.textMuted, fontSize: 13)),
                 ],
               ),
@@ -435,7 +441,7 @@ class _OpponentCard extends StatelessWidget {
                       color: AppColors.gold.withValues(alpha: 0.6)),
                 ),
                 child: Text(badge!,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.gold,
                         fontSize: 11,
                         fontWeight: FontWeight.w700)),
@@ -478,7 +484,7 @@ class _LevelPicker extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    Text('STUFE $n von $max',
+                    Text(tx('STUFE $n von $max', 'LEVEL $n of $max'),
                         style: AppText.overline(),
                         key: const Key('level_number')),
                     const SizedBox(height: 2),
@@ -488,7 +494,7 @@ class _LevelPicker extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(level.description,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.textMuted, fontSize: 13)),
                   ],
                 ),
@@ -530,15 +536,15 @@ class _LevelPicker extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(10, 0, 10, 0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('leicht',
+                Text(tx('leicht', 'easy'),
                     style:
                         TextStyle(color: AppColors.textMuted, fontSize: 11)),
-                Text('sehr stark',
+                Text(tx('sehr stark', 'very strong'),
                     style:
                         TextStyle(color: AppColors.textMuted, fontSize: 11)),
               ],
@@ -563,15 +569,15 @@ class _ColorPicker extends StatelessWidget {
       selected: value,
       keyOf: (c) => Key('color_${c.name}'),
       label: (c) => switch (c) {
-        _ColorChoice.white => 'Weiß',
-        _ColorChoice.random => 'Zufall',
-        _ColorChoice.black => 'Schwarz',
+        _ColorChoice.white => tx('Weiß', 'White'),
+        _ColorChoice.random => tx('Zufall', 'Random'),
+        _ColorChoice.black => tx('Schwarz', 'Black'),
       },
       leading: (c) => switch (c) {
         _ColorChoice.white => const _Dot(Color(0xFFFBF7EE)),
         _ColorChoice.black => const _Dot(Color(0xFF1B1A1F)),
         _ColorChoice.random =>
-          const Icon(Icons.shuffle, size: 16, color: AppColors.gold),
+          Icon(Icons.shuffle, size: 16, color: AppColors.gold),
       },
       onChanged: onChanged,
     );
@@ -649,7 +655,7 @@ class _Segmented<T> extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: v == selected
-                                ? AppColors.background
+                                ? AppColors.onGold
                                 : AppColors.text,
                             fontWeight: FontWeight.w700,
                           ),
@@ -701,7 +707,7 @@ class _TimeTile extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(small,
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600)),
@@ -736,7 +742,7 @@ class _Chip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           child: Text(label,
               style: TextStyle(
-                  color: selected ? AppColors.background : AppColors.text,
+                  color: selected ? AppColors.onGold : AppColors.text,
                   fontWeight: FontWeight.w700)),
         ),
       ),
@@ -770,7 +776,7 @@ class _ExpandRow extends StatelessWidget {
             const SizedBox(width: 6),
             Expanded(
               child: Text(label,
-                  style: const TextStyle(
+                  style: TextStyle(
                       color: AppColors.gold, fontWeight: FontWeight.w600)),
             ),
           ],
@@ -797,16 +803,16 @@ class _VariantSwitch extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.shuffle, color: AppColors.gold, size: 20),
+          Icon(Icons.shuffle, color: AppColors.gold, size: 20),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Chess960',
                     style: TextStyle(
                         color: AppColors.text, fontWeight: FontWeight.w700)),
-                Text('Variante mit zufälliger Grundreihe',
+                Text(tx('Variante mit zufälliger Grundreihe', 'Variant with a random back rank'),
                     style:
                         TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ],
@@ -816,7 +822,7 @@ class _VariantSwitch extends StatelessWidget {
             key: const Key('variant_960'),
             value: value,
             onChanged: onChanged,
-            activeThumbColor: AppColors.background,
+            activeThumbColor: AppColors.onGold,
             activeTrackColor: AppColors.gold,
           ),
         ],
@@ -847,20 +853,20 @@ class _Stepper extends StatelessWidget {
         children: [
           Expanded(
             child: Text(label,
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.text, fontWeight: FontWeight.w600)),
           ),
           IconButton(
             key: const Key('minus'),
             onPressed: onMinus,
-            icon: const Icon(Icons.remove_circle_outline,
+            icon: Icon(Icons.remove_circle_outline,
                 color: AppColors.gold),
           ),
           SizedBox(
             width: 40,
             child: Text(value,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                     color: AppColors.text,
                     fontSize: 18,
                     fontWeight: FontWeight.w800)),
@@ -869,7 +875,7 @@ class _Stepper extends StatelessWidget {
             key: const Key('plus'),
             onPressed: onPlus,
             icon:
-                const Icon(Icons.add_circle_outline, color: AppColors.gold),
+                Icon(Icons.add_circle_outline, color: AppColors.gold),
           ),
         ],
       ),
@@ -900,12 +906,12 @@ class _SummaryBar extends StatelessWidget {
           Text(summary,
               key: const Key('setup_summary'),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   color: AppColors.text, fontSize: 14, height: 1.35)),
           const SizedBox(height: 10),
           GoldButton(
             key: const Key('start_game'),
-            label: 'Partie starten',
+            label: tx('Partie starten', 'Start game'),
             icon: Icons.play_arrow_rounded,
             onPressed: onStart,
           ),

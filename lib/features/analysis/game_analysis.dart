@@ -8,6 +8,7 @@ library;
 import 'dart:math';
 
 import '../board/chess_position.dart';
+import '../../core/l10n/strings.dart';
 
 /// Ergebnis der Engine für eine Stellung.
 class PositionEval {
@@ -54,39 +55,44 @@ double winPercent(int scoreWhite) {
 String formatEval(int scoreWhite) {
   final m = mateIn(scoreWhite);
   if (m != null) return m > 0 ? '#$m' : '−#${-m}';
-  final v = (scoreWhite / 100).abs().toStringAsFixed(1).replaceAll('.', ',');
-  if (scoreWhite.abs() < 5) return '0,0';
+  final dec = isEnglish ? '.' : ',';
+  final v = (scoreWhite / 100).abs().toStringAsFixed(1).replaceAll('.', dec);
+  if (scoreWhite.abs() < 5) return '0${dec}0';
   return scoreWhite > 0 ? '+$v' : '−$v';
 }
 
 enum MoveClass {
-  best('Bester Zug', '★'),
-  good('Gut', '✓'),
-  inaccuracy('Ungenau', '?!'),
-  mistake('Fehler', '?'),
-  blunder('Patzer', '??');
+  best('Bester Zug', 'Best move', '★'),
+  good('Gut', 'Good', '✓'),
+  inaccuracy('Ungenau', 'Inaccuracy', '?!'),
+  mistake('Fehler', 'Mistake', '?'),
+  blunder('Patzer', 'Blunder', '??');
 
-  const MoveClass(this.label, this.symbol);
-  final String label;
+  const MoveClass(this._de, this._en, this.symbol);
+  final String _de;
+  final String _en;
   final String symbol;
+  String get label => tx(_de, _en);
 
   bool get isError => index >= MoveClass.inaccuracy.index;
 }
 
 /// Art des Fehlers (für Erklärung und Statistik).
 enum MistakeKind {
-  none('—'),
-  missedMate('Matt übersehen'),
-  allowsMate('Matt zugelassen'),
-  hangsPiece('Figur eingestellt'),
-  missedCapture('Schlagchance verpasst'),
-  positional('Stellung verschlechtert');
+  none('—', '—'),
+  missedMate('Matt übersehen', 'Missed mate'),
+  allowsMate('Matt zugelassen', 'Allowed mate'),
+  hangsPiece('Figur eingestellt', 'Hung a piece'),
+  missedCapture('Schlagchance verpasst', 'Missed a capture'),
+  positional('Stellung verschlechtert', 'Weakened position');
 
-  const MistakeKind(this.label);
-  final String label;
+  const MistakeKind(this._de, this._en);
+  final String _de;
+  final String _en;
+  String get label => tx(_de, _en);
 }
 
-const _pieceAccusative = {
+const _pieceAccusativeDe = {
   PieceType.pawn: 'den Bauern',
   PieceType.knight: 'den Springer',
   PieceType.bishop: 'den Läufer',
@@ -94,6 +100,17 @@ const _pieceAccusative = {
   PieceType.queen: 'die Dame',
   PieceType.king: 'den König',
 };
+
+const _pieceEn = {
+  PieceType.pawn: 'the pawn',
+  PieceType.knight: 'the knight',
+  PieceType.bishop: 'the bishop',
+  PieceType.rook: 'the rook',
+  PieceType.queen: 'the queen',
+  PieceType.king: 'the king',
+};
+
+String _piece(PieceType t) => tx(_pieceAccusativeDe[t]!, _pieceEn[t]!);
 
 const _pieceValue = {
   PieceType.pawn: 1,
@@ -234,7 +251,7 @@ class GameAnalysis {
         ? MoveClass.mistake
         : MoveClass.blunder;
 
-    final bestSan = best == null ? null : before.copy().notation(best);
+    final bestSan = best == null ? null : san(before.copy().notation(best));
     final opponent = mover.opposite.label;
     var kind = MistakeKind.none;
     String text;
@@ -245,47 +262,58 @@ class GameAnalysis {
     final replyVictim = reply == null ? null : after.pieceAt(reply.to);
 
     if (after.isCheckmate) {
-      text = 'Schachmatt!';
+      text = tx('Schachmatt!', 'Checkmate!');
     } else if (cls == MoveClass.best) {
       text = mateForMover != null && mateForMover * sign > 0
-          ? 'Stark! Dieser Zug führt zum Matt in ${mateForMover.abs()}.'
-          : 'Bester Zug.';
+          ? tx('Stark! Dieser Zug führt zum Matt in ${mateForMover.abs()}.',
+              'Strong! This move leads to mate in ${mateForMover.abs()}.')
+          : tx('Bester Zug.', 'Best move.');
     } else if (cls == MoveClass.good) {
-      text = 'Guter Zug. Etwas genauer war $bestSan.';
+      text = tx('Guter Zug. Etwas genauer war $bestSan.',
+          'Good move. $bestSan was slightly more precise.');
     } else if (mateForMover != null &&
         mateForMover * sign > 0 &&
         (mateAfter == null || mateAfter * sign < 0)) {
       kind = MistakeKind.missedMate;
-      text = 'Hier gab es ein Matt in ${mateForMover.abs()}: $bestSan.';
+      text = tx('Hier gab es ein Matt in ${mateForMover.abs()}: $bestSan.',
+          'There was a mate in ${mateForMover.abs()}: $bestSan.');
     } else if (mateAfter != null && mateAfter * sign < 0) {
       kind = MistakeKind.allowsMate;
       final n = mateAfter.abs();
-      text =
+      text = tx(
           'Danach kann $opponent in $n ${n == 1 ? 'Zug' : 'Zügen'} '
-          'mattsetzen. Besser war $bestSan.';
+              'mattsetzen. Besser war $bestSan.',
+          'Now $opponent can mate in $n. $bestSan was better.');
     } else if (replyVictim != null &&
         replyVictim.color == mover &&
         _pieceValue[replyVictim.type]! >= 1 &&
         cls.index >= MoveClass.mistake.index) {
       kind = MistakeKind.hangsPiece;
-      text =
-          'Danach kann $opponent ${_pieceAccusative[replyVictim.type]} '
-          'auf ${squareName(reply!.to)} schlagen. Besser war $bestSan.';
+      text = tx(
+          'Danach kann $opponent ${_piece(replyVictim.type)} '
+              'auf ${squareName(reply!.to)} schlagen. Besser war $bestSan.',
+          'Now $opponent can take ${_piece(replyVictim.type)} '
+              'on ${squareName(reply.to)}. $bestSan was better.');
     } else if (best != null &&
         before.pieceAt(best.to) != null &&
         before.pieceAt(best.to)!.color != mover &&
         played.move.to != best.to) {
       kind = MistakeKind.missedCapture;
       final victim = before.pieceAt(best.to)!;
-      text =
-          'Verpasst: Mit $bestSan war ${_pieceAccusative[victim.type]} '
-          'auf ${squareName(best.to)} zu gewinnen.';
+      text = tx(
+          'Verpasst: Mit $bestSan war ${_piece(victim.type)} '
+              'auf ${squareName(best.to)} zu gewinnen.',
+          'Missed: $bestSan would have won ${_piece(victim.type)} '
+              'on ${squareName(best.to)}.');
     } else {
       kind = MistakeKind.positional;
-      text =
+      text = tx(
           'Die Stellung wird schlechter '
-          '(${formatEval(e0.scoreWhite)} → ${formatEval(e1.scoreWhite)}). '
-          'Besser war $bestSan.';
+              '(${formatEval(e0.scoreWhite)} → ${formatEval(e1.scoreWhite)}). '
+              'Besser war $bestSan.',
+          'The position gets worse '
+              '(${formatEval(e0.scoreWhite)} → ${formatEval(e1.scoreWhite)}). '
+              '$bestSan was better.');
     }
 
     return MoveAnalysis(

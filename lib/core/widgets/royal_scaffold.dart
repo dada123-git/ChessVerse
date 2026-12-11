@@ -17,11 +17,11 @@ class RoyalScaffold extends StatelessWidget {
     return Scaffold(
       appBar: appBar,
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
             center: Alignment(0, -1.1),
             radius: 1.3,
-            colors: [Color(0xFF221E17), AppColors.background],
+            colors: [AppColors.glow, AppColors.background],
             stops: [0, 0.65],
           ),
         ),

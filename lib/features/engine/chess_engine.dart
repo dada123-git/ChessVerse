@@ -19,23 +19,33 @@ import 'dart:typed_data';
 
 import '../board/chess_position.dart';
 import 'search_board.dart';
+import '../../core/l10n/strings.dart';
 
 /// Eine Schwierigkeitsstufe des Computergegners.
 class EngineLevel {
   const EngineLevel({
     required this.number,
-    required this.name,
-    required this.description,
+    required String name,
+    required this.nameEn,
+    required String description,
+    required this.descriptionEn,
     required this.maxDepth,
     required this.timeMs,
     required this.noise,
     required this.randomMoveChance,
     this.quiescence = true,
-  });
+  })  : nameDe = name,
+        descriptionDe = description;
 
   final int number;
-  final String name;
-  final String description;
+  final String nameDe;
+  final String nameEn;
+  final String descriptionDe;
+  final String descriptionEn;
+
+  /// Name und Beschreibung in der eingestellten Sprache.
+  String get name => tx(nameDe, nameEn);
+  String get description => tx(descriptionDe, descriptionEn);
 
   /// Maximale Suchtiefe in Halbzügen.
   final int maxDepth;
@@ -56,7 +66,9 @@ class EngineLevel {
     EngineLevel(
       number: 1,
       name: 'Neuling',
+      nameEn: 'Newcomer',
       description: 'Zieht oft zufällig und übersieht fast alles',
+      descriptionEn: 'Often moves at random and misses almost everything',
       maxDepth: 1,
       timeMs: 200,
       noise: 300,
@@ -66,7 +78,9 @@ class EngineLevel {
     EngineLevel(
       number: 2,
       name: 'Anfänger',
+      nameEn: 'Beginner',
       description: 'Kennt die Regeln, macht viele Fehler',
+      descriptionEn: 'Knows the rules, makes many mistakes',
       maxDepth: 1,
       timeMs: 300,
       noise: 120,
@@ -76,7 +90,9 @@ class EngineLevel {
     EngineLevel(
       number: 3,
       name: 'Gelegenheitsspieler',
+      nameEn: 'Casual player',
       description: 'Schlägt offene Figuren, denkt 2 Halbzüge',
+      descriptionEn: 'Takes loose pieces, thinks 2 plies ahead',
       maxDepth: 2,
       timeMs: 500,
       noise: 60,
@@ -85,7 +101,9 @@ class EngineLevel {
     EngineLevel(
       number: 4,
       name: 'Hobbyspieler',
+      nameEn: 'Hobby player',
       description: 'Solide, rechnet 3 Halbzüge voraus',
+      descriptionEn: 'Solid, calculates 3 plies ahead',
       maxDepth: 3,
       timeMs: 1000,
       noise: 25,
@@ -94,7 +112,9 @@ class EngineLevel {
     EngineLevel(
       number: 5,
       name: 'Fortgeschritten',
+      nameEn: 'Advanced',
       description: 'Rechnet bis zu 5 Halbzüge, kaum Patzer',
+      descriptionEn: 'Calculates up to 5 plies, rarely blunders',
       maxDepth: 5,
       timeMs: 1800,
       noise: 8,
@@ -103,7 +123,9 @@ class EngineLevel {
     EngineLevel(
       number: 6,
       name: 'Vereinsspieler',
+      nameEn: 'Club player',
       description: 'Rechnet bis zu 6 Halbzüge, ohne Zufall',
+      descriptionEn: 'Calculates up to 6 plies, no randomness',
       maxDepth: 6,
       timeMs: 3000,
       noise: 0,
@@ -112,7 +134,9 @@ class EngineLevel {
     EngineLevel(
       number: 7,
       name: 'Starker Vereinsspieler',
+      nameEn: 'Strong club player',
       description: 'Rechnet bis zu 8 Halbzüge',
+      descriptionEn: 'Calculates up to 8 plies',
       maxDepth: 8,
       timeMs: 4000,
       noise: 0,
@@ -121,7 +145,9 @@ class EngineLevel {
     EngineLevel(
       number: 8,
       name: 'Experte',
+      nameEn: 'Expert',
       description: 'Volle Rechentiefe, bis zu 6 Sekunden',
+      descriptionEn: 'Full depth, up to 6 seconds',
       maxDepth: 64,
       timeMs: 6000,
       noise: 0,
@@ -130,7 +156,9 @@ class EngineLevel {
     EngineLevel(
       number: 9,
       name: 'Maximum',
+      nameEn: 'Maximum',
       description: 'Volle Stärke, bis zu 12 Sekunden',
+      descriptionEn: 'Full strength, up to 12 seconds',
       maxDepth: 64,
       timeMs: 12000,
       noise: 0,
@@ -141,12 +169,14 @@ class EngineLevel {
 
 /// Wählbare Bedenkzeit (Faktor auf die Zeit der Stufe).
 enum ThinkTime {
-  short('Kurz', 0.5),
-  normal('Normal', 1),
-  long('Lang', 2.5);
+  short('Kurz', 'Short', 0.5),
+  normal('Normal', 'Normal', 1),
+  long('Lang', 'Long', 2.5);
 
-  const ThinkTime(this.label, this.factor);
-  final String label;
+  const ThinkTime(this._de, this._en, this.factor);
+  final String _de;
+  final String _en;
+  String get label => tx(_de, _en);
   final double factor;
 }
 

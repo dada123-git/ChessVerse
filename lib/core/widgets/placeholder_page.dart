@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import 'luxury_card.dart';
 import 'ornaments.dart';
 import 'royal_scaffold.dart';
+import '../l10n/strings.dart';
 
 /// Platzhalter für Bereiche, die noch programmiert werden.
 class PlaceholderPage extends StatelessWidget {
@@ -39,9 +40,10 @@ class PlaceholderPage extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     description ??
-                        'In Entwicklung – kommt in einer späteren Version.',
+                        tx('In Entwicklung – kommt in einer späteren Version.',
+                            'In development – coming in a later version.'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: AppColors.textMuted, fontSize: 15, height: 1.4),
                   ),
                   const SizedBox(height: 24),

@@ -4,21 +4,24 @@ library;
 import '../board/chess_position.dart';
 import '../engine/chess_engine.dart';
 import '../storage/models.dart';
+import '../../core/l10n/strings.dart';
 
 String opponentLabel(GameSettings s) {
-  if (s.mode == GameMode.local) return 'Zu zweit am Gerät';
+  if (s.mode == GameMode.local) return tx('Zu zweit am Gerät', 'Two players, one device');
   final n = s.computerLevel ?? 1;
   final name = EngineLevel.all[(n - 1).clamp(0, 8)].name;
-  return 'Computer · Stufe $n ($name)';
+  return tx('Computer · Stufe $n ($name)', 'Computer · level $n ($name)');
 }
 
 String settingsDetails(GameSettings s) => [
   if (s.mode == GameMode.computer)
-    s.humanColor == PieceColor.white ? 'Du: Weiß' : 'Du: Schwarz',
+    s.humanColor == PieceColor.white
+        ? tx('Du: Weiß', 'You: White')
+        : tx('Du: Schwarz', 'You: Black'),
   s.timeBase == null
-      ? 'Ohne Uhr'
+      ? tx('Ohne Uhr', 'No clock')
       : '${_minutes(s.timeBase!)}+${s.timeIncrement ?? 0}',
-  if (s.chess960) 'Chess960 Nr. ${s.chess960Number}',
+  if (s.chess960) 'Chess960 ${tx('Nr.', 'no.')} ${s.chess960Number}',
 ].join(' · ');
 
 String _minutes(int seconds) {
@@ -32,15 +35,15 @@ String resultLabel(GameRecord r) {
   final score = r.playerScore;
   if (score != null) {
     return switch (score) {
-      1 => 'Sieg',
-      0.5 => 'Remis',
-      _ => 'Niederlage',
+      1 => tx('Sieg', 'Win'),
+      0.5 => tx('Remis', 'Draw'),
+      _ => tx('Niederlage', 'Loss'),
     };
   }
   return switch (r.result) {
-    '1-0' => 'Weiß gewinnt',
-    '0-1' => 'Schwarz gewinnt',
-    _ => 'Remis',
+    '1-0' => tx('Weiß gewinnt', 'White wins'),
+    '0-1' => tx('Schwarz gewinnt', 'Black wins'),
+    _ => tx('Remis', 'Draw'),
   };
 }
 
@@ -51,7 +54,10 @@ String reasonLabel(String reason) => GameEndReason.values
 String dateLabel(DateTime t) {
   final l = t.toLocal();
   String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(l.day)}.${two(l.month)}.${l.year}, ${two(l.hour)}:${two(l.minute)}';
+  final time = '${two(l.hour)}:${two(l.minute)}';
+  return isEnglish
+      ? '${l.year}-${two(l.month)}-${two(l.day)}, $time'
+      : '${two(l.day)}.${two(l.month)}.${l.year}, $time';
 }
 
 /// Anzahl ganzer Züge (1. e4 e5 = 1 Zug).
@@ -60,5 +66,7 @@ int fullMoves(int plies) => (plies + 1) ~/ 2;
 /// "1 Zug", "12 Züge"
 String movesLabel(int plies) {
   final n = fullMoves(plies);
-  return n == 1 ? '1 Zug' : '$n Züge';
+  return isEnglish
+      ? (n == 1 ? '1 move' : '$n moves')
+      : (n == 1 ? '1 Zug' : '$n Züge');
 }

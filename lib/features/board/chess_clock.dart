@@ -2,15 +2,18 @@
 library;
 
 import 'chess_position.dart';
+import '../../core/l10n/strings.dart';
 
 enum ClockCategory {
-  bullet('Bullet'),
-  blitz('Blitz'),
-  rapid('Rapid'),
-  classical('Klassisch');
+  bullet('Bullet', 'Bullet'),
+  blitz('Blitz', 'Blitz'),
+  rapid('Rapid', 'Rapid'),
+  classical('Klassisch', 'Classical');
 
-  const ClockCategory(this.label);
-  final String label;
+  const ClockCategory(this._de, this._en);
+  final String _de;
+  final String _en;
+  String get label => tx(_de, _en);
 }
 
 /// Bedenkzeit pro Spieler plus Zeitgutschrift (Inkrement) pro Zug.

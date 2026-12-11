@@ -3,10 +3,15 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../settings/board_themes.dart';
+import '../settings/settings_service.dart';
 import 'chess_position.dart';
 
 /// Interaktives Schachbrett: Figuren antippen oder ziehen.
-class ChessBoard extends StatelessWidget {
+///
+/// Farben, Figurensatz, Koordinaten, Zug-Hinweise und Animationen kommen
+/// aus den Einstellungen ([SettingsService]).
+class ChessBoard extends StatefulWidget {
   const ChessBoard({
     super.key,
     required this.position,
@@ -18,6 +23,7 @@ class ChessBoard extends StatelessWidget {
     this.flipped = false,
     this.interactive = true,
     this.hint,
+    this.moveCount,
   });
 
   /// Vorschlag (z. B. bester Zug in der Analyse): Felder grün markiert.
@@ -34,10 +40,144 @@ class ChessBoard extends StatelessWidget {
   final void Function(int square) onDragStart;
   final void Function(int from, int to) onDrop;
 
+  /// Anzahl gespielter Züge. Steigt sie um genau 1, gleitet die gezogene
+  /// Figur animiert ins Ziel (wenn Animationen an sind). Ohne Angabe: keine
+  /// Animation.
+  final int? moveCount;
+
+  @override
+  State<ChessBoard> createState() => _ChessBoardState();
+}
+
+/// Eine Figur, die gerade von [from] nach [to] gleitet.
+class _Slide {
+  const _Slide(this.piece, this.from, this.to);
+  final Piece piece;
+  final int from;
+  final int to;
+}
+
+class _ChessBoardState extends State<ChessBoard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _anim = AnimationController(vsync: this)
+    ..addStatusListener((s) {
+      if (s == AnimationStatus.completed && mounted) {
+        setState(() => _slides = const []);
+      }
+    });
+  late List<Piece?> _board;
+  List<_Slide> _slides = const [];
+
+  /// Zuletzt per Ziehen (Drag & Drop) abgelegter Zug: nicht nochmal animieren.
+  (int, int)? _dropped;
+
+  @override
+  void initState() {
+    super.initState();
+    _board = _snapshot(widget.position);
+  }
+
+  static List<Piece?> _snapshot(ChessPosition p) =>
+      List<Piece?>.generate(64, p.pieceAt);
+
+  ChessPosition get position => widget.position;
+  int? get selected => widget.selected;
+  ChessMove? get lastMove => widget.lastMove;
+  ChessMove? get hint => widget.hint;
+  bool get flipped => widget.flipped;
+  bool get interactive => widget.interactive;
+
+  @override
+  void didUpdateWidget(ChessBoard old) {
+    super.didUpdateWidget(old);
+    // Nur neu bauen (z. B. Uhr tickt), Stellung unverändert: laufende
+    // Animation nicht unterbrechen.
+    if (old.moveCount == widget.moveCount &&
+        old.lastMove == widget.lastMove &&
+        identical(old.position, widget.position)) {
+      return;
+    }
+    final before = _board;
+    _board = _snapshot(widget.position);
+    final move = widget.lastMove;
+    final dropped = _dropped;
+    _dropped = null;
+    final duration = SettingsService.instance.value.moveDuration;
+    final isNext = old.moveCount != null &&
+        widget.moveCount != null &&
+        widget.moveCount == old.moveCount! + 1;
+    if (!isNext || move == null || duration == Duration.zero) {
+      if (_slides.isNotEmpty) {
+        _anim.stop();
+        _slides = const [];
+      }
+      return;
+    }
+    if (dropped != null && dropped.$1 == move.from && dropped.$2 == move.to) {
+      return; // Spieler hat die Figur selbst hingezogen
+    }
+    final slides = _slidesFor(move, before, _board);
+    if (slides.isEmpty) return;
+    _slides = slides;
+    _anim
+      ..duration = duration
+      ..forward(from: 0);
+  }
+
+  /// Welche Figuren bewegen sich bei [m]? (Rochade: König und Turm.)
+  static List<_Slide> _slidesFor(
+      ChessMove m, List<Piece?> before, List<Piece?> after) {
+    final mover = before[m.from];
+    if (mover == null) return const [];
+    if (!m.isCastling) {
+      final now = after[m.to];
+      if (now == null || now.color != mover.color) return const [];
+      return [_Slide(now, m.from, m.to)];
+    }
+    final r = rankOf(m.from);
+    final kingTo = squareOf(m.castleKingSide ? 6 : 2, r);
+    final rookTo = squareOf(m.castleKingSide ? 5 : 3, r);
+    final slides = <_Slide>[];
+    if (kingTo != m.from) slides.add(_Slide(mover, m.from, kingTo));
+    for (var f = 0; f < 8; f++) {
+      final sq = squareOf(f, r);
+      final b = before[sq];
+      final a = after[sq];
+      if (sq != rookTo &&
+          b != null &&
+          b.type == PieceType.rook &&
+          b.color == mover.color &&
+          !(a != null && a.type == PieceType.rook && a.color == mover.color)) {
+        final rook = after[rookTo];
+        if (rook != null) slides.add(_Slide(rook, sq, rookTo));
+        break;
+      }
+    }
+    return slides;
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final targets =
-        selected == null ? const <int>[] : position.legalTargets(selected!);
+    return ListenableBuilder(
+      listenable: SettingsService.instance,
+      builder: (context, _) => _buildBoard(context),
+    );
+  }
+
+  Widget _buildBoard(BuildContext context) {
+    final settings = SettingsService.instance;
+    final theme = settings.board;
+    final pieces = settings.pieceSet;
+    final opts = settings.value;
+    final targets = selected == null || !opts.showLegalMoves
+        ? const <int>[]
+        : position.legalTargets(selected!);
     final checkedKing = position.isInCheck(position.sideToMove)
         ? position.kingSquare(position.sideToMove)
         : null;
@@ -51,7 +191,7 @@ class ChessBoard extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.55),
+              color: AppColors.softShadow(0.55),
               blurRadius: 28,
               offset: const Offset(0, 14),
             ),
@@ -74,21 +214,57 @@ class ChessBoard extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, c) {
                   final size = c.maxWidth / 8;
-                  return Column(
+                  final hidden = {for (final sl in _slides) sl.to};
+                  return Stack(
                     children: [
-                      for (var row = 0; row < 8; row++)
-                        Row(
-                          children: [
-                            for (var col = 0; col < 8; col++)
-                              _buildSquare(
-                                _squareAt(row, col),
-                                size,
-                                row: row,
-                                col: col,
-                                isTarget: targets.contains(_squareAt(row, col)),
-                                inCheck: checkedKing == _squareAt(row, col),
-                              ),
-                          ],
+                      Column(
+                        children: [
+                          for (var row = 0; row < 8; row++)
+                            Row(
+                              children: [
+                                for (var col = 0; col < 8; col++)
+                                  _buildSquare(
+                                    _squareAt(row, col),
+                                    size,
+                                    row: row,
+                                    col: col,
+                                    isTarget:
+                                        targets.contains(_squareAt(row, col)),
+                                    inCheck:
+                                        checkedKing == _squareAt(row, col),
+                                    theme: theme,
+                                    pieces: pieces,
+                                    showCoordinates: opts.showCoordinates,
+                                    showLastMove: opts.showLastMove,
+                                    contrast: opts.highContrast,
+                                    hidden: hidden.contains(_squareAt(row, col)),
+                                  ),
+                              ],
+                            ),
+                        ],
+                      ),
+                      // Gleitende Figur(en) während der Zug-Animation
+                      for (final sl in _slides)
+                        AnimatedBuilder(
+                          animation: _anim,
+                          builder: (context, child) {
+                            final t =
+                                Curves.easeOutCubic.transform(_anim.value);
+                            final a = _offsetOf(sl.from, size);
+                            final b = _offsetOf(sl.to, size);
+                            final o = Offset.lerp(a, b, t)!;
+                            return Positioned(
+                              left: o.dx,
+                              top: o.dy,
+                              width: size,
+                              height: size,
+                              child: child!,
+                            );
+                          },
+                          child: IgnorePointer(
+                            child: PieceView(sl.piece,
+                                size: size, pieceSet: pieces),
+                          ),
                         ),
                     ],
                   );
@@ -125,31 +301,49 @@ class ChessBoard extends StatelessWidget {
   int _squareAt(int row, int col) =>
       flipped ? squareOf(7 - col, row) : squareOf(col, 7 - row);
 
+  /// Linke obere Ecke eines Feldes auf dem Bildschirm.
+  Offset _offsetOf(int sq, double size) {
+    final col = flipped ? 7 - fileOf(sq) : fileOf(sq);
+    final row = flipped ? rankOf(sq) : 7 - rankOf(sq);
+    return Offset(col * size, row * size);
+  }
+
   Widget _buildSquare(int sq, double size,
       {required int row,
       required int col,
       required bool isTarget,
-      required bool inCheck}) {
+      required bool inCheck,
+      required BoardTheme theme,
+      required PieceSet pieces,
+      required bool showCoordinates,
+      required bool showLastMove,
+      required bool contrast,
+      required bool hidden}) {
     final isLight = (fileOf(sq) + rankOf(sq)).isOdd;
     final piece = position.pieceAt(sq);
-    final isLast =
-        lastMove != null && (lastMove!.from == sq || lastMove!.to == sq);
+    final isLast = showLastMove &&
+        lastMove != null &&
+        (lastMove!.from == sq || lastMove!.to == sq);
     final isSelected = selected == sq;
-    final labelColor = isLight ? AppColors.darkSquare : AppColors.lightSquare;
+    final labelColor = isLight ? theme.dark : theme.light;
+    // Punkte/Ringe für Zielfelder: auf hellen Feldern dunkler, mit Kontrast kräftiger
+    final dotColor = contrast
+        ? const Color(0xFF1A1A1A)
+        : Color.lerp(theme.dark, const Color(0xFF000000), 0.25)!;
 
     Widget content = Stack(
       children: [
         // Feldfarbe
         Positioned.fill(
           child: ColoredBox(
-            color: isLight ? AppColors.lightSquare : AppColors.darkSquare,
+            color: isLight ? theme.light : theme.dark,
           ),
         ),
         // Letzter Zug
         if (isLast)
           Positioned.fill(
             child: ColoredBox(
-                color: AppColors.gold.withValues(alpha: isLight ? 0.55 : 0.45)),
+                color: theme.lastMove.withValues(alpha: isLight ? 0.55 : 0.45)),
           ),
         // Vorschlag (Analyse)
         if (hint != null && (hint!.from == sq || hint!.to == sq))
@@ -169,8 +363,8 @@ class ChessBoard extends StatelessWidget {
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AppColors.goldLight.withValues(alpha: 0.55),
-                border: Border.all(color: AppColors.goldDeep, width: 2),
+                color: const Color(0xFFF0DCA8).withValues(alpha: 0.55),
+                border: Border.all(color: const Color(0xFFA8844A), width: 2),
               ),
             ),
           ),
@@ -187,7 +381,7 @@ class ChessBoard extends StatelessWidget {
             ),
           ),
         // Koordinaten am Rand
-        if (col == 0)
+        if (showCoordinates && col == 0)
           Positioned(
             left: 3,
             top: 2,
@@ -197,7 +391,7 @@ class ChessBoard extends StatelessWidget {
                     fontSize: size * 0.17,
                     fontWeight: FontWeight.w700)),
           ),
-        if (row == 7)
+        if (showCoordinates && row == 7)
           Positioned(
             right: 3,
             bottom: 1,
@@ -214,14 +408,18 @@ class ChessBoard extends StatelessWidget {
               data: sq,
               maxSimultaneousDrags:
                   interactive && piece.color == position.sideToMove ? 1 : 0,
-              onDragStarted: () => onDragStart(sq),
+              onDragStarted: () => widget.onDragStart(sq),
               feedback: SizedBox(
                 width: size * 1.15,
                 height: size * 1.15,
-                child: PieceView(piece, size: size * 1.15, lifted: true),
+                child: PieceView(piece,
+                    size: size * 1.15, lifted: true, pieceSet: pieces),
               ),
               childWhenDragging: const SizedBox.shrink(),
-              child: PieceView(piece, size: size),
+              child: Opacity(
+                opacity: hidden ? 0 : 1,
+                child: PieceView(piece, size: size, pieceSet: pieces),
+              ),
             ),
           ),
         // Mögliche Zielfelder
@@ -235,7 +433,7 @@ class ChessBoard extends StatelessWidget {
                         height: size * 0.3,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppColors.goldDeep.withValues(alpha: 0.6),
+                          color: dotColor.withValues(alpha: 0.55),
                           boxShadow: [
                             BoxShadow(
                               color: Colors.black.withValues(alpha: 0.25),
@@ -249,7 +447,7 @@ class ChessBoard extends StatelessWidget {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: AppColors.goldDeep.withValues(alpha: 0.7),
+                            color: dotColor.withValues(alpha: 0.6),
                             width: size * 0.07,
                           ),
                         ),
@@ -265,11 +463,14 @@ class ChessBoard extends StatelessWidget {
       height: size,
       child: DragTarget<int>(
         onWillAcceptWithDetails: (d) => position.isLegal(d.data, sq),
-        onAcceptWithDetails: (d) => onDrop(d.data, sq),
+        onAcceptWithDetails: (d) {
+          _dropped = (d.data, sq);
+          widget.onDrop(d.data, sq);
+        },
         builder: (context, candidates, _) => GestureDetector(
           key: Key('square_${squareName(sq)}'),
           behavior: HitTestBehavior.opaque,
-          onTap: () => onSquareTap(sq),
+          onTap: () => widget.onSquareTap(sq),
           child: MouseRegion(
             cursor: interactive &&
                     (piece != null && piece.color == position.sideToMove ||
@@ -285,7 +486,7 @@ class ChessBoard extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             border: Border.all(
-                                color: AppColors.goldLight, width: 3),
+                                color: const Color(0xFFF0DCA8), width: 3),
                           ),
                         ),
                       ),
@@ -301,17 +502,21 @@ class ChessBoard extends StatelessWidget {
 /// Darstellung einer Figur (Bild aus assets/pieces).
 class PieceView extends StatelessWidget {
   const PieceView(this.piece,
-      {super.key, required this.size, this.lifted = false});
+      {super.key, required this.size, this.lifted = false, this.pieceSet});
 
   final Piece piece;
   final double size;
 
+  /// Figurensatz; ohne Angabe der aus den Einstellungen.
+  final PieceSet? pieceSet;
+
   /// Figur wird gerade gezogen: etwas größer mit weichem Schatten.
   final bool lifted;
 
-  /// Figurensatz „Celtic“ von Maurizio Monge (MIT-Lizenz), in den
-  /// Royal-Luxury-Farben eingefärbt. Siehe assets/pieces/LICENSE.txt.
-  static String assetFor(Piece piece) {
+  /// Bild einer Figur im Satz [set]. Standard: „Celtic“ von Maurizio Monge
+  /// (MIT-Lizenz), in den Royal-Luxury-Farben eingefärbt.
+  /// Lizenzen: assets/pieces/LICENSE.txt und die Unterordner.
+  static String assetFor(Piece piece, [PieceSet set = PieceSet.celtic]) {
     final c = piece.color == PieceColor.white ? 'w' : 'b';
     final t = switch (piece.type) {
       PieceType.king => 'K',
@@ -321,13 +526,13 @@ class PieceView extends StatelessWidget {
       PieceType.knight => 'N',
       PieceType.pawn => 'P',
     };
-    return 'assets/pieces/$c$t.png';
+    return '${set.folder}/$c$t.png';
   }
 
   @override
   Widget build(BuildContext context) {
     final image = Image.asset(
-      assetFor(piece),
+      assetFor(piece, pieceSet ?? SettingsService.instance.pieceSet),
       width: size,
       height: size,
       fit: BoxFit.contain,

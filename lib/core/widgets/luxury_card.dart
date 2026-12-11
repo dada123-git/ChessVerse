@@ -58,7 +58,7 @@ class _LuxuryCardState extends State<LuxuryCard> {
                 BoxShadow(
                   color: active
                       ? AppColors.gold.withValues(alpha: 0.16)
-                      : Colors.black.withValues(alpha: 0.35),
+                      : AppColors.softShadow(),
                   blurRadius: active ? 24 : 14,
                   offset: const Offset(0, 6),
                 ),
@@ -69,7 +69,7 @@ class _LuxuryCardState extends State<LuxuryCard> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(widget.radius - 1),
                 gradient: widget.background ??
-                    const LinearGradient(
+                    LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [AppColors.surfaceHigh, AppColors.surfaceLow],

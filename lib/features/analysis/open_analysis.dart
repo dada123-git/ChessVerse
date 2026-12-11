@@ -5,10 +5,11 @@ import '../profile/game_labels.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import 'game_analysis_page.dart';
+import '../../core/l10n/strings.dart';
 
 /// Spielernamen einer gespeicherten Partie (Weiß, Schwarz).
 (String, String) playerNames(GameSettings s) {
-  if (s.mode == GameMode.local) return ('Weiß', 'Schwarz');
+  if (s.mode == GameMode.local) return (tx('Weiß', 'White'), tx('Schwarz', 'Black'));
   final me = AppData.instance.profile.name;
   final cpu = 'Computer ${s.computerLevel ?? ''}'.trim();
   return s.humanColor == PieceColor.white ? (me, cpu) : (cpu, me);

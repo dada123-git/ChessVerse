@@ -8,6 +8,7 @@ library;
 import 'dart:math';
 
 import '../board/chess_position.dart';
+import '../../core/l10n/strings.dart';
 
 /// Zufällige, eindeutige ID (UUID Version 4).
 String newId([Random? random]) {
@@ -24,11 +25,13 @@ DateTime _time(Object? v) => DateTime.parse(v as String);
 String _iso(DateTime t) => t.toUtc().toIso8601String();
 
 enum GameMode {
-  computer('Gegen den Computer'),
-  local('Zu zweit am Gerät');
+  computer('Gegen den Computer', 'Against the computer'),
+  local('Zu zweit am Gerät', 'Two players, one device');
 
-  const GameMode(this.label);
-  final String label;
+  const GameMode(this._de, this._en);
+  final String _de;
+  final String _en;
+  String get label => tx(_de, _en);
 }
 
 /// Spielerprofil (nur auf diesem Gerät, kein Konto nötig).

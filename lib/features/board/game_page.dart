@@ -11,12 +11,15 @@ import '../analysis/analysis_service.dart';
 import '../analysis/open_analysis.dart';
 import '../engine/chess_engine.dart';
 import '../engine/engine_runner.dart';
+import '../settings/settings_service.dart';
+import '../sound/sound_service.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../storage/pgn.dart';
 import 'chess_board.dart';
 import 'chess_clock.dart';
 import 'chess_position.dart';
+import '../../core/l10n/strings.dart';
 
 /// Eine Partie: lokal zu zweit oder gegen den Computer.
 class GamePage extends StatefulWidget {
@@ -176,13 +179,14 @@ class _GamePageState extends State<GamePage> {
       final level = widget.computerLevel;
       final computer = level == null
           ? null
-          : 'ChessVerse Computer (Stufe ${level.number})';
+          : tx('ChessVerse Computer (Stufe ${level.number})',
+                'ChessVerse Computer (level ${level.number})');
       final white = _vsComputer
           ? (widget.humanColor == PieceColor.white ? name : computer!)
-          : 'Weiß';
+          : tx('Weiß', 'White');
       final black = _vsComputer
           ? (widget.humanColor == PieceColor.black ? name : computer!)
-          : 'Schwarz';
+          : tx('Schwarz', 'Black');
       final record = await _data.recordFinished(
         id: _gameId,
         settings: _settings,
@@ -228,6 +232,7 @@ class _GamePageState extends State<GamePage> {
 
   /// Partie beendet: speichern, dann Ergebnis anzeigen.
   Future<void> _finish(GameOutcome outcome) async {
+    SoundService.instance.play(GameSound.end);
     final record = await _persist();
     if (mounted) _showGameOver(outcome, record);
   }
@@ -314,7 +319,10 @@ class _GamePageState extends State<GamePage> {
     if (!_canInteract) return;
     PieceType? promotion;
     if (_position.isPromotion(from, to)) {
-      promotion = await _askPromotion(_position.sideToMove);
+      // Auto-Dame (Einstellungen): ohne Auswahl-Fenster eine Dame.
+      promotion = SettingsService.instance.value.autoQueen
+          ? PieceType.queen
+          : await _askPromotion(_position.sideToMove);
       if (promotion == null) {
         setState(() => _selected = null); // abgebrochen
         return;
@@ -328,6 +336,14 @@ class _GamePageState extends State<GamePage> {
   }
 
   void _afterMove() {
+    final last = _game.lastMove?.move;
+    if (last != null && _game.outcome == null) {
+      SoundService.instance.playForMove(
+        capture: last.captured != null || last.isEnPassant,
+        check: _position.isInCheck(_position.sideToMove),
+        gameOver: false,
+      );
+    }
     _clockAfterMove();
     _scrollMovesToEnd();
     final outcome = _game.outcome;
@@ -400,8 +416,8 @@ class _GamePageState extends State<GamePage> {
     return showDialog<PieceType>(
       context: context,
       builder: (context) => _RoyalDialog(
-        title: 'Bauernumwandlung',
-        subtitle: 'Wähle die neue Figur',
+        title: tx('Bauernumwandlung', 'Pawn promotion'),
+        subtitle: tx('Wähle die neue Figur', 'Choose the new piece'),
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -445,8 +461,8 @@ class _GamePageState extends State<GamePage> {
         title: outcome.winner == null || !_vsComputer
             ? outcome.title
             : outcome.winner == widget.humanColor
-            ? 'Du gewinnst!'
-            : 'Der Computer gewinnt',
+            ? tx('Du gewinnst!', 'You win!')
+            : tx('Der Computer gewinnt', 'The computer wins'),
         subtitle: outcome.reason.label,
         children: [
           Text(
@@ -457,10 +473,10 @@ class _GamePageState extends State<GamePage> {
           if (before != null && after != null) ...[
             const SizedBox(height: 10),
             Text(
-              'Spielstärke $before → $after '
+              '${tx('Spielstärke', 'Rating')} $before → $after '
               '(${after >= before ? '+' : ''}${after - before})',
               key: const Key('rating_change_text'),
-              style: const TextStyle(color: AppColors.text, fontSize: 15),
+              style: TextStyle(color: AppColors.text, fontSize: 15),
             ),
           ],
           const SizedBox(height: 22),
@@ -472,14 +488,14 @@ class _GamePageState extends State<GamePage> {
               _ActionChip(
                 key: const Key('dialog_view_board'),
                 icon: Icons.visibility_outlined,
-                label: 'Brett ansehen',
+                label: tx('Brett ansehen', 'View board'),
                 onTap: () => Navigator.of(context).pop(),
               ),
               if (record != null)
                 _ActionChip(
                   key: const Key('dialog_analysis'),
                   icon: Icons.query_stats,
-                  label: 'Analyse',
+                  label: tx('Analyse', 'Analysis'),
                   onTap: () {
                     Navigator.of(context).pop();
                     openRecordAnalysis(this.context, record);
@@ -488,7 +504,7 @@ class _GamePageState extends State<GamePage> {
               _ActionChip(
                 key: const Key('dialog_new_game'),
                 icon: Icons.refresh,
-                label: 'Neue Partie',
+                label: tx('Neue Partie', 'New game'),
                 onTap: () {
                   Navigator.of(context).pop();
                   _newGame();
@@ -560,13 +576,15 @@ class _GamePageState extends State<GamePage> {
 
     final modeParts = [
       if (widget.chess960) 'Chess960 · Nr. $_number960',
-      widget.timeControl?.longLabel ?? 'Ohne Uhr',
+      widget.timeControl?.longLabel ?? tx('Ohne Uhr', 'No clock'),
     ];
 
     return RoyalScaffold(
       appBar: AppBar(
         title: Text(
-          _vsComputer ? 'Gegen den Computer' : 'Lokales Spiel',
+          _vsComputer
+              ? tx('Gegen den Computer', 'Against the computer')
+              : tx('Lokales Spiel', 'Local game'),
           style: AppText.display(22),
         ),
         centerTitle: true,
@@ -594,7 +612,7 @@ class _GamePageState extends State<GamePage> {
                 Text(
                   modeParts.join(' · '),
                   key: const Key('mode_text'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 13,
                   ),
@@ -611,6 +629,7 @@ class _GamePageState extends State<GamePage> {
                         position: _position,
                         selected: _selected,
                         lastMove: _game.lastMove?.move,
+                        moveCount: _game.moves.length,
                         flipped: _flipped,
                         interactive: _canInteract,
                         onSquareTap: _onSquareTap,
@@ -633,16 +652,17 @@ class _GamePageState extends State<GamePage> {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  Icon(
                                     Icons.pause_circle_outline,
                                     color: AppColors.gold,
                                     size: 56,
                                   ),
                                   const SizedBox(height: 10),
-                                  Text('Pausiert', style: AppText.display(28)),
+                                  Text(tx('Pausiert', 'Paused'),
+                                      style: AppText.display(28)),
                                   const SizedBox(height: 4),
-                                  const Text(
-                                    'Tippen zum Fortsetzen',
+                                  Text(
+                                    tx('Tippen zum Fortsetzen', 'Tap to continue'),
                                     style: TextStyle(
                                       color: AppColors.textMuted,
                                     ),
@@ -671,14 +691,16 @@ class _GamePageState extends State<GamePage> {
                     _ActionChip(
                       key: const Key('undo_button'),
                       icon: Icons.undo,
-                      label: 'Zurück',
+                      label: tx('Zurück', 'Undo'),
                       onTap: _game.canUndo ? _undo : null,
                     ),
                     if (_clock != null && !_vsComputer)
                       _ActionChip(
                         key: const Key('pause_button'),
                         icon: _paused ? Icons.play_arrow : Icons.pause,
-                        label: _paused ? 'Weiter' : 'Pause',
+                        label: _paused
+                            ? tx('Weiter', 'Resume')
+                            : tx('Pause', 'Pause'),
                         onTap: outcome == null && (_clock!.running != null)
                             ? _togglePause
                             : null,
@@ -686,13 +708,13 @@ class _GamePageState extends State<GamePage> {
                     _ActionChip(
                       key: const Key('flip_button'),
                       icon: Icons.swap_vert,
-                      label: 'Brett drehen',
+                      label: tx('Brett drehen', 'Flip board'),
                       onTap: () => setState(() => _flipped = !_flipped),
                     ),
                     _ActionChip(
                       key: const Key('new_game_button'),
                       icon: Icons.refresh,
-                      label: 'Neue Partie',
+                      label: tx('Neue Partie', 'New game'),
                       onTap: _newGame,
                     ),
                   ],
@@ -736,7 +758,7 @@ class _PlayerStrip extends StatelessWidget {
     final name = isComputer
         ? 'Computer'
         : isHuman
-        ? 'Du'
+        ? tx('Du', 'You')
         : color.label;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
@@ -769,7 +791,7 @@ class _PlayerStrip extends StatelessWidget {
           Text(
             name,
             key: isComputer ? const Key('computer_label') : null,
-            style: const TextStyle(
+            style: TextStyle(
               color: AppColors.text,
               fontWeight: FontWeight.w700,
               fontSize: 15,
@@ -785,9 +807,9 @@ class _PlayerStrip extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  'Stufe ${level!.number} · ${level!.name}',
+                  '${tx('Stufe', 'Level')} ${level!.number} · ${level!.name}',
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.gold,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -798,7 +820,7 @@ class _PlayerStrip extends StatelessWidget {
           ],
           const Spacer(),
           if (thinking)
-            const SizedBox(
+            SizedBox(
               width: 16,
               height: 16,
               child: CircularProgressIndicator(
@@ -889,8 +911,9 @@ class _MoveList extends StatelessWidget {
       ),
       alignment: Alignment.centerLeft,
       child: moves.isEmpty
-          ? const Text(
-              'Tippe eine Figur an oder ziehe sie.',
+          ? Text(
+              tx('Tippe eine Figur an oder ziehe sie.',
+                  'Tap a piece or drag it.'),
               style: TextStyle(color: AppColors.textMuted, fontSize: 14),
             )
           : SingleChildScrollView(
@@ -904,7 +927,7 @@ class _MoveList extends StatelessWidget {
                         padding: EdgeInsets.only(left: i == 0 ? 0 : 10),
                         child: Text(
                           '${i ~/ 2 + 1}.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 14,
                           ),
@@ -913,7 +936,7 @@ class _MoveList extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(left: 6),
                       child: Text(
-                        moves[i].notation,
+                        san(moves[i].notation),
                         style: TextStyle(
                           color: i == moves.length - 1
                               ? AppColors.gold
@@ -978,24 +1001,24 @@ class _StatusBar extends StatelessWidget {
         const SizedBox(width: 10),
         Text(
           !vsComputer
-              ? '${side.label} am Zug'
+              ? tx('${side.label} am Zug', '${side.label} to move')
               : side == humanColor
-              ? 'Du bist am Zug'
-              : 'Computer denkt nach …',
+              ? tx('Du bist am Zug', 'Your move')
+              : tx('Computer denkt nach …', 'Computer is thinking …'),
           key: const Key('turn_text'),
           style: AppText.display(20),
         ),
         if (inCheck) ...[
           const SizedBox(width: 10),
           Text(
-            'Schach!',
+            tx('Schach!', 'Check!'),
             style: AppText.display(20, color: const Color(0xFFE8705C)),
           ),
         ],
         const SizedBox(width: 14),
         Text(
-          'Zug $moveNumber',
-          style: const TextStyle(color: AppColors.textMuted, fontSize: 14),
+          tx('Zug $moveNumber', 'Move $moveNumber'),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 14),
         ),
       ],
     );
@@ -1038,7 +1061,7 @@ class _RoyalDialog extends StatelessWidget {
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 15),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 15),
             ),
             const SizedBox(height: 20),
             ...children,
@@ -1083,7 +1106,7 @@ class _ActionChip extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.text,
                     fontWeight: FontWeight.w600,
                   ),

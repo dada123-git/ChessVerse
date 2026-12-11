@@ -9,6 +9,7 @@ import '../board/chess_position.dart';
 import 'analysis_service.dart';
 import 'analysis_widgets.dart';
 import 'game_analysis.dart';
+import '../../core/l10n/strings.dart';
 
 /// Analyse einer Partie: Genauigkeit, Bewertungsgraph, Einstufung und
 /// Erklärung je Zug, bester Alternativzug auf dem Brett.
@@ -17,8 +18,8 @@ class GameAnalysisPage extends StatefulWidget {
     super.key,
     required this.id,
     required this.game,
-    this.white = 'Weiß',
-    this.black = 'Schwarz',
+    this.white,
+    this.black,
     this.subtitle,
     this.flipped = false,
     this.persist = true,
@@ -27,8 +28,8 @@ class GameAnalysisPage extends StatefulWidget {
   /// Eindeutige ID (Partie-ID aus dem Verlauf oder „import-…“).
   final String id;
   final ChessGame game;
-  final String white;
-  final String black;
+  final String? white;
+  final String? black;
   final String? subtitle;
   final bool flipped;
 
@@ -66,7 +67,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
   @override
   Widget build(BuildContext context) {
     return RoyalScaffold(
-      appBar: AppBar(title: const Text('Analyse'), centerTitle: true),
+      appBar: AppBar(title: Text(tx('Analyse', 'Analysis')), centerTitle: true),
       child: ListenableBuilder(
         listenable: _service,
         builder: (context, _) {
@@ -93,7 +94,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                     child: Column(
                       children: [
                         Text(
-                          '${widget.white} – ${widget.black}',
+                          '${widget.white ?? tx('Weiß', 'White')} – ${widget.black ?? tx('Schwarz', 'Black')}',
                           textAlign: TextAlign.center,
                           style: AppText.display(22),
                         ),
@@ -102,7 +103,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                           Text(
                             widget.subtitle!,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 13,
                             ),
@@ -115,8 +116,8 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                           if (_game.moves.isNotEmpty) ...[
                             _Summary(
                               analysis: analysis,
-                              white: widget.white,
-                              black: widget.black,
+                              white: widget.white ?? tx('Weiß', 'White'),
+                              black: widget.black ?? tx('Schwarz', 'Black'),
                             ),
                             const SizedBox(height: 12),
                             EvalGraph(
@@ -175,6 +176,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
       position: position,
       selected: null,
       lastMove: last,
+      moveCount: _ply,
       hint: hint,
       flipped: _flipped,
       interactive: false,
@@ -205,7 +207,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
         SizedBox(
           width: 80,
           child: Text(
-            _ply == 0 ? 'Start' : 'Zug ${(_ply + 1) ~/ 2}',
+            _ply == 0 ? 'Start' : '${tx('Zug', 'Move')} ${(_ply + 1) ~/ 2}',
             key: const Key('an_ply'),
             textAlign: TextAlign.center,
             style: const TextStyle(fontWeight: FontWeight.w600),
@@ -238,8 +240,8 @@ class _Progress extends StatelessWidget {
       children: [
         Text(
           value == null
-              ? 'Analyse wird vorbereitet …'
-              : 'Der Computer prüft jeden Zug … ${((value ?? 0) * 100).round()} %',
+              ? tx('Analyse wird vorbereitet …', 'Preparing analysis …')
+              : '${tx('Der Computer prüft jeden Zug …', 'The computer checks every move …')} ${((value ?? 0) * 100).round()} %',
           key: const Key('analysis_progress'),
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
@@ -250,7 +252,7 @@ class _Progress extends StatelessWidget {
             value: value,
             minHeight: 6,
             color: AppColors.gold,
-            backgroundColor: Colors.black.withValues(alpha: 0.35),
+            backgroundColor: AppColors.track,
           ),
         ),
       ],
@@ -280,7 +282,7 @@ class _Summary extends StatelessWidget {
               name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
             const SizedBox(height: 2),
             Text(
@@ -288,8 +290,8 @@ class _Summary extends StatelessWidget {
               key: Key('accuracy_${c.name}'),
               style: AppText.display(28, color: AppColors.gold),
             ),
-            const Text(
-              'Genauigkeit',
+            Text(
+              tx('Genauigkeit', 'Accuracy'),
               style: TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
             const SizedBox(height: 8),
@@ -354,7 +356,7 @@ class _MoveCard extends StatelessWidget {
     final uci = ply < evals.length ? evals[ply].bestUci : null;
     if (uci != null) {
       final m = position.legalMoves.where((m) => m.uci == uci).firstOrNull;
-      if (m != null) bestHere = position.copy().notation(m);
+      if (m != null) bestHere = san(position.copy().notation(m));
     }
     final evalText = ply < evals.length
         ? formatEval(evals[ply].scoreWhite)
@@ -382,7 +384,7 @@ class _MoveCard extends StatelessWidget {
                     border: Border.all(color: moveClassColor(move.moveClass)),
                   ),
                   child: Text(
-                    '${move.playedSan}  ${move.moveClass.symbol} ${move.moveClass.label}',
+                    '${san(move.playedSan)}  ${move.moveClass.symbol} ${move.moveClass.label}',
                     key: const Key('move_class'),
                     style: TextStyle(
                       color: moveClassColor(move.moveClass),
@@ -391,8 +393,8 @@ class _MoveCard extends StatelessWidget {
                   ),
                 ),
               ] else
-                const Text(
-                  'Startstellung',
+                Text(
+                  tx('Startstellung', 'Starting position'),
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               const Spacer(),
@@ -417,8 +419,8 @@ class _MoveCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Bester Zug jetzt: $bestHere',
-                    style: const TextStyle(
+                    '${tx('Bester Zug jetzt', 'Best move now')}: $bestHere',
+                    style: TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 13,
                     ),
@@ -427,7 +429,7 @@ class _MoveCard extends StatelessWidget {
                 TextButton(
                   key: const Key('toggle_best'),
                   onPressed: onToggleBest,
-                  child: Text(showBest ? 'Ausblenden' : 'Zeigen'),
+                  child: Text(showBest ? tx('Ausblenden', 'Hide') : tx('Zeigen', 'Show')),
                 ),
               ],
             ),
@@ -489,7 +491,7 @@ class _MoveList extends StatelessWidget {
                     ),
                     child: Text(
                       '${white ? '$no. ' : (i == 0 ? '$no… ' : '')}'
-                      '${moves[i].notation}'
+                      '${san(moves[i].notation)}'
                       '${a != null && a.moveClass.isError ? a.moveClass.symbol : ''}',
                       style: TextStyle(
                         color: color,

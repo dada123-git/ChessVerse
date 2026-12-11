@@ -1,0 +1,89 @@
+/// Lädt und speichert die Einstellungen und setzt Farben und Sprache.
+library;
+
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../../core/l10n/strings.dart';
+import '../../core/theme/app_colors.dart';
+import '../storage/key_value_store.dart';
+import 'app_settings.dart';
+import 'board_themes.dart';
+
+class SettingsService extends ChangeNotifier {
+  SettingsService(this._store);
+
+  /// Die Einstellungen der laufenden App. In Tests austauschbar.
+  static SettingsService instance = SettingsService(MemoryStore());
+
+  static const key = 'chessverse.settings.v1';
+
+  final KeyValueStore _store;
+  AppSettings _settings = const AppSettings();
+  Brightness _platformBrightness = Brightness.dark;
+
+  AppSettings get value => _settings;
+
+  /// Brett-Farben inkl. hohem Kontrast.
+  BoardTheme get board {
+    final t = BoardTheme.byId(_settings.boardTheme);
+    return _settings.highContrast ? t.contrasted() : t;
+  }
+
+  PieceSet get pieceSet => PieceSet.byId(_settings.pieceSet);
+
+  /// Ist gerade der dunkle Modus aktiv?
+  bool get isDark => switch (_settings.themeMode) {
+        AppThemeMode.dark => true,
+        AppThemeMode.light => false,
+        AppThemeMode.system => _platformBrightness == Brightness.dark,
+      };
+
+  Future<void> load() async {
+    try {
+      final raw = await _store.read(key);
+      if (raw != null) {
+        _settings = AppSettings.fromJson(
+            (jsonDecode(raw) as Map).cast<String, Object?>());
+      }
+    } catch (e) {
+      debugPrint('Einstellungen nicht lesbar: $e');
+    }
+    _apply();
+    notifyListeners();
+  }
+
+  /// Ändert Einstellungen und speichert sofort, z. B.
+  /// `update((s) => s.copyWith(sound: false))`.
+  Future<void> update(AppSettings Function(AppSettings s) change) async {
+    final next = change(_settings);
+    if (next == _settings) return;
+    _settings = next;
+    _apply();
+    notifyListeners();
+    try {
+      await _store.write(key, jsonEncode(_settings.toJson()));
+    } catch (e) {
+      debugPrint('Einstellungen nicht gespeichert: $e');
+    }
+  }
+
+  Future<void> reset() => update((_) => const AppSettings());
+
+  /// Vom Gerät gemeldete Hell/Dunkel-Einstellung (für „Wie Gerät“).
+  void setPlatformBrightness(Brightness b) {
+    if (b == _platformBrightness) return;
+    _platformBrightness = b;
+    if (_settings.themeMode == AppThemeMode.system) {
+      _apply();
+      notifyListeners();
+    }
+  }
+
+  void _apply() {
+    AppColors.palette =
+        AppPalette.pick(dark: isDark, highContrast: _settings.highContrast);
+    AppStrings.current = AppStrings.of(_settings.language);
+  }
+}

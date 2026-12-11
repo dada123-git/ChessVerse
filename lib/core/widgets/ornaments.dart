@@ -158,7 +158,7 @@ class PageHeader extends StatelessWidget {
         if (subtitle != null) ...[
           const SizedBox(height: 8),
           Text(subtitle!,
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 15)),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 15)),
         ],
       ],
     );

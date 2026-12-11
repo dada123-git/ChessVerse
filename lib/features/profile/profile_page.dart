@@ -8,7 +8,10 @@ import '../../core/widgets/menu_list_page.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/placeholder_page.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../../core/l10n/strings.dart';
 import '../analysis/import_game_page.dart';
+import '../settings/personalization_page.dart';
+import '../settings/settings_page.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../storage/rating.dart';
@@ -20,44 +23,39 @@ import 'stats_page.dart';
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
-  static final entries = [
-    const MenuEntry(
-      'Chess DNA',
-      Icons.fingerprint,
-      subtitle: 'Dein persönlicher Spielstil',
-    ),
+  /// Menüeinträge (Texte in der gewählten Sprache).
+  static List<MenuEntry> get entries => [
+    MenuEntry(tr.chessDna, Icons.fingerprint, subtitle: tr.chessDnaSub),
     MenuEntry(
-      'Statistiken',
+      tr.statistics,
       Icons.bar_chart,
-      subtitle: 'Leistung und Entwicklung',
+      subtitle: tr.statisticsSub,
       page: (_) => const StatsPage(),
     ),
-    const MenuEntry(
-      'Freunde und Clubs',
-      Icons.groups_outlined,
-      subtitle: 'Deine Schach-Community',
-    ),
+    MenuEntry(tr.friends, Icons.groups_outlined, subtitle: tr.friendsSub),
     MenuEntry(
-      'Partieverlauf',
+      tr.history,
       Icons.history,
-      subtitle: 'Alle gespielten Partien',
+      subtitle: tr.historySub,
       page: (_) => const GameHistoryPage(),
     ),
     MenuEntry(
-      'Partie analysieren',
+      tr.analyseGame,
       Icons.query_stats,
-      subtitle: 'PGN oder FEN einfügen',
+      subtitle: tr.analyseGameSub,
       page: (_) => const ImportGamePage(),
     ),
-    const MenuEntry(
-      'Personalisierung',
+    MenuEntry(
+      tr.personalization,
       Icons.palette_outlined,
-      subtitle: 'Bretter, Figuren, Farben',
+      subtitle: tr.personalizationSub,
+      page: (_) => const PersonalizationPage(),
     ),
-    const MenuEntry(
-      'Einstellungen',
+    MenuEntry(
+      tr.settings,
       Icons.settings_outlined,
-      subtitle: 'Sound, Sprache, Konto',
+      subtitle: tr.settingsSub,
+      page: (_) => const SettingsPage(),
     ),
   ];
 
@@ -70,10 +68,10 @@ class ProfilePage extends StatelessWidget {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
           children: [
-            const PageHeader(
-              overline: 'Dein Profil',
-              title: 'Profil',
-              subtitle: 'Gespeichert auf diesem Gerät, ohne Konto.',
+            PageHeader(
+              overline: tr.profileOverline,
+              title: tr.profileTitle,
+              subtitle: tr.profileSubtitle,
             ),
             const SizedBox(height: 22),
             _ProfileCard(data: data),
@@ -112,10 +110,10 @@ class _ProfileCard extends StatelessWidget {
     return LuxuryCard(
       radius: 22,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-      background: const LinearGradient(
+      background: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF2A2620), Color(0xFF17181C)],
+        colors: [AppColors.cardWarm, AppColors.surfaceLow],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,10 +135,14 @@ class _ProfileCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Spielstärke ${data.rating} · Level ${data.level} · '
-                      'Serie ${data.streakDays()} '
-                      '${data.streakDays() == 1 ? 'Tag' : 'Tage'}',
-                      style: const TextStyle(
+                      isEnglish
+                          ? 'Rating ${data.rating} · Level ${data.level} · '
+                              'Streak ${data.streakDays()} '
+                              '${data.streakDays() == 1 ? 'day' : 'days'}'
+                          : 'Spielstärke ${data.rating} · Level ${data.level} · '
+                              'Serie ${data.streakDays()} '
+                              '${data.streakDays() == 1 ? 'Tag' : 'Tage'}',
+                      style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 13.5,
                       ),
@@ -150,8 +152,8 @@ class _ProfileCard extends StatelessWidget {
               ),
               IconButton(
                 key: const Key('edit_profile'),
-                tooltip: 'Profil bearbeiten',
-                icon: const Icon(Icons.edit_outlined, color: AppColors.gold),
+                tooltip: tx('Profil bearbeiten', 'Edit profile'),
+                icon: Icon(Icons.edit_outlined, color: AppColors.gold),
                 onPressed: () => showProfileEditor(context),
               ),
             ],
@@ -163,7 +165,7 @@ class _ProfileCard extends StatelessWidget {
               const Spacer(),
               Text(
                 '$have / $need XP',
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 12,
                 ),
@@ -177,13 +179,13 @@ class _ProfileCard extends StatelessWidget {
               children: [
                 Container(
                   height: 8,
-                  color: Colors.black.withValues(alpha: 0.35),
+                  color: AppColors.track,
                 ),
                 FractionallySizedBox(
                   widthFactor: need == 0 ? 0 : have / need,
                   child: Container(
                     height: 8,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       gradient: AppColors.goldGradient,
                     ),
                   ),
@@ -211,12 +213,12 @@ class _ModeSummary extends StatelessWidget {
         Expanded(
           child: StatCard(
             key: const Key('stats_computer'),
-            title: 'Gegen Computer',
+            title: tx('Gegen Computer', 'Vs computer'),
             icon: Icons.smart_toy_outlined,
             lines: [
-              ('Siege', c.wins),
-              ('Remis', c.draws),
-              ('Niederlagen', c.losses),
+              (tx('Siege', 'Wins'), c.wins),
+              (tx('Remis', 'Draws'), c.draws),
+              (tx('Niederlagen', 'Losses'), c.losses),
             ],
           ),
         ),
@@ -224,12 +226,12 @@ class _ModeSummary extends StatelessWidget {
         Expanded(
           child: StatCard(
             key: const Key('stats_local'),
-            title: 'Zu zweit',
+            title: tx('Zu zweit', 'Two players'),
             icon: Icons.people_outline,
             lines: [
-              ('Weiß gewinnt', l.wins),
-              ('Remis', l.draws),
-              ('Schwarz gewinnt', l.losses),
+              (tx('Weiß gewinnt', 'White wins'), l.wins),
+              (tx('Remis', 'Draws'), l.draws),
+              (tx('Schwarz gewinnt', 'Black wins'), l.losses),
             ],
           ),
         ),
@@ -286,7 +288,7 @@ class StatCard extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 13,
                       ),
@@ -316,7 +318,7 @@ Future<void> showProfileEditor(BuildContext context) {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: AppColors.gold.withValues(alpha: 0.5)),
         ),
-        title: Text('Profil bearbeiten', style: AppText.display(24)),
+        title: Text(tx('Profil bearbeiten', 'Edit profile'), style: AppText.display(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,11 +328,11 @@ Future<void> showProfileEditor(BuildContext context) {
               controller: controller,
               maxLength: 24,
               autofocus: true,
-              decoration: const InputDecoration(labelText: 'Dein Name'),
+              decoration: InputDecoration(labelText: tx('Dein Name', 'Your name')),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Farbe',
+            Text(
+              tx('Farbe', 'Colour'),
               style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
             const SizedBox(height: 8),
@@ -364,7 +366,7 @@ Future<void> showProfileEditor(BuildContext context) {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Abbrechen'),
+            child: Text(tx('Abbrechen', 'Cancel')),
           ),
           TextButton(
             key: const Key('profile_save'),
@@ -372,7 +374,7 @@ Future<void> showProfileEditor(BuildContext context) {
               data.updateProfile(name: controller.text, avatarColor: color);
               Navigator.of(context).pop();
             },
-            child: const Text('Speichern'),
+            child: Text(tx('Speichern', 'Save')),
           ),
         ],
       ),

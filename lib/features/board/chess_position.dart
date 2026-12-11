@@ -7,6 +7,7 @@
 library;
 
 import 'dart:math';
+import '../../core/l10n/strings.dart';
 
 enum PieceType { king, queen, rook, bishop, knight, pawn }
 
@@ -17,7 +18,9 @@ enum PieceColor {
   PieceColor get opposite =>
       this == PieceColor.white ? PieceColor.black : PieceColor.white;
 
-  String get label => this == PieceColor.white ? 'Weiß' : 'Schwarz';
+  String get label => this == PieceColor.white
+      ? tx('Weiß', 'White')
+      : tx('Schwarz', 'Black');
 }
 
 class Piece {
@@ -745,16 +748,19 @@ class ChessPosition {
 // -----------------------------------------------------------------------------
 
 enum GameEndReason {
-  checkmate('Schachmatt'),
-  stalemate('Patt'),
-  fiftyMoves('50-Züge-Regel'),
-  repetition('Dreifache Stellungswiederholung'),
-  insufficientMaterial('Ungenügendes Material'),
-  timeout('Zeit abgelaufen'),
-  timeoutDraw('Zeit abgelaufen, aber der Gegner kann nicht mattsetzen');
+  checkmate('Schachmatt', 'Checkmate'),
+  stalemate('Patt', 'Stalemate'),
+  fiftyMoves('50-Züge-Regel', '50-move rule'),
+  repetition('Dreifache Stellungswiederholung', 'Threefold repetition'),
+  insufficientMaterial('Ungenügendes Material', 'Insufficient material'),
+  timeout('Zeit abgelaufen', 'Time out'),
+  timeoutDraw('Zeit abgelaufen, aber der Gegner kann nicht mattsetzen',
+      'Time out, but the opponent cannot checkmate');
 
-  const GameEndReason(this.label);
-  final String label;
+  const GameEndReason(this._de, this._en);
+  final String _de;
+  final String _en;
+  String get label => tx(_de, _en);
 }
 
 class GameOutcome {
@@ -765,7 +771,9 @@ class GameOutcome {
   /// null = Remis
   final PieceColor? winner;
 
-  String get title => winner == null ? 'Remis' : '${winner!.label} gewinnt';
+  String get title => winner == null
+      ? tx('Remis', 'Draw')
+      : tx('${winner!.label} gewinnt', '${winner!.label} wins');
   String get result => winner == null
       ? '½–½'
       : (winner == PieceColor.white ? '1–0' : '0–1');

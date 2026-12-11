@@ -4,6 +4,7 @@ library;
 import 'dart:async';
 import 'dart:js_interop';
 
+import '../../core/app_info.dart';
 import '../board/chess_position.dart';
 import 'chess_engine.dart';
 import 'engine_protocol.dart';
@@ -25,8 +26,11 @@ extension type _MessageEvent._(JSObject _) implements JSObject {
 }
 
 class WorkerEngineRunner implements EngineRunner {
-  /// Datei des Workers, relativ zur Web-Adresse der App.
-  static const workerUrl = 'engine_worker.js';
+  /// Datei des Workers, relativ zur Web-Adresse der App. Die Versionsnummer
+  /// sorgt dafür, dass Browser nach einem Update nicht die alte Engine aus
+  /// dem Zwischenspeicher nehmen.
+  static final workerUrl =
+      'engine_worker.js?v=${Uri.encodeComponent(AppInfo.version)}';
 
   _Worker? _worker;
   Completer<String?>? _pending;

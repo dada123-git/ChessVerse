@@ -12,6 +12,7 @@ import '../engine/chess_engine.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import 'profile_page.dart';
+import '../../core/l10n/strings.dart';
 
 /// Statistik: je Modus und je Computer-Stufe.
 class StatsPage extends StatelessWidget {
@@ -21,7 +22,7 @@ class StatsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = AppData.instance;
     return RoyalScaffold(
-      appBar: AppBar(title: const Text('Statistiken'), centerTitle: true),
+      appBar: AppBar(title: Text(tx('Statistiken', 'Statistics')), centerTitle: true),
       child: ListenableBuilder(
         listenable: Listenable.merge([data, AnalysisService.instance]),
         builder: (context, _) {
@@ -46,57 +47,60 @@ class StatsPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
               PageHeader(
-                overline: 'Dein Profil',
-                title: 'Statistiken',
+                overline: tx('Dein Profil', 'Your profile'),
+                title: tx('Statistiken', 'Statistics'),
                 subtitle:
-                    'Spielstärke ${data.rating} (geschätzt aus Partien '
-                    'gegen den Computer) · ${c.games + l.games} Partien',
+                    tx(
+                        'Spielstärke ${data.rating} (geschätzt aus Partien '
+                            'gegen den Computer) · ${c.games + l.games} Partien',
+                        'Rating ${data.rating} (estimated from games against '
+                            'the computer) · ${c.games + l.games} games'),
               ),
               const SizedBox(height: 20),
               Row(
                 children: [
                   Expanded(
                     child: StatCard(
-                      title: 'Gegen Computer',
+                      title: tx('Gegen Computer', 'Vs computer'),
                       icon: Icons.smart_toy_outlined,
                       lines: [
-                        ('Partien', c.games),
-                        ('Siege', c.wins),
-                        ('Remis', c.draws),
-                        ('Niederlagen', c.losses),
-                        ('Punkte in %', c.scorePercent),
+                        (tx('Partien', 'Games'), c.games),
+                        (tx('Siege', 'Wins'), c.wins),
+                        (tx('Remis', 'Draws'), c.draws),
+                        (tx('Niederlagen', 'Losses'), c.losses),
+                        (tx('Punkte in %', 'Score in %'), c.scorePercent),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: StatCard(
-                      title: 'Zu zweit',
+                      title: tx('Zu zweit', 'Two players'),
                       icon: Icons.people_outline,
                       lines: [
-                        ('Partien', l.games),
-                        ('Weiß gewinnt', l.wins),
-                        ('Remis', l.draws),
-                        ('Schwarz gewinnt', l.losses),
+                        (tx('Partien', 'Games'), l.games),
+                        (tx('Weiß gewinnt', 'White wins'), l.wins),
+                        (tx('Remis', 'Draws'), l.draws),
+                        (tx('Schwarz gewinnt', 'Black wins'), l.losses),
                       ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 26),
-              const SectionHeader('Spielstärke-Verlauf'),
+              SectionHeader(tx('Spielstärke-Verlauf', 'Rating history')),
               const SizedBox(height: 12),
               _RatingHistory(history: data.history),
               const SizedBox(height: 26),
-              const SectionHeader('Deine Fehler'),
+              SectionHeader(tx('Deine Fehler', 'Your mistakes')),
               const SizedBox(height: 12),
               _ErrorStats(history: data.history),
               const SizedBox(height: 26),
-              const SectionHeader('Nach Computer-Stufe'),
+              SectionHeader(tx('Nach Computer-Stufe', 'By computer level')),
               const SizedBox(height: 12),
               if (levels.isEmpty)
-                const Text(
-                  'Noch keine Partien gegen den Computer.',
+                Text(
+                  tx('Noch keine Partien gegen den Computer.', 'No games against the computer yet.'),
                   style: TextStyle(color: AppColors.textMuted),
                 ),
               for (final lvl in levels) ...[
@@ -109,13 +113,14 @@ class StatsPage extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Stufe $lvl · ${EngineLevel.all[lvl - 1].name}',
+                          '${tx('Stufe', 'Level')} $lvl · ${EngineLevel.all[lvl - 1].name}',
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                       Text(
-                        '${perLevel[lvl]![0]} S · ${perLevel[lvl]![1]} R · '
-                        '${perLevel[lvl]![2]} N',
+                        '${perLevel[lvl]![0]} ${tx('S', 'W')} · '
+                        '${perLevel[lvl]![1]} ${tx('R', 'D')} · '
+                        '${perLevel[lvl]![2]} ${tx('N', 'L')}',
                         style: AppText.display(15, weight: 700),
                       ),
                     ],
@@ -142,9 +147,11 @@ class _RatingHistory extends StatelessWidget {
         .where((r) => r.ratingBefore != null)
         .toList(); // älteste zuerst
     if (games.isEmpty) {
-      return const Text(
-        'Spiel gegen den Computer, dann siehst du hier, wie sich deine '
-        'Spielstärke entwickelt.',
+      return Text(
+        tx(
+            'Spiel gegen den Computer, dann siehst du hier, wie sich deine '
+                'Spielstärke entwickelt.',
+            'Play against the computer to see how your rating develops.'),
         style: TextStyle(color: AppColors.textMuted),
       );
     }
@@ -164,8 +171,11 @@ class _RatingHistory extends StatelessWidget {
               Text('${values.last}', style: AppText.display(26, weight: 700)),
               const SizedBox(width: 10),
               Text(
-                '${change >= 0 ? '+' : ''}$change seit Beginn · '
-                '${games.length} ${games.length == 1 ? 'Partie' : 'Partien'}',
+                isEnglish
+                    ? '${change >= 0 ? '+' : ''}$change since the start · '
+                        '${games.length} ${games.length == 1 ? 'game' : 'games'}'
+                    : '${change >= 0 ? '+' : ''}$change seit Beginn · '
+                        '${games.length} ${games.length == 1 ? 'Partie' : 'Partien'}',
                 style: TextStyle(
                   color: change >= 0
                       ? const Color(0xFF8BC48A)
@@ -183,16 +193,22 @@ class _RatingHistory extends StatelessWidget {
   }
 }
 
-const _tips = {
-  MistakeKind.hangsPiece:
+Map<MistakeKind, String> get _tips => {
+  MistakeKind.hangsPiece: tx(
       'Frag dich vor jedem Zug: Kann der Gegner danach etwas schlagen?',
-  MistakeKind.allowsMate:
+      'Before every move ask: can my opponent capture something next?'),
+  MistakeKind.allowsMate: tx(
       'Achte auf Schachgebote und Drohungen gegen deinen König.',
-  MistakeKind.missedMate:
+      'Watch for checks and threats against your king.'),
+  MistakeKind.missedMate: tx(
       'Suche zuerst nach Schachs, dann nach Schlagzügen, dann nach Drohungen.',
-  MistakeKind.missedCapture:
+      'Look for checks first, then captures, then threats.'),
+  MistakeKind.missedCapture: tx(
       'Prüfe, ob eine gegnerische Figur ungedeckt herumsteht.',
-  MistakeKind.positional: 'Entwickle deine Figuren, bring den König in Sicherheit, besetze das Zentrum.',
+      'Check whether an enemy piece is left undefended.'),
+  MistakeKind.positional: tx(
+      'Entwickle deine Figuren, bring den König in Sicherheit, besetze das Zentrum.',
+      'Develop your pieces, keep your king safe, control the centre.'),
 };
 
 class _ErrorStats extends StatelessWidget {
@@ -225,9 +241,12 @@ class _ErrorStats extends StatelessWidget {
       }
     }
     if (analysed == 0) {
-      return const Text(
-        'Noch keine analysierten Partien gegen den Computer. Beendete '
-        'Partien werden automatisch analysiert.',
+      return Text(
+        tx(
+            'Noch keine analysierten Partien gegen den Computer. Beendete '
+                'Partien werden automatisch analysiert.',
+            'No analysed games against the computer yet. Finished games are '
+                'analysed automatically.'),
         style: TextStyle(color: AppColors.textMuted),
       );
     }
@@ -248,9 +267,12 @@ class _ErrorStats extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'durchschnittliche Genauigkeit in $analysed '
-                  '${analysed == 1 ? 'analysierten Partie' : 'analysierten Partien'}',
-                  style: const TextStyle(
+                  isEnglish
+                      ? 'average accuracy in $analysed analysed '
+                          '${analysed == 1 ? 'game' : 'games'}'
+                      : 'durchschnittliche Genauigkeit in $analysed '
+                          '${analysed == 1 ? 'analysierten Partie' : 'analysierten Partien'}',
+                  style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 13,
                   ),
@@ -279,8 +301,8 @@ class _ErrorStats extends StatelessWidget {
           ),
           if (top.isNotEmpty) ...[
             const SizedBox(height: 14),
-            const Text(
-              'Häufigste Fehlerarten',
+            Text(
+              tx('Häufigste Fehlerarten', 'Most common mistakes'),
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
@@ -292,11 +314,11 @@ class _ErrorStats extends StatelessWidget {
                   children: [
                     Text(
                       '${e.key.label} (${e.value}×)',
-                      style: const TextStyle(color: AppColors.goldLight),
+                      style: TextStyle(color: AppColors.goldLight),
                     ),
                     Text(
                       _tips[e.key] ?? '',
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 12.5,
                       ),

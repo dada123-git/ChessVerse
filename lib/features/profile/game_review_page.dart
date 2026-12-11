@@ -10,6 +10,7 @@ import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../storage/models.dart';
 import 'game_labels.dart';
+import '../../core/l10n/strings.dart';
 
 /// Eine beendete Partie nachspielen (vor/zurück) und als PGN kopieren.
 class GameReviewPage extends StatefulWidget {
@@ -39,9 +40,9 @@ class _GameReviewPageState extends State<GameReviewPage> {
     await Clipboard.setData(ClipboardData(text: widget.record.pgn));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'PGN kopiert – du kannst sie z. B. auf Lichess einfügen.',
+          tx('PGN kopiert – du kannst sie z. B. auf Lichess einfügen.', 'PGN copied – you can paste it on Lichess, for example.'),
         ),
       ),
     );
@@ -54,7 +55,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
     final position = _game.positions[_ply];
     final last = _ply == 0 ? null : moves[_ply - 1].move;
     return RoyalScaffold(
-      appBar: AppBar(title: const Text('Partie ansehen'), centerTitle: true),
+      appBar: AppBar(title: Text(tx('Partie ansehen', 'View game')), centerTitle: true),
       child: LayoutBuilder(
         builder: (context, c) {
           final boardSize = (c.maxHeight - 290)
@@ -73,7 +74,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
                   '${opponentLabel(r.settings)} · ${settingsDetails(r.settings)}\n'
                   '${dateLabel(r.endedAt)} · ${reasonLabel(r.reason)}',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 13,
                   ),
@@ -85,6 +86,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
                     position: position,
                     selected: null,
                     lastMove: last,
+                    moveCount: _ply,
                     flipped: _flipped,
                     interactive: false,
                     onSquareTap: (_) {},
@@ -109,7 +111,9 @@ class _GameReviewPageState extends State<GameReviewPage> {
                     SizedBox(
                       width: 90,
                       child: Text(
-                        _ply == 0 ? 'Start' : 'Zug ${fullMoves(_ply)}',
+                        _ply == 0
+                            ? tx('Start', 'Start')
+                            : tx('Zug ${fullMoves(_ply)}', 'Move ${fullMoves(_ply)}'),
                         key: const Key('review_ply'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontWeight: FontWeight.w600),
@@ -157,7 +161,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                '${i.isEven ? '${i ~/ 2 + 1}. ' : ''}${moves[i].notation}',
+                                '${i.isEven ? '${i ~/ 2 + 1}. ' : ''}${san(moves[i].notation)}',
                                 style: TextStyle(
                                   color: i + 1 == _ply
                                       ? AppColors.goldLight
@@ -181,13 +185,13 @@ class _GameReviewPageState extends State<GameReviewPage> {
                       key: const Key('open_analysis'),
                       onPressed: () => openRecordAnalysis(context, r),
                       icon: const Icon(Icons.query_stats, size: 18),
-                      label: const Text('Analyse'),
+                      label: Text(tx('Analyse', 'Analysis')),
                     ),
                     OutlinedButton.icon(
                       key: const Key('copy_pgn'),
                       onPressed: _copyPgn,
                       icon: const Icon(Icons.copy, size: 18),
-                      label: const Text('PGN kopieren'),
+                      label: Text(tx('PGN kopieren', 'Copy PGN')),
                     ),
                   ],
                 ),

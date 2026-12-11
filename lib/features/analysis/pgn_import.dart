@@ -3,6 +3,7 @@
 library;
 
 import '../board/chess_position.dart';
+import '../../core/l10n/strings.dart';
 
 class ImportedGame {
   ImportedGame(this.game, this.headers);
@@ -10,8 +11,8 @@ class ImportedGame {
   final ChessGame game;
   final Map<String, String> headers;
 
-  String get white => headers['White'] ?? 'Weiß';
-  String get black => headers['Black'] ?? 'Schwarz';
+  String get white => headers['White'] ?? tx('Weiß', 'White');
+  String get black => headers['Black'] ?? tx('Schwarz', 'Black');
   String? get result => headers['Result'];
 }
 
@@ -46,7 +47,7 @@ const _pieceLetters = {
 /// verständlichen Meldung, wenn etwas nicht passt.
 ImportedGame importGame(String text) {
   final input = text.trim();
-  if (input.isEmpty) throw ImportException('Das Feld ist leer.');
+  if (input.isEmpty) throw ImportException(tx('Das Feld ist leer.', 'The field is empty.'));
 
   // Nur eine Stellung (FEN)?
   if (_fenLike.hasMatch(input) && !input.contains('\n')) {
@@ -56,7 +57,7 @@ ImportedGame importGame(String text) {
       return ImportedGame(ChessGame(p), {'FEN': input});
     } catch (e) {
       if (e is ImportException) rethrow;
-      throw ImportException('Die FEN-Stellung ist ungültig.');
+      throw ImportException(tx('Die FEN-Stellung ist ungültig.', 'The FEN position is invalid.'));
     }
   }
 
@@ -78,7 +79,9 @@ ImportedGame importGame(String text) {
         ? ChessPosition.fromFen(headers['FEN']!, chess960: chess960)
         : ChessPosition.initial();
   } catch (_) {
-    throw ImportException('Die Start-Stellung (FEN) ist ungültig.');
+    throw ImportException(
+      tx('Die Start-Stellung (FEN) ist ungültig.', 'The starting position (FEN) is invalid.'),
+    );
   }
   _checkKings(start);
   final game = ChessGame(start);
@@ -89,12 +92,17 @@ ImportedGame importGame(String text) {
     if (move == null) {
       final n = pos.fullmoveNumber;
       final dots = pos.sideToMove == PieceColor.white ? '.' : '...';
-      throw ImportException('Zug „$token“ ($n$dots) passt nicht zur Stellung.');
+      throw ImportException(
+        tx(
+          'Zug „$token“ ($n$dots) passt nicht zur Stellung.',
+          'Move "$token" ($n$dots) does not fit the position.',
+        ),
+      );
     }
     game.play(move.from, move.to, promotion: move.promotion);
   }
   if (game.moves.isEmpty && headers['FEN'] == null) {
-    throw ImportException('Keine Züge gefunden.');
+    throw ImportException(tx('Keine Züge gefunden.', 'No moves found.'));
   }
   return ImportedGame(game, headers);
 }
@@ -108,7 +116,9 @@ void _checkKings(ChessPosition p) {
     }
   }
   if (w != 1 || b != 1) {
-    throw ImportException('Jede Seite braucht genau einen König.');
+    throw ImportException(
+      tx('Jede Seite braucht genau einen König.', 'Each side needs exactly one king.'),
+    );
   }
 }
 

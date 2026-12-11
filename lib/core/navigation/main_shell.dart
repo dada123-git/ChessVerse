@@ -6,6 +6,7 @@ import '../../features/home/home_page.dart';
 import '../../features/learn/learn_page.dart';
 import '../../features/play/play_page.dart';
 import '../../features/profile/profile_page.dart';
+import '../l10n/strings.dart';
 import '../theme/app_colors.dart';
 
 /// Grundgerüst mit unterer Navigationsleiste (5 Hauptbereiche).
@@ -55,36 +56,36 @@ class _MainShellState extends State<MainShell> {
               backgroundColor: Colors.transparent,
               elevation: 0,
               animationDuration: const Duration(milliseconds: 400),
-              destinations: const [
+              destinations: [
                 NavigationDestination(
-                  key: Key('nav_home'),
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: 'Home',
+                  key: const Key('nav_home'),
+                  icon: const Icon(Icons.home_outlined),
+                  selectedIcon: const Icon(Icons.home),
+                  label: tr.navHome,
                 ),
                 NavigationDestination(
-                  key: Key('nav_play'),
-                  icon: Icon(Icons.sports_esports_outlined),
-                  selectedIcon: Icon(Icons.sports_esports),
-                  label: 'Spielen',
+                  key: const Key('nav_play'),
+                  icon: const Icon(Icons.sports_esports_outlined),
+                  selectedIcon: const Icon(Icons.sports_esports),
+                  label: tr.navPlay,
                 ),
                 NavigationDestination(
-                  key: Key('nav_learn'),
-                  icon: Icon(Icons.school_outlined),
-                  selectedIcon: Icon(Icons.school),
-                  label: 'Lernen',
+                  key: const Key('nav_learn'),
+                  icon: const Icon(Icons.school_outlined),
+                  selectedIcon: const Icon(Icons.school),
+                  label: tr.navLearn,
                 ),
                 NavigationDestination(
-                  key: Key('nav_career'),
-                  icon: Icon(Icons.emoji_events_outlined),
-                  selectedIcon: Icon(Icons.emoji_events),
-                  label: 'Karriere',
+                  key: const Key('nav_career'),
+                  icon: const Icon(Icons.emoji_events_outlined),
+                  selectedIcon: const Icon(Icons.emoji_events),
+                  label: tr.navCareer,
                 ),
                 NavigationDestination(
-                  key: Key('nav_profile'),
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
-                  label: 'Profil',
+                  key: const Key('nav_profile'),
+                  icon: const Icon(Icons.person_outline),
+                  selectedIcon: const Icon(Icons.person),
+                  label: tr.navProfile,
                 ),
               ],
             ),

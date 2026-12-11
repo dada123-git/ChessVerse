@@ -14,6 +14,7 @@ import '../profile/game_labels.dart';
 import '../profile/player_avatar.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
+import '../../core/l10n/strings.dart';
 
 /// Startseite: Hero mit Begrüßung und Kennzahlen, „Jetzt spielen“, Schnellzugriffe.
 class HomePage extends StatelessWidget {
@@ -24,20 +25,28 @@ class HomePage extends StatelessWidget {
   /// Antippen des Avatars oben rechts.
   final VoidCallback? onOpenProfile;
 
-  static const _shortcuts = <(String, String, IconData)>[
-    ('Schachakademie', 'Lernpfad fortsetzen', Icons.school_outlined),
-    ('Tagesrätsel', 'Heute: Matt in 2', Icons.extension_outlined),
-    ('Wettkampfzentrum', 'Turniere und Ligen', Icons.emoji_events_outlined),
-    ('Karriere', 'Dein Weg zum Großmeister', Icons.workspace_premium_outlined),
-    ('Chess DNA', 'Dein Spielstil', Icons.fingerprint),
-    ('Schachbibliothek', 'Eröffnungen und Klassiker', Icons.menu_book_outlined),
+  static List<(String, String, IconData)> get _shortcuts => [
+    (tx('Schachakademie', 'Chess academy'),
+        tx('Lernpfad fortsetzen', 'Continue your learning path'),
+        Icons.school_outlined),
+    (tx('Tagesrätsel', 'Daily puzzle'), tx('Heute: Matt in 2', 'Today: mate in 2'),
+        Icons.extension_outlined),
+    (tx('Wettkampfzentrum', 'Competition centre'),
+        tx('Turniere und Ligen', 'Tournaments and leagues'),
+        Icons.emoji_events_outlined),
+    (tx('Karriere', 'Career'), tx('Dein Weg zum Großmeister', 'Your path to grandmaster'),
+        Icons.workspace_premium_outlined),
+    ('Chess DNA', tx('Dein Spielstil', 'Your playing style'), Icons.fingerprint),
+    (tx('Schachbibliothek', 'Chess library'),
+        tx('Eröffnungen und Klassiker', 'Openings and classics'),
+        Icons.menu_book_outlined),
   ];
 
   static String _greeting(DateTime now) {
     final h = now.hour;
-    if (h < 11) return 'Guten Morgen';
-    if (h < 18) return 'Guten Tag';
-    return 'Guten Abend';
+    if (h < 11) return tx('Guten Morgen', 'Good morning');
+    if (h < 18) return tx('Guten Tag', 'Good afternoon');
+    return tx('Guten Abend', 'Good evening');
   }
 
   @override
@@ -69,12 +78,12 @@ class HomePage extends StatelessWidget {
                 ],
                 GoldButton(
                   key: const Key('play_now_button'),
-                  label: 'Jetzt spielen',
+                  label: tx('Jetzt spielen', 'Play now'),
                   icon: Icons.play_arrow_rounded,
                   onPressed: onPlayNow,
                 ),
                 const SizedBox(height: 30),
-                const SectionHeader('Entdecken'),
+                SectionHeader(tx('Entdecken', 'Discover')),
                 const SizedBox(height: 14),
                 _TileGrid(
                   columns: twoCols ? 2 : 1,
@@ -127,17 +136,17 @@ class _ResumeCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Partie fortsetzen',
+                Text(
+                  tx('Partie fortsetzen', 'Continue game'),
                   style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${opponentLabel(s)} · Zug ${fullMoves(saved.moves.length + 1)}'
+                  '${opponentLabel(s)} · ${tx('Zug', 'Move')} ${fullMoves(saved.moves.length + 1)}'
                   ' · ${settingsDetails(s)}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     color: AppColors.textMuted,
                   ),
@@ -145,7 +154,7 @@ class _ResumeCard extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.play_arrow_rounded, color: AppColors.gold),
+          Icon(Icons.play_arrow_rounded, color: AppColors.gold),
         ],
       ),
     );
@@ -170,7 +179,7 @@ class _TopBar extends StatelessWidget {
         ),
         const Spacer(),
         Tooltip(
-          message: 'Profil',
+          message: tx('Profil', 'Profile'),
           child: InkWell(
             key: const Key('home_avatar'),
             customBorder: const CircleBorder(),
@@ -203,10 +212,10 @@ class _Hero extends StatelessWidget {
     return LuxuryCard(
       padding: EdgeInsets.zero,
       radius: 24,
-      background: const LinearGradient(
+      background: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF2A2620), Color(0xFF17181C)],
+        colors: [AppColors.cardWarm, AppColors.surfaceLow],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(23),
@@ -222,21 +231,21 @@ class _Hero extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     name == 'Spieler'
-                        ? 'Willkommen zurück!'
-                        : 'Willkommen zurück, $name!',
+                        ? tx('Willkommen zurück!', 'Welcome back!')
+                        : tx('Willkommen zurück, $name!', 'Welcome back, $name!'),
                     key: const Key('home_welcome'),
                     style: AppText.display(34),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Bereit für deine nächste Partie?',
+                  Text(
+                    tx('Bereit für deine nächste Partie?', 'Ready for your next game?'),
                     style: TextStyle(color: AppColors.textMuted, fontSize: 15),
                   ),
                   const SizedBox(height: 24),
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.25),
+                      color: AppColors.track,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: AppColors.gold.withValues(alpha: 0.18),
@@ -245,13 +254,15 @@ class _Hero extends StatelessWidget {
                     child: IntrinsicHeight(
                       child: Row(
                         children: [
-                          _Stat('$rating', 'Spielstärke', Icons.trending_up),
+                          _Stat('$rating', tx('Spielstärke', 'Rating'), Icons.trending_up),
                           const _StatDivider(),
                           _Stat('$level', 'Level', Icons.star_outline),
                           const _StatDivider(),
                           _Stat(
-                            '$streak ${streak == 1 ? 'Tag' : 'Tage'}',
-                            'Serie',
+                            isEnglish
+                                ? '$streak ${streak == 1 ? 'day' : 'days'}'
+                                : '$streak ${streak == 1 ? 'Tag' : 'Tage'}',
+                            tx('Serie', 'Streak'),
                             Icons.local_fire_department_outlined,
                           ),
                         ],

@@ -20,7 +20,7 @@ class PlayerAvatar extends StatelessWidget {
       width: size,
       height: size,
       padding: EdgeInsets.all(size * 0.05),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: AppColors.goldGradient,
       ),
@@ -39,8 +39,8 @@ class PlayerAvatar extends StatelessWidget {
             size * 0.46,
             weight: 700,
             color: color.computeLuminance() > 0.4
-                ? AppColors.background
-                : AppColors.text,
+                ? const Color(0xFF101114)
+                : const Color(0xFFF5F0E6),
           ),
         ),
       ),

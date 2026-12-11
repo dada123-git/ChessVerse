@@ -1,0 +1,76 @@
+/// Spielt die Sounds (Zug, Schlagen, Schach, Spielende).
+///
+/// Die Klänge sind selbst erzeugt (CC0), siehe assets/sounds/LICENSE.txt.
+/// Das Abspielen übernimmt das Paket audioplayers (MIT).
+library;
+
+import 'package:flutter/foundation.dart';
+
+import '../settings/settings_service.dart';
+
+enum GameSound {
+  move('sounds/move.wav'),
+  capture('sounds/capture.wav'),
+  check('sounds/check.wav'),
+  end('sounds/end.wav');
+
+  const GameSound(this.asset);
+
+  /// Pfad unter assets/.
+  final String asset;
+}
+
+/// Technik zum Abspielen. In Tests: [SilentSoundBackend].
+abstract class SoundBackend {
+  Future<void> play(GameSound sound, double volume);
+  void dispose() {}
+}
+
+/// Spielt nichts ab (Tests, oder wenn Sound nicht verfügbar ist).
+class SilentSoundBackend implements SoundBackend {
+  SilentSoundBackend();
+
+  /// Zum Prüfen in Tests: was wäre gespielt worden?
+  final List<GameSound> played = [];
+
+  @override
+  Future<void> play(GameSound sound, double volume) async => played.add(sound);
+
+  @override
+  void dispose() {}
+}
+
+class SoundService {
+  SoundService(this.backend);
+
+  static SoundService instance = SoundService(SilentSoundBackend());
+
+  final SoundBackend backend;
+
+  /// Spielt [sound], wenn Sound in den Einstellungen an ist.
+  Future<void> play(GameSound sound, {bool force = false}) async {
+    final s = SettingsService.instance.value;
+    if (!force && !s.sound) return;
+    if (s.volume <= 0) return;
+    try {
+      await backend.play(sound, s.volume);
+    } catch (e) {
+      // Ein fehlender Sound darf nie das Spiel stören.
+      debugPrint('Sound nicht abspielbar: $e');
+    }
+  }
+
+  /// Passender Sound für einen gerade gespielten Zug.
+  Future<void> playForMove({
+    required bool capture,
+    required bool check,
+    required bool gameOver,
+  }) =>
+      play(gameOver
+          ? GameSound.end
+          : check
+              ? GameSound.check
+              : capture
+                  ? GameSound.capture
+                  : GameSound.move);
+}
