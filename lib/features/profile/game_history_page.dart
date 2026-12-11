@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../analysis/import_game_page.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import 'game_labels.dart';
@@ -17,7 +18,19 @@ class GameHistoryPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = AppData.instance;
     return RoyalScaffold(
-      appBar: AppBar(title: const Text('Partieverlauf'), centerTitle: true),
+      appBar: AppBar(
+        title: const Text('Partieverlauf'),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            key: const Key('history_import'),
+            tooltip: 'Fremde Partie analysieren',
+            icon: const Icon(Icons.post_add),
+            onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ImportGamePage())),
+          ),
+        ],
+      ),
       child: ListenableBuilder(
         listenable: data,
         builder: (context, _) {

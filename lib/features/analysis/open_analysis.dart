@@ -1,0 +1,38 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../board/chess_position.dart';
+import '../profile/game_labels.dart';
+import '../storage/app_data.dart';
+import '../storage/models.dart';
+import 'game_analysis_page.dart';
+
+/// Spielernamen einer gespeicherten Partie (Weiß, Schwarz).
+(String, String) playerNames(GameSettings s) {
+  if (s.mode == GameMode.local) return ('Weiß', 'Schwarz');
+  final me = AppData.instance.profile.name;
+  final cpu = 'Computer ${s.computerLevel ?? ''}'.trim();
+  return s.humanColor == PieceColor.white ? (me, cpu) : (cpu, me);
+}
+
+/// Öffnet die Analyse einer Partie aus dem Verlauf.
+Future<void> openRecordAnalysis(BuildContext context, GameRecord record) {
+  final (white, black) = playerNames(record.settings);
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => GameAnalysisPage(
+        id: record.id,
+        game: replayGame(
+          record.startFen,
+          record.moves,
+          chess960: record.settings.chess960,
+        ),
+        white: white,
+        black: black,
+        subtitle: '${resultLabel(record)} · ${dateLabel(record.endedAt)}',
+        flipped:
+            record.mode == GameMode.computer &&
+            record.settings.humanColor == PieceColor.black,
+      ),
+    ),
+  );
+}

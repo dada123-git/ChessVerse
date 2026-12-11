@@ -1,6 +1,19 @@
-# ChessVerse – Alpha 0.8.0
+# ChessVerse – Alpha 0.9.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+## Phase 6.7 (Alpha 0.9.0) – Partieanalyse und Statistik
+- **Analyse mit der eigenen Engine** (`lib/features/analysis/`), läuft im Hintergrund (Web Worker / Isolate). Jede beendete Partie wird automatisch analysiert (ca. 0,25 s je Stellung).
+- Je Zug: Einstufung **Bester Zug / Gut / Ungenau / Fehler / Patzer** (nach Verlust an Gewinnchance: unter 1 / 5 / 10 / 15 / ab 15 Prozentpunkten), bester Alternativzug (grün auf dem Brett), Bewertung vorher/nachher.
+- **Erklärungen in einfacher Sprache**, regelbasiert (keine KI, kein Internet): Matt übersehen, Matt zugelassen, Figur eingestellt, Schlagchance verpasst, Stellung verschlechtert.
+- **Genauigkeit in %** je Spieler (Formel wie bei Lichess), **Bewertungsgraph** zum Antippen, Sprung zum ersten Fehler.
+- Erreichbar über: Partie-Ende-Dialog („Analyse“), Partieverlauf → Partie → „Analyse“, Profil → „Partie analysieren“.
+- **PGN/FEN einfügen:** fremde Partien (englische oder deutsche Notation, mit Kommentaren/Varianten) oder einzelne Stellungen analysieren. Werden nicht gespeichert und zählen nicht für die Spielstärke. Verständliche Fehlermeldung bei falschen Zügen.
+- **Statistik:** Spielstärke-Verlauf als Diagramm, durchschnittliche Genauigkeit, Anzahl Ungenauigkeiten/Fehler/Patzer, häufigste Fehlerarten mit Tipp.
+- Gespeichert werden nur die Engine-Rohdaten (Bewertung + bester Zug je Stellung, höchstens 200 Partien); Einstufung und Erklärungen werden daraus berechnet.
+- Grenzen: Die Engine rechnet je Stellung nur kurz. Tiefe Opfer (z. B. berühmte Kombinationen) können fälschlich als Fehler gelten.
+
+Geprüft am 11.12.2026 auf dem Linux-Testrechner: `flutter analyze` ohne Meldungen, `flutter test` 95/95 bestanden, Analyse im Browser über den Web Worker. Auf dem Windows-PC noch nicht getestet.
 
 ## Phase 6.6 (Alpha 0.8.0) – Speichern und Profil
 - **Ohne Konto, nur auf diesem Gerät.** Speicher: Paket `shared_preferences` (flutter.dev, BSD-3-Clause; im Browser „localStorage“, auf Android die App-Einstellungen). Gekapselt hinter `KeyValueStore` (`lib/features/storage/key_value_store.dart`), damit später SQLite/Supabase eingesetzt werden kann, ohne die App umzubauen.
@@ -104,6 +117,7 @@ lib/
     play/                   „Neue Partie“-Seite
     storage/                Speichern: Profil, Partien, PGN, Spielstärke
     profile/                Profil, Partieverlauf, Partie ansehen, Statistik
+    analysis/               Partieanalyse, PGN/FEN-Import, Diagramme
 test/
   widget_test.dart
   chess_position_test.dart
@@ -111,6 +125,7 @@ test/
   chess_clock_test.dart
   engine_runner_test.dart
   storage_test.dart
+  analysis_test.dart
 tool/engine_worker.dart     Quelle für web/engine_worker.js
 web/engine_worker.js        Engine als Web Worker (erzeugt)
 assets/fonts/               Playfair Display + Lizenz (OFL)
@@ -140,3 +155,4 @@ flutter test
 | Alpha 0.6.1 | 6.5 | Spielstart-Seite übersichtlich in Schritten, Online als „bald verfügbar“ |
 | Alpha 0.7.0 | 6.5 | Fundament: material_ui, App-ID de.chessverse.app, Engine im Hintergrund, neue Figuren (Celtic, MIT), Brett-Feinschliff, Git vorbereitet |
 | Alpha 0.8.0 | 6.6 | Speichern ohne Konto: Partie fortsetzen, Partieverlauf mit PGN, Profil (Name, Avatar, Spielstärke, Level, Serie, Statistik) |
+| Alpha 0.9.0 | 6.7 | Partieanalyse (Einstufung, bester Zug, Erklärungen, Genauigkeit, Graph), PGN/FEN-Import, Statistik mit Spielstärke-Verlauf und Fehlerarten |

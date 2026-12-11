@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../analysis/open_analysis.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../storage/models.dart';
@@ -171,11 +172,24 @@ class _GameReviewPageState extends State<GameReviewPage> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  key: const Key('copy_pgn'),
-                  onPressed: _copyPgn,
-                  icon: const Icon(Icons.copy, size: 18),
-                  label: const Text('PGN kopieren'),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      key: const Key('open_analysis'),
+                      onPressed: () => openRecordAnalysis(context, r),
+                      icon: const Icon(Icons.query_stats, size: 18),
+                      label: const Text('Analyse'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('copy_pgn'),
+                      onPressed: _copyPgn,
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('PGN kopieren'),
+                    ),
+                  ],
                 ),
               ],
             ),

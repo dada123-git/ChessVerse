@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:chessverse/app.dart';
+import 'package:chessverse/features/analysis/analysis_service.dart';
 import 'package:chessverse/features/storage/app_data.dart';
 import 'package:chessverse/features/storage/key_value_store.dart';
 import 'package:chessverse/features/storage/models.dart';
@@ -11,7 +12,13 @@ import 'package:chessverse/features/board/chess_position.dart';
 
 void main() {
   // Jeder Test startet mit leerem Speicher.
-  setUp(() => AppData.instance = AppData(MemoryStore()));
+  setUp(() {
+    AppData.instance = AppData(MemoryStore());
+    AnalysisService.instance = AnalysisService(
+      MemoryStore(),
+      autoAnalyze: false,
+    );
+  });
 
   testWidgets('Startseite und alle 5 Hauptbereiche sind erreichbar', (
     tester,
@@ -423,5 +430,94 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Willkommen zurück, M!'), findsOneWidget);
     expect(find.text('${AppData.instance.rating}'), findsOneWidget);
+  });
+
+  Future<void> waitForAnalysis(WidgetTester tester) async {
+    for (var i = 0; i < 400; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      if (!AnalysisService.instance.isBusy) return;
+    }
+    fail('Analyse wurde nicht fertig');
+  }
+
+  testWidgets('Fremde Partie einfügen und analysieren', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const ChessVerseApp());
+    await tester.tap(find.byKey(const Key('nav_profile')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile_entry_Partie analysieren')));
+    await tester.pumpAndSettle();
+
+    // Fehler wird verständlich angezeigt
+    await tester.enterText(
+      find.byKey(const Key('import_field')),
+      '1. e4 e5 2. Ke3',
+    );
+    await tester.tap(find.byKey(const Key('import_analyse')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Ke3'), findsWidgets);
+
+    await tester.enterText(
+      find.byKey(const Key('import_field')),
+      '[White "Anna"]\n[Black "Bernd"]\n\n1. f3 e5 2. g4 Qh4# 0-1',
+    );
+    await tester.tap(find.byKey(const Key('import_analyse')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Anna – Bernd'), findsOneWidget);
+    expect(find.byKey(const Key('analysis_progress')), findsOneWidget);
+
+    await waitForAnalysis(tester);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('accuracy_white')), findsOneWidget);
+    expect(find.byKey(const Key('eval_graph')), findsOneWidget);
+    // springt zum ersten Fehler; 2. g4 ist ein Patzer
+    expect(find.byKey(const Key('move_class')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('an_move_2')));
+    await tester.pump();
+    expect(
+      tester.widget<Text>(find.byKey(const Key('move_class'))).data,
+      contains('Patzer'),
+    );
+    expect(find.textContaining('mattsetzen'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('an_last')));
+    await tester.pump();
+    expect(find.text('Schachmatt!'), findsOneWidget);
+  });
+
+  testWidgets('Partie-Ende: Analyse wird angeboten und läuft automatisch', (
+    tester,
+  ) async {
+    AnalysisService.instance = AnalysisService(MemoryStore());
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const ChessVerseApp());
+    await tester.tap(find.byKey(const Key('play_now_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('opp_local')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('start_game')));
+    await tester.pumpAndSettle();
+    for (final (f, t) in [
+      ('f2', 'f3'),
+      ('e7', 'e5'),
+      ('g2', 'g4'),
+      ('d8', 'h4'),
+    ]) {
+      await tester.tap(find.byKey(Key('square_$f')));
+      await tester.pump();
+      await tester.tap(find.byKey(Key('square_$t')));
+      await tester.pump();
+    }
+    await waitForAnalysis(tester);
+    await tester.pumpAndSettle();
+    final id = AppData.instance.history.single.id;
+    expect(AnalysisService.instance.has(id), isTrue);
+
+    await tester.tap(find.byKey(const Key('dialog_analysis')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('accuracy_black')), findsOneWidget);
   });
 }

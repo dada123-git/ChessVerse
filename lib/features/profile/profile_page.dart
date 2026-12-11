@@ -8,6 +8,7 @@ import '../../core/widgets/menu_list_page.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/placeholder_page.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../analysis/import_game_page.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../storage/rating.dart';
@@ -41,6 +42,12 @@ class ProfilePage extends StatelessWidget {
       Icons.history,
       subtitle: 'Alle gespielten Partien',
       page: (_) => const GameHistoryPage(),
+    ),
+    MenuEntry(
+      'Partie analysieren',
+      Icons.query_stats,
+      subtitle: 'PGN oder FEN einfügen',
+      page: (_) => const ImportGamePage(),
     ),
     const MenuEntry(
       'Personalisierung',

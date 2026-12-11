@@ -17,7 +17,11 @@ class ChessBoard extends StatelessWidget {
     required this.onDrop,
     this.flipped = false,
     this.interactive = true,
+    this.hint,
   });
+
+  /// Vorschlag (z. B. bester Zug in der Analyse): Felder grün markiert.
+  final ChessMove? hint;
 
   final ChessPosition position;
   final int? selected;
@@ -146,6 +150,19 @@ class ChessBoard extends StatelessWidget {
           Positioned.fill(
             child: ColoredBox(
                 color: AppColors.gold.withValues(alpha: isLight ? 0.55 : 0.45)),
+          ),
+        // Vorschlag (Analyse)
+        if (hint != null && (hint!.from == sq || hint!.to == sq))
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: const Color(0xFF4FA36B)
+                    .withValues(alpha: hint!.to == sq ? 0.55 : 0.35),
+                border: Border.all(
+                    color: const Color(0xFF2E7D4F).withValues(alpha: 0.9),
+                    width: 2),
+              ),
+            ),
           ),
         // Ausgewählte Figur
         if (isSelected)

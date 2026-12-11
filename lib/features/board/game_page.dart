@@ -7,6 +7,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../analysis/analysis_service.dart';
+import '../analysis/open_analysis.dart';
 import '../engine/chess_engine.dart';
 import '../engine/engine_runner.dart';
 import '../storage/app_data.dart';
@@ -200,6 +202,8 @@ class _GamePageState extends State<GamePage> {
         startedAt: _startedAt,
       );
       await _data.clearCurrent(id: _gameId);
+      // Partie automatisch im Hintergrund analysieren
+      AnalysisService.instance.onGameFinished(record);
       return record;
     }
     if (_game.moves.isEmpty) {
@@ -471,6 +475,16 @@ class _GamePageState extends State<GamePage> {
                 label: 'Brett ansehen',
                 onTap: () => Navigator.of(context).pop(),
               ),
+              if (record != null)
+                _ActionChip(
+                  key: const Key('dialog_analysis'),
+                  icon: Icons.query_stats,
+                  label: 'Analyse',
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    openRecordAnalysis(this.context, record);
+                  },
+                ),
               _ActionChip(
                 key: const Key('dialog_new_game'),
                 icon: Icons.refresh,
