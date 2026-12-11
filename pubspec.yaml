@@ -1,7 +1,7 @@
 name: chessverse
 description: "ChessVerse – All-in-One-Schach-App (Alpha)."
 publish_to: 'none'
-version: 0.11.0+13
+version: 0.18.0+20
 
 environment:
   sdk: '>=3.13.0 <4.0.0'
@@ -32,8 +32,10 @@ flutter:
   # Weitere Sätze: Fantasy (Maurizio Monge, MIT), Chessnut (Alexis Luengas,
   # Apache 2.0) – Lizenz jeweils im Ordner.
   # Sounds: selbst erzeugt, CC0 (assets/sounds/LICENSE.txt).
+  # Rätsel: selbst erzeugt mit tool/make_puzzles.dart (eigene Engine).
   assets:
     - assets/pieces/
     - assets/pieces/fantasy/
     - assets/pieces/chessnut/
     - assets/sounds/
+    - assets/puzzles/

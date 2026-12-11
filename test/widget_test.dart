@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:chessverse/features/play/play_page.dart';
 
 import 'package:chessverse/app.dart';
 import 'package:chessverse/core/l10n/strings.dart';
@@ -50,7 +51,7 @@ void main() {
     // Karriere
     await tester.tap(find.byKey(const Key('nav_career')));
     await tester.pumpAndSettle();
-    expect(find.text('Meine Karriere'), findsOneWidget);
+    expect(find.byKey(const Key('career_start')), findsOneWidget);
 
     // Profil
     await tester.tap(find.byKey(const Key('nav_profile')));
@@ -66,13 +67,19 @@ void main() {
     expect(find.text('Gegen wen spielst du?'), findsOneWidget);
   });
 
-  testWidgets('Untermenü öffnet Platzhalterseite', (tester) async {
+  testWidgets('Untermenü Turniere öffnet das Wettkampfzentrum', (tester) async {
     await tester.pumpWidget(const ChessVerseApp());
     await tester.tap(find.byKey(const Key('nav_play')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Turniere'), 200,
+        scrollable: find
+            .descendant(of: find.byType(PlayPage), matching: find.byType(Scrollable))
+            .first);
+    await tester.ensureVisible(find.text('Turniere'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Turniere'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('In Entwicklung'), findsOneWidget);
+    expect(find.byKey(const Key('comp_new')), findsOneWidget);
   });
 
   testWidgets('Lokales Spiel: Tippen, Ziehen, Zurück', (tester) async {
@@ -437,7 +444,7 @@ void main() {
     await tester.tap(find.byKey(const Key('nav_home')));
     await tester.pumpAndSettle();
     expect(find.text('Willkommen zurück, M!'), findsOneWidget);
-    expect(find.text('${AppData.instance.rating}'), findsOneWidget);
+    expect(find.text('${AppData.instance.points}'), findsOneWidget);
   });
 
   Future<void> waitForAnalysis(WidgetTester tester) async {

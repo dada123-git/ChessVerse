@@ -18,6 +18,10 @@ import '../storage/rating.dart';
 import 'game_history_page.dart';
 import 'player_avatar.dart';
 import 'stats_page.dart';
+import '../coach/dna_page.dart';
+import '../achievements/achievements_page.dart';
+import '../online/online_page.dart';
+import '../home/showcase_widgets.dart';
 
 /// Profil: Name/Avatar, Spielstärke, Level, Statistik und Menü.
 class ProfilePage extends StatelessWidget {
@@ -25,14 +29,18 @@ class ProfilePage extends StatelessWidget {
 
   /// Menüeinträge (Texte in der gewählten Sprache).
   static List<MenuEntry> get entries => [
-    MenuEntry(tr.chessDna, Icons.fingerprint, subtitle: tr.chessDnaSub),
+    MenuEntry(tr.chessDna, Icons.fingerprint, subtitle: tr.chessDnaSub, page: (_) => const DnaPage()),
+    MenuEntry(tx('Erfolge', 'Achievements'), Icons.military_tech_outlined,
+        subtitle: tx('Abzeichen und Tagesziele', 'Badges and daily goals'),
+        page: (_) => const AchievementsPage()),
     MenuEntry(
       tr.statistics,
       Icons.bar_chart,
       subtitle: tr.statisticsSub,
       page: (_) => const StatsPage(),
     ),
-    MenuEntry(tr.friends, Icons.groups_outlined, subtitle: tr.friendsSub),
+    MenuEntry(tr.friends, Icons.groups_outlined, subtitle: tr.friendsSub,
+        page: (_) => const OnlinePreviewPage()),
     MenuEntry(
       tr.history,
       Icons.history,
@@ -78,19 +86,24 @@ class ProfilePage extends StatelessWidget {
             const SizedBox(height: 14),
             _ModeSummary(data: data),
             const SizedBox(height: 26),
-            for (final e in entries) ...[
-              FeatureTile(
-                key: Key('profile_entry_${e.title}'),
-                title: e.title,
-                subtitle: e.subtitle,
-                icon: e.icon,
-                onTap: () => e.page == null
-                    ? openPlaceholder(context, e.title, e.icon)
-                    : Navigator.of(context)
-                          .push(MaterialPageRoute<void>(builder: e.page!)),
-              ),
-              const SizedBox(height: 12),
-            ],
+            const RecentGamesCard(),
+            const SizedBox(height: 22),
+            TileGrid(
+              children: [
+                for (final e in entries)
+                  FeatureTile(
+                    key: Key('profile_entry_${e.title}'),
+                    title: e.title,
+                    subtitle: e.subtitle,
+                    icon: e.icon,
+                    onTap: () => e.page == null
+                        ? openPlaceholder(context, e.title, e.icon)
+                        : Navigator.of(context)
+                              .push(MaterialPageRoute<void>(builder: e.page!)),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
           ],
         ),
       ),
@@ -136,10 +149,10 @@ class _ProfileCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       isEnglish
-                          ? 'Rating ${data.rating} · Level ${data.level} · '
+                          ? 'Rating ${data.points} · Level ${data.level} · '
                               'Streak ${data.streakDays()} '
                               '${data.streakDays() == 1 ? 'day' : 'days'}'
-                          : 'Spielstärke ${data.rating} · Level ${data.level} · '
+                          : 'Wertung ${data.points} · Level ${data.level} · '
                               'Serie ${data.streakDays()} '
                               '${data.streakDays() == 1 ? 'Tag' : 'Tage'}',
                       style: TextStyle(

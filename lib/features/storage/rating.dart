@@ -1,4 +1,12 @@
-/// Spielstärke-Wert (Elo-ähnlich) und Level.
+/// ChessVerse-Wertung, Spielstärke-Schätzung (Elo-ähnlich) und Level.
+///
+/// Sichtbar ist die **ChessVerse-Wertung**: Sie startet bei 0. Am Anfang
+/// gibt es viel Plus und wenig Minus, mit steigender Wertung wird es
+/// schwerer. Siege gegen starke Computer-Stufen bringen mehr. Nach der
+/// Analyse gibt es einen Bonus für hohe Genauigkeit und beste Züge.
+///
+/// Intern läuft weiter eine Elo-Schätzung (Start 1200). Sie bestimmt, ob
+/// ein Gegner für dich stark oder schwach ist.
 ///
 /// Die Wertungen der Computer-Stufen sind grobe Schätzungen, nicht gegen
 /// Menschen gemessen. Sie dienen nur dazu, Fortschritt sichtbar zu machen.
@@ -56,4 +64,48 @@ int levelForXp(int xp) {
     need += 50;
   }
   return (left, need);
+}
+
+/// Start der ChessVerse-Wertung.
+const int kStartPoints = 0;
+
+/// Plus-Faktor: 2,0 bei 0 Punkten, 1,0 bei 1000, sinkt bis 0,6 (ab 2000).
+double gainFactor(int points) => points < 1000
+    ? 2.0 - points / 1000
+    : max(0.6, 1.0 - (points - 1000) / 2500);
+
+/// Minus-Faktor: 0,25 bei 0 Punkten, volles Minus ab 1500.
+double lossFactor(int points) => min(1.0, 0.25 + points / 2000);
+
+/// Änderung der ChessVerse-Wertung nach einer Partie gegen Stufe [level].
+/// [points] = Wertung vorher, [elo] = Elo-Schätzung vorher,
+/// [score] = 1 Sieg, 0.5 Remis, 0 Niederlage.
+int pointsFor({
+  required int points,
+  required int elo,
+  required int level,
+  required double score,
+}) {
+  final opponent = kComputerRating[level] ?? kStartRating;
+  if (score > 0) {
+    // Starker Gegner (für dich) = mehr Plus, schwacher = weniger.
+    final rel = (1 + (opponent - elo) / 800).clamp(0.3, 1.8);
+    final base = (10 + 4 * level) * (score == 1 ? 1.0 : 0.4);
+    return max(1, (base * gainFactor(points) * rel).round());
+  }
+  // Niederlage gegen einen schwachen Gegner kostet mehr.
+  final rel = (1 + (elo - opponent) / 800).clamp(0.5, 1.8);
+  return -((8 + 2 * level) * lossFactor(points) * rel).round();
+}
+
+/// Bonus für starke Züge: hohe Genauigkeit und viele beste Züge.
+int bonusFor({required double accuracy, required int bestMoves}) {
+  final acc = accuracy >= 90
+      ? 8
+      : accuracy >= 80
+          ? 5
+          : accuracy >= 70
+              ? 2
+              : 0;
+  return acc + min(6, bestMoves ~/ 3);
 }

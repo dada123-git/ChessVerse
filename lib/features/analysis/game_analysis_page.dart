@@ -10,6 +10,7 @@ import 'analysis_service.dart';
 import 'analysis_widgets.dart';
 import 'game_analysis.dart';
 import '../../core/l10n/strings.dart';
+import '../coach/practice_page.dart';
 
 /// Analyse einer Partie: Genauigkeit, Bewertungsgraph, Einstufung und
 /// Erklärung je Zug, bester Alternativzug auf dem Brett.
@@ -223,6 +224,22 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
           Icons.swap_vert,
           'an_flip',
           () => setState(() => _flipped = !_flipped),
+        ),
+        btn(
+          Icons.alt_route,
+          'an_whatif',
+          () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => PracticePage(
+              start: _game.positions[_ply],
+              title: 'What If?',
+              intro: tx(
+                'Probiere hier andere Züge aus. Der Computer bewertet jede Stellung '
+                    'und zieht auf Wunsch für die andere Seite.',
+                'Try other moves here. The computer evaluates every position and '
+                    'moves for the other side if you like.',
+              ),
+            ),
+          )),
         ),
       ],
     );

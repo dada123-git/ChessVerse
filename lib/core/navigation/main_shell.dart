@@ -11,14 +11,17 @@ import '../theme/app_colors.dart';
 
 /// Grundgerüst mit unterer Navigationsleiste (5 Hauptbereiche).
 class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+  const MainShell({super.key, this.initialIndex = 0});
+
+  /// Bereich beim Start (0 = Start … 4 = Profil).
+  final int initialIndex;
 
   @override
   State<MainShell> createState() => _MainShellState();
 }
 
 class _MainShellState extends State<MainShell> {
-  int _index = 0;
+  late int _index = widget.initialIndex;
 
   void _select(int i) => setState(() => _index = i);
 

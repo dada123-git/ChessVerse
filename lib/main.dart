@@ -9,6 +9,13 @@ import 'features/sound/audio_backend.dart';
 import 'features/sound/sound_service.dart';
 import 'features/storage/app_data.dart';
 import 'features/storage/key_value_store.dart';
+import 'features/puzzles/puzzle_service.dart';
+import 'features/academy/academy_service.dart';
+import 'features/coach/coach_service.dart';
+import 'features/library/library_service.dart';
+import 'features/career/career_service.dart';
+import 'features/competition/competition_service.dart';
+import 'features/online/online_models.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +28,20 @@ Future<void> main() async {
   await AppData.instance.load();
   AnalysisService.instance = AnalysisService(DeviceStore());
   await AnalysisService.instance.load();
+  PuzzleService.instance = PuzzleService(DeviceStore());
+  await PuzzleService.instance.load();
+  AcademyService.instance = AcademyService(DeviceStore());
+  await AcademyService.instance.load();
+  CoachService.instance = CoachService(DeviceStore());
+  await CoachService.instance.load();
+  LibraryService.instance = LibraryService(DeviceStore());
+  await LibraryService.instance.load();
+  CareerService.instance = CareerService(DeviceStore());
+  await CareerService.instance.load();
+  CompetitionService.instance = CompetitionService(DeviceStore());
+  await CompetitionService.instance.load();
+  ClanDraftService.instance = ClanDraftService(DeviceStore());
+  await ClanDraftService.instance.load();
   runApp(const ChessVerseApp());
 }
 

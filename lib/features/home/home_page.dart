@@ -15,6 +15,15 @@ import '../profile/player_avatar.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../../core/l10n/strings.dart';
+import '../puzzles/puzzle_page.dart';
+import '../puzzles/puzzle_service.dart';
+import '../academy/academy_page.dart';
+import '../coach/dna_page.dart';
+import '../library/library_page.dart';
+import '../career/career_page.dart';
+import '../competition/competition_page.dart';
+import '../achievements/achievements_page.dart';
+import 'showcase_widgets.dart';
 
 /// Startseite: Hero mit Begrüßung und Kennzahlen, „Jetzt spielen“, Schnellzugriffe.
 class HomePage extends StatelessWidget {
@@ -25,22 +34,38 @@ class HomePage extends StatelessWidget {
   /// Antippen des Avatars oben rechts.
   final VoidCallback? onOpenProfile;
 
-  static List<(String, String, IconData)> get _shortcuts => [
+  static List<(String, String, IconData, WidgetBuilder?)> get _shortcuts => [
     (tx('Schachakademie', 'Chess academy'),
         tx('Lernpfad fortsetzen', 'Continue your learning path'),
-        Icons.school_outlined),
-    (tx('Tagesrätsel', 'Daily puzzle'), tx('Heute: Matt in 2', 'Today: mate in 2'),
-        Icons.extension_outlined),
+        Icons.school_outlined, (_) => const AcademyPage()),
+    (tx('Tagesrätsel', 'Daily puzzle'), _dailySubtitle(),
+        Icons.extension_outlined,
+        (_) => const PuzzlePage(mode: PuzzleMode.daily)),
     (tx('Wettkampfzentrum', 'Competition centre'),
         tx('Turniere und Ligen', 'Tournaments and leagues'),
-        Icons.emoji_events_outlined),
+        Icons.emoji_events_outlined, (_) => const CompetitionPage()),
     (tx('Karriere', 'Career'), tx('Dein Weg zum Großmeister', 'Your path to grandmaster'),
-        Icons.workspace_premium_outlined),
-    ('Chess DNA', tx('Dein Spielstil', 'Your playing style'), Icons.fingerprint),
+        Icons.workspace_premium_outlined, (_) => const CareerPage(pushed: true)),
+    ('Chess DNA', tx('Dein Spielstil', 'Your playing style'), Icons.fingerprint,
+        (_) => const DnaPage()),
     (tx('Schachbibliothek', 'Chess library'),
         tx('Eröffnungen und Klassiker', 'Openings and classics'),
-        Icons.menu_book_outlined),
+        Icons.menu_book_outlined, (_) => const LibraryPage()),
   ];
+
+  static String _dailySubtitle() {
+    final s = PuzzleService.instance;
+    final done = s.dailyResult();
+    if (done != null) {
+      return done
+          ? tx('Heute gelöst ✓', 'Solved today ✓')
+          : tx('Heute versucht – morgen ein neues', 'Tried today – new one tomorrow');
+    }
+    final p = s.daily();
+    return p == null
+        ? tx('Bald verfügbar', 'Coming soon')
+        : tx('Heute: ${p.theme.label}', 'Today: ${p.theme.label}');
+  }
 
   static String _greeting(DateTime now) {
     final h = now.hour;
@@ -53,21 +78,20 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final data = AppData.instance;
     return RoyalScaffold(
+      maxWidth: kWideContentWidth,
       child: ListenableBuilder(
-        listenable: data,
+        listenable: Listenable.merge([data, PuzzleService.instance]),
         builder: (context, _) => LayoutBuilder(
           builder: (context, c) {
-            final twoCols = c.maxWidth >= 520;
+            final wide = c.maxWidth >= 860;
             final saved = data.currentGame;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+            final main = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _TopBar(profile: data.profile, onTap: onOpenProfile),
-                const SizedBox(height: 22),
                 _Hero(
                   greeting: _greeting(DateTime.now()),
                   name: data.profile.name,
-                  rating: data.rating,
+                  rating: data.points,
                   level: data.level,
                   streak: data.streakDays(),
                 ),
@@ -82,20 +106,58 @@ class HomePage extends StatelessWidget {
                   icon: Icons.play_arrow_rounded,
                   onPressed: onPlayNow,
                 ),
+              ],
+            );
+            final today = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: const [
+                DailyPuzzleCard(),
+                SizedBox(height: 12),
+                DailyGoalsCard(),
+              ],
+            );
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+              children: [
+                _TopBar(profile: data.profile, onTap: onOpenProfile),
+                const SizedBox(height: 22),
+                if (wide)
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(flex: 11, child: main),
+                    const SizedBox(width: 18),
+                    Expanded(flex: 9, child: today),
+                  ])
+                else ...[
+                  main,
+                  const SizedBox(height: 22),
+                  SectionHeader(tx('Heute', 'Today')),
+                  const SizedBox(height: 12),
+                  today,
+                ],
                 const SizedBox(height: 30),
                 SectionHeader(tx('Entdecken', 'Discover')),
                 const SizedBox(height: 14),
-                _TileGrid(
-                  columns: twoCols ? 2 : 1,
+                TileGrid(
+                  minTileWidth: 290,
                   children: [
-                    for (final (title, sub, icon) in _shortcuts)
+                    for (final (title, sub, icon, page) in _shortcuts)
                       FeatureTile(
                         title: title,
                         subtitle: sub,
                         icon: icon,
-                        onTap: () => openPlaceholder(context, title, icon),
+                        onTap: () => page == null
+                            ? openPlaceholder(context, title, icon)
+                            : Navigator.of(context).push(
+                                MaterialPageRoute<void>(builder: page)),
                       ),
                   ],
+                ),
+                const SizedBox(height: 30),
+                SectionHeader(tx('Für dich', 'For you')),
+                const SizedBox(height: 14),
+                TileGrid(
+                  minTileWidth: 380,
+                  children: const [RecentGamesCard(), TipOfTheDayCard()],
                 ),
                 const SizedBox(height: 30),
                 Center(
@@ -254,7 +316,7 @@ class _Hero extends StatelessWidget {
                     child: IntrinsicHeight(
                       child: Row(
                         children: [
-                          _Stat('$rating', tx('Spielstärke', 'Rating'), Icons.trending_up),
+                          _Stat('$rating', tx('Wertung', 'Rating'), Icons.trending_up),
                           const _StatDivider(),
                           _Stat('$level', 'Level', Icons.star_outline),
                           const _StatDivider(),
@@ -334,30 +396,3 @@ class _StatDivider extends StatelessWidget {
 }
 
 /// Einfaches Raster ohne feste Kachelhöhe (Kacheln so hoch wie ihr Inhalt).
-class _TileGrid extends StatelessWidget {
-  const _TileGrid({required this.columns, required this.children});
-
-  final int columns;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    const gap = 12.0;
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i += columns) {
-      final rowChildren = <Widget>[];
-      for (var j = 0; j < columns; j++) {
-        if (j > 0) rowChildren.add(const SizedBox(width: gap));
-        final idx = i + j;
-        rowChildren.add(
-          Expanded(
-            child: idx < children.length ? children[idx] : const SizedBox(),
-          ),
-        );
-      }
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: gap));
-      rows.add(Row(children: rowChildren));
-    }
-    return Column(children: rows);
-  }
-}

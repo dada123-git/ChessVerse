@@ -2,6 +2,57 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Alpha 0.18.0 – 11.12.2026 (Design-Update)
+- Hintergrund: Schachbrett-Ornamente und auf breiten Bildschirmen große, blasse Goldfiguren an den Seiten.
+- Kacheln mit Wasserzeichen-Symbol, Menüs im Raster (2–3 Spalten am PC).
+- Startseite: Tagesrätsel mit Mini-Brett, Tagesziele, letzte Partien, Begriff des Tages. Am PC zweispaltig.
+- Spielen und Lernen: Kopf-Banner mit deinen echten Zahlen (Wertung, Siege, Lektionen, Rätsel, Fortschrittsring) und Schnellknöpfen.
+- Profil: letzte Partien und Menü im Raster. Karriere-Start: Titelweg und Vorschau auf Gegner. Wettkampfzentrum aufgeräumt.
+
+## Alpha 0.17.0 – 11.12.2026 (Wettkampfzentrum, Erfolge, Online-Vorbereitung)
+- Wettkampfzentrum (offline): eigene Turniere gegen Computerspieler, Schweizer System, Rundenturnier oder Arena, Feld leichter/gleich/stärker, lokale Bestenliste.
+- 20 Erfolge (Abzeichen) für Partien, Rätsel, Lernen und Wettkampf. Nichts davon kann man kaufen.
+- Tagesziele (1 Partie, 3 Rätsel, 1 Lektion oder Tagesrätsel) mit Tage-Serie.
+- Online-Vorschau „Bald online“: Online spielen, Clans, Freunde, Chat, globale Rangliste. Datenmodell vorbereitet, Clan schon jetzt lokal entwerfen. Kein Konto, kein Server.
+- Konzept docs/online-plan.md (Supabase Free-Plan, Tabellen, Sicherheit, nächste Schritte).
+- Menüpunkte ohne Inhalt verlinkt: Chess DNA und Erfolge im Profil, Freunde, Online spielen, Turniere, Partieanalyse.
+
+## Alpha 0.16.0 – 11.12.2026 (Karrieremodus, offline)
+- Eigenen Spieler erstellen (Name, Land, Spielstil) und als Amateur starten.
+- 40 erfundene Computerspieler mit Namen, Land, Wertung und Charakter.
+- 10 Turniere pro Saison vom Verein bis zum Weltfinale: Schweizer System, Rundenturnier, Arena. Deine Partien spielst du am Brett, die anderen werden ausgewürfelt.
+- Karriere-Wertung, virtuelle Weltrangliste, Rivalen mit direktem Vergleich, Sponsoren, Preisgeld (virtuelle Taler).
+- Wochenentscheidungen (Training, Erholung, Interview, Trainerstunde, Simultan), Energie und Form, Schlagzeilen und Saisonende.
+- Virtuelle Titel CV-Vereinsspieler bis CV-Großmeister und CV-Weltmeister, klar als „kein FIDE-Titel“ gekennzeichnet.
+- Turnierpartien: Gegnername am Brett, kein Zurücknehmen.
+
+## Alpha 0.15.0 – 11.12.2026 (Lernplattform, Etappe 4: Schachbibliothek)
+- Eröffnungslexikon: 31 Eröffnungen mit ECO-Code, Idee, Brett zum Nachspielen, Suche und Filter (auch „Für Einsteiger“).
+- 52 Schachbegriffe einfach erklärt, mit Suche und Kategorien.
+- 6 klassische Partien (1750–1912, gemeinfrei), z. B. Opernpartie und Unsterbliche Partie.
+- Mein Repertoire: Eröffnungen als Weiß/Schwarz sammeln, eigene Zugfolgen eingeben, ab dem Ende gegen den Computer weiterspielen.
+- Favoriten (Stern) und eigene Notizen, auch für eigene Partien im Verlauf.
+
+## Alpha 0.14.0 – 11.12.2026 (Lernplattform, Etappe 3: Trainer)
+- Persönlicher Trainer mit 3 Persönlichkeiten (Leo, Vera, Bruno), Tagesplan und Wochenzielen aus deinen echten Daten.
+- Ziele wählbar (z. B. 500/1000 Punkte, Anfängerpfad, 100 Rätsel).
+- Chess DNA: Spielstil, Stärken, Schwächen und häufigste Fehlerart aus deinen analysierten Partien.
+- Second Chance: verlorene Partien ab dem größten Fehler neu spielen.
+- What If: in der Analyse jede Stellung frei weiterspielen, mit Bewertung.
+
+## Alpha 0.13.0 – 11.12.2026 (Lernplattform, Etappe 2: Schachakademie)
+- Schachakademie: 3 Lernpfade, 6 Kurse, 18 Lektionen mit Erklärungen, Brett-Aufgaben und Quiz.
+- Einstufungstest, Prüfungen, App-Zertifikate (kein offizieller Titel).
+- Wiederholung schwacher Themen (Akademie + Rätsel).
+- Neue ChessVerse-Wertung: Start bei 0, am Anfang mehr Plus und weniger Minus, Bonus für starke Züge nach der Analyse. Alte Partien werden automatisch nachgerechnet.
+
+## Alpha 0.12.0 – 11.12.2026 (Lernplattform, Etappe 1: Rätsel)
+- Neue Rätsel-Übersicht mit Wertung und Rekorden.
+- Tagesrätsel, Taktiktraining (passt sich an), Matt in 1/2/3, Zeit-Challenge (3 Min., 3 Leben).
+- Rätsel aus eigenen Fehlern (aus der Partieanalyse).
+- Tipps und Lösung anzeigen.
+- Rätsel mit der eigenen Engine erzeugt (tool/make_puzzles.dart), keine fremden Daten.
+
 ## Alpha 0.11.0 – 11.12.2026 (Phase 6.9/6.10, erste spielbare Alpha)
 - Englische Oberfläche vollständig (inkl. Notation N/B/R/Q, Analyse-Texte, Fehlermeldungen).
 - Behoben: Zug-Animation brach bei laufender Schachuhr ab; erster Zug nach „Fortsetzen“ ohne Animation.

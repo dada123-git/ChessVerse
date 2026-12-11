@@ -31,6 +31,7 @@ class GamePage extends StatefulWidget {
     this.timeControl,
     this.chess960 = false,
     this.resume,
+    this.event,
   });
 
   /// Gespeicherte, unterbrochene Partie fortsetzen.
@@ -71,8 +72,30 @@ class GamePage extends StatefulWidget {
 
   final SavedGame? resume;
 
+  /// Turnier- oder Karrierepartie (Gegnername, Titel, Ergebnis-Rückmeldung).
+  final GameEvent? event;
+
   @override
   State<GamePage> createState() => _GamePageState();
+}
+
+/// Partie in einem Turnier oder in der Karriere. Kein Zurücknehmen,
+/// kein Fortsetzen-Speicher; das Ergebnis geht an [onFinished].
+class GameEvent {
+  const GameEvent({
+    required this.title,
+    required this.opponent,
+    required this.onFinished,
+  });
+
+  /// z. B. „Stadtmeisterschaft · Runde 2“.
+  final String title;
+
+  /// Name des virtuellen Gegners.
+  final String opponent;
+
+  /// Punkte für dich: 1, 0.5 oder 0.
+  final void Function(double score, GameRecord record) onFinished;
 }
 
 class _GamePageState extends State<GamePage> {
@@ -179,6 +202,8 @@ class _GamePageState extends State<GamePage> {
       final level = widget.computerLevel;
       final computer = level == null
           ? null
+          : widget.event != null
+          ? '${widget.event!.opponent} (${tx('Computer, Stufe', 'computer, level')} ${level.number})'
           : tx('ChessVerse Computer (Stufe ${level.number})',
                 'ChessVerse Computer (level ${level.number})');
       final white = _vsComputer
@@ -208,8 +233,10 @@ class _GamePageState extends State<GamePage> {
       await _data.clearCurrent(id: _gameId);
       // Partie automatisch im Hintergrund analysieren
       AnalysisService.instance.onGameFinished(record);
+      widget.event?.onFinished(record.playerScore ?? 0.5, record);
       return record;
     }
+    if (widget.event != null) return null; // Turnierpartien nicht zwischenspeichern
     if (_game.moves.isEmpty) {
       await _data.clearCurrent(id: _gameId);
       return null;
@@ -453,8 +480,9 @@ class _GamePageState extends State<GamePage> {
   }
 
   void _showGameOver(GameOutcome outcome, [GameRecord? record]) {
-    final before = record?.ratingBefore;
-    final after = record?.ratingAfter;
+    final delta = record?.pointsDelta;
+    final after = record == null ? null : AppData.instance.pointsAfter(record.id);
+    final before = delta == null || after == null ? null : after - delta;
     showDialog<void>(
       context: context,
       builder: (context) => _RoyalDialog(
@@ -473,10 +501,17 @@ class _GamePageState extends State<GamePage> {
           if (before != null && after != null) ...[
             const SizedBox(height: 10),
             Text(
-              '${tx('Spielstärke', 'Rating')} $before → $after '
-              '(${after >= before ? '+' : ''}${after - before})',
+              '${tx('Wertung', 'Rating')} ${before < 0 ? 0 : before} → $after '
+              '(${delta! >= 0 ? '+' : ''}$delta)',
               key: const Key('rating_change_text'),
               style: TextStyle(color: AppColors.text, fontSize: 15),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              tx('Nach der Analyse gibt es einen Bonus für starke Züge.',
+                  'After the analysis you get a bonus for strong moves.'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
             ),
           ],
           const SizedBox(height: 22),
@@ -501,15 +536,26 @@ class _GamePageState extends State<GamePage> {
                     openRecordAnalysis(this.context, record);
                   },
                 ),
-              _ActionChip(
-                key: const Key('dialog_new_game'),
-                icon: Icons.refresh,
-                label: tx('Neue Partie', 'New game'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _newGame();
-                },
-              ),
+              if (widget.event != null)
+                _ActionChip(
+                  key: const Key('dialog_continue'),
+                  icon: Icons.arrow_forward,
+                  label: tx('Weiter', 'Continue'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(this.context).pop();
+                  },
+                )
+              else
+                _ActionChip(
+                  key: const Key('dialog_new_game'),
+                  icon: Icons.refresh,
+                  label: tx('Neue Partie', 'New game'),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _newGame();
+                  },
+                ),
             ],
           ),
         ],
@@ -564,6 +610,7 @@ class _GamePageState extends State<GamePage> {
 
     Widget strip(PieceColor color) => _PlayerStrip(
       color: color,
+      opponentName: widget.event?.opponent,
       isComputer: _vsComputer && color != widget.humanColor,
       isHuman: _vsComputer && color == widget.humanColor,
       level: level,
@@ -582,7 +629,9 @@ class _GamePageState extends State<GamePage> {
     return RoyalScaffold(
       appBar: AppBar(
         title: Text(
-          _vsComputer
+          widget.event != null
+              ? widget.event!.title
+              : _vsComputer
               ? tx('Gegen den Computer', 'Against the computer')
               : tx('Lokales Spiel', 'Local game'),
           style: AppText.display(22),
@@ -688,12 +737,13 @@ class _GamePageState extends State<GamePage> {
                   runSpacing: 10,
                   alignment: WrapAlignment.center,
                   children: [
-                    _ActionChip(
-                      key: const Key('undo_button'),
-                      icon: Icons.undo,
-                      label: tx('Zurück', 'Undo'),
-                      onTap: _game.canUndo ? _undo : null,
-                    ),
+                    if (widget.event == null)
+                      _ActionChip(
+                        key: const Key('undo_button'),
+                        icon: Icons.undo,
+                        label: tx('Zurück', 'Undo'),
+                        onTap: _game.canUndo ? _undo : null,
+                      ),
                     if (_clock != null && !_vsComputer)
                       _ActionChip(
                         key: const Key('pause_button'),
@@ -711,12 +761,13 @@ class _GamePageState extends State<GamePage> {
                       label: tx('Brett drehen', 'Flip board'),
                       onTap: () => setState(() => _flipped = !_flipped),
                     ),
-                    _ActionChip(
-                      key: const Key('new_game_button'),
-                      icon: Icons.refresh,
-                      label: tx('Neue Partie', 'New game'),
-                      onTap: _newGame,
-                    ),
+                    if (widget.event == null)
+                      _ActionChip(
+                        key: const Key('new_game_button'),
+                        icon: Icons.refresh,
+                        label: tx('Neue Partie', 'New game'),
+                        onTap: _newGame,
+                      ),
                   ],
                 ),
               ],
@@ -740,8 +791,10 @@ class _PlayerStrip extends StatelessWidget {
     this.clockMs,
     this.clockRunning = false,
     this.clockLow = false,
+    this.opponentName,
   });
 
+  final String? opponentName;
   final int? clockMs;
   final bool clockRunning;
   final bool clockLow;
@@ -756,7 +809,7 @@ class _PlayerStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final white = color == PieceColor.white;
     final name = isComputer
-        ? 'Computer'
+        ? (opponentName ?? 'Computer')
         : isHuman
         ? tx('Du', 'You')
         : color.label;

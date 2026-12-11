@@ -11,6 +11,7 @@ import '../board/chess_position.dart';
 import '../storage/models.dart';
 import 'game_labels.dart';
 import '../../core/l10n/strings.dart';
+import '../library/library_widgets.dart';
 
 /// Eine beendete Partie nachspielen (vor/zurück) und als PGN kopieren.
 class GameReviewPage extends StatefulWidget {
@@ -55,7 +56,11 @@ class _GameReviewPageState extends State<GameReviewPage> {
     final position = _game.positions[_ply];
     final last = _ply == 0 ? null : moves[_ply - 1].move;
     return RoyalScaffold(
-      appBar: AppBar(title: Text(tx('Partie ansehen', 'View game')), centerTitle: true),
+      appBar: AppBar(
+        title: Text(tx('Partie ansehen', 'View game')),
+        centerTitle: true,
+        actions: [FavoriteButton('game:${widget.record.id}')],
+      ),
       child: LayoutBuilder(
         builder: (context, c) {
           final boardSize = (c.maxHeight - 290)

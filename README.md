@@ -1,6 +1,74 @@
-# ChessVerse – Alpha 0.11.0
+# ChessVerse – Alpha 0.18.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+## Design-Update (Alpha 0.18.0)
+- Neuer Hintergrund (`RoyalBackdrop` in `lib/core/widgets/royal_scaffold.dart`): Schachbrett-Ecken, auf breiten Bildschirmen blasse Goldfiguren links und rechts.
+- `FeatureTile` mit Wasserzeichen-Symbol, `TileGrid` für 1–3 Spalten je nach Breite. Übersichtsseiten nutzen `kWideContentWidth` (980).
+- Neue Bausteine in `lib/features/home/showcase_widgets.dart`: `HeroBanner`, `StatCell`, `MiniBoard`, `DailyPuzzleCard`, `TipOfTheDayCard`, `RecentGamesCard`.
+- Startseite zweispaltig am PC, Spielen/Lernen mit Daten-Banner, Profil mit letzten Partien, Karriere-Start mit Titelweg.
+
+## Wettkampfzentrum (Alpha 0.17.0) – Turniere, Erfolge, Online-Vorbereitung
+- **Wettkampfzentrum** (Startseite oder Spielen → Turniere): Turnier wählen (Schweizer System, Rundenturnier, Arena), 4–12 Teilnehmer, Gegner leichter/gleich/stärker als deine Spielstärke. Tabelle mit Buchholz-Wertung, lokale **Bestenliste**.
+- **Erfolge** (Wettkampfzentrum oder Profil): 20 Abzeichen mit Fortschrittsbalken, berechnet aus deinen Daten. Kein Kauf möglich (kein Pay-to-win).
+- **Tagesziele**: 1 Partie, 3 Rätsel, 1 Lektion oder Tagesrätsel. Serie zählt die Tage, an denen alles erledigt war.
+- **Online (bald)**: Vorschau für Online spielen, Clans, Freunde, Chat, globale Rangliste. Datenmodell in `lib/features/online/online_models.dart` (OnlineBackend + OfflineBackend). Clan-Entwurf nur lokal (`chessverse.online.v1`).
+- **Konzept**: `docs/online-plan.md` (Supabase Free-Plan, Tabellen, Sicherheit, Datenschutz, nächste Schritte). Kein Konto angelegt, keine Kosten, keine Zugangsdaten im Code.
+- Speicher: `chessverse.competition.v1`. Tests: `test/competition_test.dart`.
+
+## Karrieremodus (Alpha 0.16.0) – offline
+- **Karriere** (Tab unten oder Startseite): Spieler erstellen, Start als Amateur mit Wertung 800.
+- **Turniere**: 10 pro Saison (eine Woche je Turnier, jedes einmal pro Saison). Verein → Stadt → Region → National → International → Weltelite. Anmeldung braucht Karriere-Wertung, Startgeld und Energie.
+- **Formate**: Schweizer System, Rundenturnier (jeder gegen jeden), Arena (Siegesserie zählt doppelt). Gemeinsamer Turnier-Kern in `lib/features/tournament/`.
+- **Gegner**: 40 erfundene Spieler (650–2650) mit Charakter. Die Computer-Stufe richtet sich nach ihrer Wertung. Ihre Partien untereinander werden nach Elo-Wahrscheinlichkeit ausgewürfelt.
+- **Rivalen, Sponsoren, Weltrangliste, Schlagzeilen, Bilanz**. Alle Namen, Firmen und Taler sind erfunden bzw. virtuell.
+- **Titel**: CV-Vereinsspieler (1000), CV-Regionalmeister (1300), CV-Nationalmeister (1600), CV-Internationaler Meister (1950), CV-Großmeister (2300), CV-Weltmeister (Sieg im Weltfinale). Keine FIDE-Titel.
+- Turnierpartien zählen auch für deine ChessVerse-Wertung und den Verlauf. Zurücknehmen ist dort aus. Wer die Partie verlässt, kann sie neu starten.
+- Speicher: `chessverse.career.v1`. Tests: `test/career_test.dart`.
+
+## Lernplattform, Etappe 4 (Alpha 0.15.0) – Schachbibliothek
+- **Bibliothek** (Lernen → Bibliothek oder Startseite → Schachbibliothek).
+- **Eröffnungslexikon**: 31 Eröffnungen (offene, halboffene, geschlossene, indische, Flanke) mit ECO-Code, Idee und Brett zum Nachspielen. Suche nach Name, ECO oder Zügen. Knöpfe: „Ab hier gegen den Computer“, „Analysieren“, „Zu meinem Repertoire“.
+- **Schachbegriffe**: 52 Begriffe (Regeln, Taktik, Strategie, Endspiel, Allgemein).
+- **Klassische Partien**: Seekadettenmatt 1750, Unsterbliche 1851, Immergrüne 1852, Opernpartie 1858, Réti–Tartakower 1910, Lasker–Thomas 1912. Alle gemeinfrei, jede Zugfolge wird im Test geprüft (endet matt).
+- **Mein Repertoire**: Zugfolgen als Weiß oder Schwarz, aus dem Lexikon oder selbst eingegeben (deutsche oder englische Buchstaben).
+- **Favoriten und Notizen**: Stern bei Eröffnungen, Partien, Repertoire und eigenen Partien (Partie ansehen). Notizen speichern beim Tippen.
+- Code: `lib/features/library/`. Speicher: `chessverse.library.v1`. Tests: `test/library_test.dart`.
+
+## Lernplattform, Etappe 3 (Alpha 0.14.0) – Trainer, Chess DNA, Second Chance, What If
+- **Persönlicher Trainer** (Lernen → Persönlicher Trainer): 3 Trainer-Persönlichkeiten (Leo freundlich, Vera streng, Bruno locker), Tagesplan (Partie, Rätsel, Lektion, Analyse) und Wochenziele. Alles regelbasiert aus deinen eigenen Daten, keine KI im Netz.
+- **Ziel** wählbar, der Trainer schlägt eine passende Computer-Stufe vor.
+- **Chess DNA** (Startseite oder Trainer): Genauigkeit, Eröffnung, Mittelspiel, Endspiel, Taktik, Angriffslust, Sicherheit, dazu ein Spielstil und die häufigste Fehlerart.
+- **Second Chance**: Verlorene, analysierte Partien starten kurz vor dem größten Fehler. Du spielst gegen den Computer weiter, mit Tipp.
+- **What If** (Analyse → Abzweig-Symbol): Ab jeder Stellung andere Züge ausprobieren, mit Bewertung und Zurück.
+- Code: `lib/features/coach/`. Speicher: `chessverse.coach.v1`. Tests: `test/coach_test.dart`.
+
+## Lernplattform, Etappe 2 (Alpha 0.13.0) – Schachakademie und neue Wertung
+- **Schachakademie** (Lernen → Schachakademie oder Startseite): 3 Lernpfade (Anfänger, Aufsteiger, Fortgeschritten), 6 Kurse, 18 Lektionen zu Regeln, Mattbildern, Eröffnung, Taktik, Mittelspiel und Endspiel.
+- **Lektionen** bestehen aus Erklärungen (mit Brett), Aufgaben am Brett (mit Tipp und Lösung) und Quizfragen.
+- **Einstufungstest** (8 Aufgaben) empfiehlt den passenden Lernpfad.
+- **Prüfungen** ohne Tipps, bestanden ab 80 %. Dann gibt es ein **App-Zertifikat** (deutlich gekennzeichnet: kein offizieller Schachtitel).
+- **Wiederholen**: Schwache Themen (unter 75 % richtig, aus Akademie und Rätseln) mit passenden Lektionen und Rätseln.
+- Inhalte: `lib/features/academy/academy_content.dart` (eigene Texte und Stellungen, jede Stellung wird in `test/academy_test.dart` geprüft). Speicher: `chessverse.academy.v1`.
+- **Neue ChessVerse-Wertung** (Wunsch aus dem Test): Start bei 0. Am Anfang gibt es doppeltes Plus und nur ein Viertel Minus, ab 1000 Punkten normal, danach wird Plus kleiner. Siege gegen starke Stufen bringen mehr, gegen zu schwache wenig. Nach der Analyse kommt ein Bonus dazu (Genauigkeit ab 70/80/90 %: +2/+5/+8, dazu +1 je 3 beste Züge, max. +6). Die Wertung fällt nie unter 0. Alte Partien werden beim ersten Start automatisch nachgerechnet. Intern läuft die Elo-Schätzung weiter (Statistik-Seite).
+
+## Lernplattform, Etappe 1 (Alpha 0.12.0) – Rätsel und Taktik
+- **Rätsel-Übersicht** (Lernen → Taktikrätsel): Rätselwertung, gelöste Rätsel, Quote, beste Wertung, beste Serie, Tagesrätsel in Folge.
+- **Tagesrätsel** (auch auf der Startseite): jeden Tag ein neues, für alle gleich.
+- **Taktiktraining**: endlos, die Schwierigkeit passt sich deiner Rätselwertung an (Elo, nur der erste Versuch zählt).
+- **Mattaufgaben**: Matt in 1, 2 und 3. Beim letzten Zug zählt jedes Matt.
+- **Zeit-Challenge**: 3 Minuten, 3 Leben, Rätsel werden immer schwerer, Rekord wird gespeichert.
+- **Aus deinen Fehlern**: Fehler und Patzer aus deinen analysierten Partien gegen den Computer werden zu Rätseln.
+- **Tipp** (erst die Figur, dann der Zug) und **Lösung zeigen**. Mit Hilfe gelöst zählt für die Wertung als nicht gelöst.
+- **Rätsel selbst erzeugt** mit der eigenen Engine (`tool/make_puzzles.dart`): Selbstpartien mit absichtlichen Fehlern, dann nur Stellungen mit genau einem klar besten Zug. Keine fremde Datenbank, keine Lizenzfragen. Datei: `assets/puzzles/puzzles.json`.
+- Speicher: `chessverse.puzzles.v1`. Code: `lib/features/puzzles/`. Tests: `test/puzzle_test.dart`.
+
+### Weitere Rätsel erzeugen
+```
+dart run tool/make_puzzles.dart 1800 1 a.json
+dart run tool/make_puzzles.dart merge assets/puzzles/puzzles.json assets/puzzles/puzzles.json a.json
+```
+(1800 = Sekunden Laufzeit, 1 = Startwert für den Zufall.)
 
 ## Phase 6.9/6.10 (Alpha 0.11.0) – Fehlerbehebung, erste spielbare Alpha
 - **Englisch komplett**: Alle Seiten, Meldungen, Engine-Stufen, Analyse-Erklärungen und Fehlermeldungen beim Import. Zugnotation auf Englisch (N/B/R/Q, O-O), intern bleibt sie deutsch.
@@ -152,6 +220,9 @@ test/
   settings_test.dart
   robustness_test.dart
   english_test.dart
+  puzzle_test.dart
+  academy_test.dart
+  points_test.dart
 tool/engine_worker.dart     Quelle für web/engine_worker.js
 web/engine_worker.js        Engine als Web Worker (erzeugt)
 assets/fonts/               Playfair Display + Lizenz (OFL)
@@ -186,3 +257,10 @@ flutter test
 | Alpha 0.9.0 | 6.7 | Partieanalyse (Einstufung, bester Zug, Erklärungen, Genauigkeit, Graph), PGN/FEN-Import, Statistik mit Spielstärke-Verlauf und Fehlerarten |
 | Alpha 0.10.0 | 6.8 | Einstellungen und Personalisierung: Hell/Dunkel, 6 Bretter, 3 Figurensätze, Animationen, Sounds, Zug-Hinweise, Koordinaten, Auto-Dame, Deutsch/Englisch, große Schrift, hoher Kontrast |
 | Alpha 0.11.0 | 6.9/6.10 | Erste spielbare Alpha: Englisch komplett, Animationsfehler behoben, Robustheitstests (Zufallspartien, Chess960), Release-Build geprüft, CHANGELOG |
+| Alpha 0.12.0 | Lernplattform 1 | Rätsel: Tagesrätsel, Taktiktraining (adaptiv), Matt in 1–3, Zeit-Challenge, Rätsel aus eigenen Fehlern, Rekorde, eigener Rätsel-Generator |
+| Alpha 0.13.0 | Lernplattform 2 | Schachakademie (3 Lernpfade, 6 Kurse, 18 Lektionen, Einstufungstest, Prüfungen, App-Zertifikate, Wiederholung), neue ChessVerse-Wertung ab 0 mit Bonus für starke Züge |
+| Alpha 0.14.0 | Lernplattform 3 | Persönlicher Trainer (3 Persönlichkeiten, Tagesplan, Wochenziele, Ziele), Chess DNA, Second Chance, What If |
+| Alpha 0.15.0 | Lernplattform 4 | Schachbibliothek: 31 Eröffnungen, 52 Begriffe, 6 klassische Partien, eigenes Repertoire, Favoriten, Notizen |
+| Alpha 0.16.0 | Karriere | Karrieremodus offline: Spieler erstellen, 40 Computerspieler mit Charakter, 10 Turniere pro Saison (Schweizer System, Rundenturnier, Arena), Weltrangliste, Rivalen, Sponsoren, Wochenentscheidungen, virtuelle CV-Titel |
+| Alpha 0.17.0 | Wettkampf | Wettkampfzentrum offline (Schweizer System, Rundenturnier, Arena, Bestenliste), 20 Erfolge, Tagesziele, Online-Vorschau mit Clan-Entwurf, Online-Konzept |
+| Alpha 0.18.0 | Design | Volle Seiten: Hintergrund-Ornamente, Kachel-Raster, Startseite mit Tagesrätsel-Brett, Tageszielen, letzten Partien und Begriff des Tages, Banner mit echten Zahlen |

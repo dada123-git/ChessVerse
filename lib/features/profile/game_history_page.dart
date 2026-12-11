@@ -82,9 +82,7 @@ class _GameTile extends StatelessWidget {
       0 => const Color(0xFFE07A6A),
       _ => AppColors.gold,
     };
-    final delta = r.ratingBefore == null
-        ? null
-        : r.ratingAfter - r.ratingBefore!;
+    final delta = r.pointsChange;
     return LuxuryCard(
       key: Key('history_${r.id}'),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

@@ -13,6 +13,7 @@ import '../storage/app_data.dart';
 import '../storage/models.dart';
 import 'profile_page.dart';
 import '../../core/l10n/strings.dart';
+import '../storage/rating.dart';
 
 /// Statistik: je Modus und je Computer-Stufe.
 class StatsPage extends StatelessWidget {
@@ -51,10 +52,10 @@ class StatsPage extends StatelessWidget {
                 title: tx('Statistiken', 'Statistics'),
                 subtitle:
                     tx(
-                        'Spielstärke ${data.rating} (geschätzt aus Partien '
-                            'gegen den Computer) · ${c.games + l.games} Partien',
-                        'Rating ${data.rating} (estimated from games against '
-                            'the computer) · ${c.games + l.games} games'),
+                        'Wertung ${data.points} · geschätzte Spielstärke '
+                            '${data.rating} Elo · ${c.games + l.games} Partien',
+                        'Rating ${data.points} · estimated strength '
+                            '${data.rating} Elo · ${c.games + l.games} games'),
               ),
               const SizedBox(height: 20),
               Row(
@@ -144,7 +145,7 @@ class _RatingHistory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final games = history.reversed
-        .where((r) => r.ratingBefore != null)
+        .where((r) => r.pointsDelta != null)
         .toList(); // älteste zuerst
     if (games.isEmpty) {
       return Text(
@@ -155,10 +156,7 @@ class _RatingHistory extends StatelessWidget {
         style: TextStyle(color: AppColors.textMuted),
       );
     }
-    final values = [
-      games.first.ratingBefore!,
-      ...games.map((r) => r.ratingAfter),
-    ];
+    final values = [kStartPoints, ...AppData.instance.pointsTimeline()];
     final change = values.last - values.first;
     return LuxuryCard(
       key: const Key('rating_history'),

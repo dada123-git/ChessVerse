@@ -221,6 +221,8 @@ class GameRecord {
     required this.ratingAfter,
     required this.xpAfter,
     this.ratingBefore,
+    this.pointsDelta,
+    this.bonus = 0,
   });
 
   final String id;
@@ -247,6 +249,34 @@ class GameRecord {
   /// Gesammelte Erfahrungspunkte nach dieser Partie (insgesamt).
   final int xpAfter;
 
+  /// Änderung der ChessVerse-Wertung durch das Ergebnis (nur gegen den
+  /// Computer, sonst null).
+  final int? pointsDelta;
+
+  /// Bonus für starke Züge (aus der Analyse, kommt nach der Partie dazu).
+  final int bonus;
+
+  /// Gesamte Änderung der Wertung durch diese Partie.
+  int? get pointsChange => pointsDelta == null ? null : pointsDelta! + bonus;
+
+  GameRecord withPoints({int? pointsDelta, int? bonus}) => GameRecord(
+    id: id,
+    settings: settings,
+    startFen: startFen,
+    moves: moves,
+    pgn: pgn,
+    result: result,
+    reason: reason,
+    startedAt: startedAt,
+    endedAt: endedAt,
+    updatedAt: updatedAt,
+    ratingBefore: ratingBefore,
+    ratingAfter: ratingAfter,
+    xpAfter: xpAfter,
+    pointsDelta: pointsDelta ?? this.pointsDelta,
+    bonus: bonus ?? this.bonus,
+  );
+
   GameMode get mode => settings.mode;
 
   /// Ergebnis aus Sicht des Spielers (nur gegen den Computer):
@@ -272,6 +302,8 @@ class GameRecord {
     'ratingBefore': ratingBefore,
     'ratingAfter': ratingAfter,
     'xpAfter': xpAfter,
+    if (pointsDelta != null) 'pointsDelta': pointsDelta,
+    if (bonus != 0) 'bonus': bonus,
   };
 
   factory GameRecord.fromJson(Map<String, Object?> j) => GameRecord(
@@ -290,6 +322,8 @@ class GameRecord {
     ratingBefore: j['ratingBefore'] as int?,
     ratingAfter: j['ratingAfter'] as int,
     xpAfter: j['xpAfter'] as int,
+    pointsDelta: j['pointsDelta'] as int?,
+    bonus: j['bonus'] as int? ?? 0,
   );
 }
 

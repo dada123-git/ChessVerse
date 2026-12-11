@@ -5,6 +5,7 @@
 library;
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -57,6 +58,9 @@ class AppData extends ChangeNotifier {
             if (_tryRecord(e) case final r?) r,
         ];
       }
+      if (_migratePoints()) {
+        await _write(keyHistory, [for (final r in _history) r.toJson()]);
+      }
     } catch (e) {
       debugPrint('Partieverlauf nicht lesbar: $e');
     }
@@ -101,7 +105,76 @@ class AppData extends ChangeNotifier {
     await _write(keyProfile, _profile.toJson());
   }
 
-  /// Aktuelle Spielstärke (Elo-ähnlich, gegen den Computer).
+  /// ChessVerse-Wertung (startet bei 0, siehe rating.dart).
+  int get points => _pointsAfter(null);
+
+  /// Wertung nach der Partie [id] (oder insgesamt bei null).
+  int pointsAfter(String id) => _pointsAfter(id);
+
+  int _pointsAfter(String? id) {
+    var p = kStartPoints;
+    for (final r in _history.reversed) {
+      final c = r.pointsChange;
+      if (c != null) p = max(0, p + c);
+      if (r.id == id) break;
+    }
+    return p;
+  }
+
+  /// Verlauf der Wertung (älteste zuerst), nur Partien gegen den Computer.
+  List<int> pointsTimeline() {
+    final out = <int>[];
+    var p = kStartPoints;
+    for (final r in _history.reversed) {
+      final c = r.pointsChange;
+      if (c == null) continue;
+      p = max(0, p + c);
+      out.add(p);
+    }
+    return out;
+  }
+
+  /// Bonus für starke Züge nachtragen (nach der Analyse).
+  Future<void> setBonus(String id, int bonus) async {
+    final i = _history.indexWhere((r) => r.id == id);
+    if (i < 0 || _history[i].pointsDelta == null) return;
+    if (_history[i].bonus == bonus) return;
+    _history = [..._history]..[i] = _history[i].withPoints(bonus: bonus);
+    notifyListeners();
+    await _write(keyHistory, [for (final r in _history) r.toJson()]);
+  }
+
+  /// Ältere Partien (vor Version 0.13.0) haben noch keine ChessVerse-
+  /// Wertung: nachrechnen, von der ältesten zur neuesten.
+  bool _migratePoints() {
+    var changed = false;
+    var p = kStartPoints;
+    final list = [..._history];
+    for (var i = list.length - 1; i >= 0; i--) {
+      var r = list[i];
+      final score = r.playerScore;
+      if (r.pointsDelta == null &&
+          score != null &&
+          r.settings.computerLevel != null) {
+        r = r.withPoints(
+          pointsDelta: pointsFor(
+            points: p,
+            elo: r.ratingBefore ?? kStartRating,
+            level: r.settings.computerLevel!,
+            score: score,
+          ),
+        );
+        list[i] = r;
+        changed = true;
+      }
+      final c = r.pointsChange;
+      if (c != null) p = max(0, p + c);
+    }
+    if (changed) _history = list;
+    return changed;
+  }
+
+  /// Geschätzte Spielstärke (Elo-ähnlich, gegen den Computer). Intern.
   int get rating =>
       _history.isEmpty ? kStartRating : _history.first.ratingAfter;
 
@@ -186,8 +259,16 @@ class AppData extends ChangeNotifier {
     final score = draft.playerScore;
     var ratingAfter = ratingBefore;
     int? recordedBefore;
+    int? pointsDelta;
     if (score != null && settings.computerLevel != null) {
       recordedBefore = ratingBefore;
+      final pointsBefore = old.isEmpty ? kStartPoints : _pointsAfter(previous!.id);
+      pointsDelta = pointsFor(
+        points: pointsBefore,
+        elo: ratingBefore,
+        level: settings.computerLevel!,
+        score: score,
+      );
       ratingAfter = nextRating(
         ratingBefore,
         kComputerRating[settings.computerLevel!] ?? kStartRating,
@@ -208,6 +289,7 @@ class AppData extends ChangeNotifier {
       ratingBefore: recordedBefore,
       ratingAfter: ratingAfter,
       xpAfter: xpBefore + xpFor(score ?? 0.5),
+      pointsDelta: pointsDelta,
     );
     _history = [record, ...old];
     if (_history.length > maxHistory) {

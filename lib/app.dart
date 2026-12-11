@@ -9,7 +9,10 @@ import 'features/settings/settings_service.dart';
 /// Wurzel-Widget der App. Hört auf die Einstellungen: Farben (Hell/Dunkel,
 /// hoher Kontrast), Sprache und Schriftgröße wirken sofort überall.
 class ChessVerseApp extends StatefulWidget {
-  const ChessVerseApp({super.key});
+  const ChessVerseApp({super.key, this.home});
+
+  /// Startseite (nur für Vorschaubilder; sonst das Hauptmenü).
+  final Widget? home;
 
   @override
   State<ChessVerseApp> createState() => _ChessVerseAppState();
@@ -86,7 +89,7 @@ class _ChessVerseAppState extends State<ChessVerseApp>
           child: child!,
         );
       },
-      home: const MainShell(),
+      home: widget.home ?? const MainShell(),
     );
   }
 }

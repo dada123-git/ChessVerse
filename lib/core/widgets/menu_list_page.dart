@@ -17,7 +17,9 @@ class MenuEntry {
   final WidgetBuilder? page;
 }
 
-/// Einheitliche Menüseite für Spielen, Lernen, Karriere und Profil.
+/// Einheitliche Menüseite für Spielen, Lernen, Karriere und Profil:
+/// Kopf, optionales Banner ([hero]) mit echten Daten, Kachel-Raster,
+/// optional weitere Inhalte darunter ([footer]).
 class MenuListPage extends StatelessWidget {
   const MenuListPage({
     super.key,
@@ -25,32 +27,53 @@ class MenuListPage extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.entries,
+    this.hero,
+    this.footer = const [],
+    this.sectionTitle,
   });
 
   final String overline;
   final String title;
   final String subtitle;
   final List<MenuEntry> entries;
+  final Widget? hero;
+  final List<Widget> footer;
+  final String? sectionTitle;
 
   @override
   Widget build(BuildContext context) {
     return RoyalScaffold(
+      maxWidth: kWideContentWidth,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
         children: [
           PageHeader(overline: overline, title: title, subtitle: subtitle),
+          if (hero != null) ...[
+            const SizedBox(height: 22),
+            hero!,
+          ],
           const SizedBox(height: 26),
-          for (final e in entries) ...[
-            FeatureTile(
-              title: e.title,
-              subtitle: e.subtitle,
-              icon: e.icon,
-              onTap: () => e.page == null
-                  ? openPlaceholder(context, e.title, e.icon)
-                  : Navigator.of(context)
-                      .push(MaterialPageRoute<void>(builder: e.page!)),
-            ),
+          if (sectionTitle != null) ...[
+            SectionHeader(sectionTitle!),
             const SizedBox(height: 12),
+          ],
+          TileGrid(
+            children: [
+              for (final e in entries)
+                FeatureTile(
+                  title: e.title,
+                  subtitle: e.subtitle,
+                  icon: e.icon,
+                  tall: true,
+                  onTap: () => e.page == null
+                      ? openPlaceholder(context, e.title, e.icon)
+                      : Navigator.of(context).push(MaterialPageRoute<void>(builder: e.page!)),
+                ),
+            ],
+          ),
+          for (final w in footer) ...[
+            const SizedBox(height: 22),
+            w,
           ],
         ],
       ),

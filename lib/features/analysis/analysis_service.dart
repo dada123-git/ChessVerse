@@ -13,6 +13,8 @@ import '../engine/engine_runner.dart';
 import '../storage/key_value_store.dart';
 import '../storage/models.dart';
 import 'game_analysis.dart';
+import '../storage/app_data.dart';
+import '../storage/rating.dart';
 
 /// Bewertet jede Stellung einer Partie mit der Engine.
 /// Gibt null zurück, wenn abgebrochen wurde.
@@ -104,7 +106,32 @@ class AnalysisService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Analysen nicht lesbar: $e');
     }
+    // Bonus für schon analysierte Partien nachtragen (ab Version 0.13.0).
+    for (final r in AppData.instance.history) {
+      if (r.pointsDelta != null && r.bonus == 0 && has(r.id)) {
+        await _applyBonus(r.id);
+      }
+    }
     notifyListeners();
+  }
+
+  /// Bonus für starke Züge in die ChessVerse-Wertung eintragen.
+  Future<void> _applyBonus(String id) async {
+    try {
+      final record =
+          AppData.instance.history.where((r) => r.id == id).firstOrNull;
+      if (record == null || record.pointsDelta == null) return;
+      final a = analysisOfRecord(record);
+      if (a == null) return;
+      final s = a.summary(record.settings.humanColor);
+      if (s.moves.isEmpty) return;
+      await AppData.instance.setBonus(
+        id,
+        bonusFor(accuracy: s.accuracy, bestMoves: s.count(MoveClass.best)),
+      );
+    } catch (e) {
+      debugPrint('Bonus nicht berechnet: $e');
+    }
   }
 
   Future<void> _save() async {
@@ -222,6 +249,7 @@ class AnalysisService extends ChangeNotifier {
           }
           await _save();
         }
+        await _applyBonus(job.id);
       }
       notifyListeners();
     }
