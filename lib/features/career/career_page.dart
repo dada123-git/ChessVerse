@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/royal_alert.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -45,7 +46,7 @@ class _CareerIntro extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
       children: [
         PageHeader(
-          overline: 'Career World',
+          overline: tx('Karrierewelt', 'Career World'),
           title: tx('Karriere', 'Career'),
           subtitle: tx(
             'Dein Weg vom Amateur zum virtuellen Großmeister.',
@@ -57,32 +58,105 @@ class _CareerIntro extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final line in [
-                tx(
-                  '🎯 Erstelle deinen Spieler und starte als Amateur.',
-                  '🎯 Create your player and start as an amateur.',
+              for (final (icon, title, text) in [
+                (
+                  Icons.person_add_alt_1_outlined,
+                  tx('Dein Spieler', 'Your player'),
+                  tx(
+                    'Erstelle deinen Spieler und starte als Amateur.',
+                    'Create your player and start as an amateur.',
+                  ),
                 ),
-                tx(
-                  '🏆 Spiele Turniere vom Verein bis zum Weltfinale, gegen 40 Computerspieler mit Namen und Charakter.',
-                  '🏆 Play tournaments from club level to the world final, against 40 computer players with names and character.',
+                (
+                  Icons.emoji_events_outlined,
+                  tx('Turniere', 'Tournaments'),
+                  tx(
+                    'Vom Verein bis zum Weltfinale, gegen 40 Computerspieler mit Namen und Charakter.',
+                    'From club level to the world final, against 40 computer players with names and character.',
+                  ),
                 ),
-                tx(
-                  '🌍 Steige in der virtuellen Weltrangliste auf, finde Rivalen und Sponsoren.',
-                  '🌍 Climb the virtual world ranking, meet rivals and sponsors.',
+                (
+                  Icons.public,
+                  tx('Weltrangliste', 'World ranking'),
+                  tx(
+                    'Steige auf, finde Rivalen und Sponsoren.',
+                    'Climb up, meet rivals and sponsors.',
+                  ),
                 ),
-                tx(
-                  '📅 Plane deine Wochen: Training, Erholung, Interviews.',
-                  '📅 Plan your weeks: training, rest, interviews.',
-                ),
-                tx(
-                  'ℹ️ Alles offline. Titel und Taler sind virtuell (CV-Titel, keine FIDE-Titel, kein echtes Geld).',
-                  'ℹ️ Fully offline. Titles and coins are virtual (CV titles, not FIDE titles, no real money).',
+                (
+                  Icons.event_note_outlined,
+                  tx('Wochenplan', 'Weekly plan'),
+                  tx(
+                    'Training, Erholung, Interviews – du entscheidest.',
+                    'Training, rest, interviews – you decide.',
+                  ),
                 ),
               ])
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(line),
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.gold.withValues(alpha: 0.12),
+                          border: Border.all(
+                            color: AppColors.gold.withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Icon(icon, size: 19, color: AppColors.gold),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              text,
+                              style: TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+              Row(
+                children: [
+                  Icon(
+                    Icons.info_outline,
+                    size: 15,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      tx(
+                        'Alles offline. Titel und Taler sind virtuell (CV-Titel, keine FIDE-Titel, kein echtes Geld).',
+                        'Fully offline. Titles and coins are virtual (CV titles, not FIDE titles, no real money).',
+                      ),
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -126,51 +200,83 @@ class _TitlePath extends StatelessWidget {
         (t.label, t.minPeak == 0 ? tx('Start', 'Start') : '${t.minPeak}'),
       (worldChampionTitle, tx('Weltfinale', 'World final')),
     ];
+    IconData iconAt(int i) => i == steps.length - 1
+        ? Icons.emoji_events
+        : (i == 0 ? Icons.person_outline : Icons.military_tech_outlined);
+    return _timeline(steps, iconAt);
+  }
+
+  /// Senkrechte Zeitleiste mit goldener Linie.
+  Widget _timeline(
+    List<(String, String)> steps,
+    IconData Function(int) iconAt,
+  ) {
+    final line = AppColors.gold.withValues(alpha: 0.35);
     return LuxuryCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      padding: const EdgeInsets.fromLTRB(16, 14, 18, 14),
+      child: Column(
         children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GoldIconBadge(
-                  i == steps.length - 1
-                      ? Icons.emoji_events
-                      : (i == 0
-                            ? Icons.person_outline
-                            : Icons.military_tech_outlined),
-                  size: 40,
-                ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 92,
-                  child: Text(
-                    steps[i].$1,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+          for (var i = 0; i < steps.length; i++)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 40,
+                    child: Column(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            width: 2,
+                            color: i == 0 ? Colors.transparent : line,
+                          ),
+                        ),
+                        GoldIconBadge(iconAt(i), size: 34),
+                        Expanded(
+                          child: Container(
+                            width: 2,
+                            color: i == steps.length - 1
+                                ? Colors.transparent
+                                : line,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-                Text(
-                  steps[i].$2,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-                ),
-              ],
-            ),
-            if (i < steps.length - 1)
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 12,
-                color: AppColors.gold.withValues(alpha: 0.6),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              steps[i].$1,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: i == steps.length - 1
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: i == steps.length - 1
+                                    ? AppColors.gold
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            steps[i].$2,
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-          ],
+            ),
         ],
       ),
     );
@@ -380,13 +486,44 @@ class _CareerHub extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
       children: [
-        PageHeader(
-          overline: tx(
-            'Saison ${c.season} · Woche ${c.week}/${CareerService.weeksPerSeason}',
-            'Season ${c.season} · week ${c.week}/${CareerService.weeksPerSeason}',
-          ),
-          title: c.name,
-          subtitle: '${c.titleLabel} · ${c.country} · ${c.style.label}',
+        Row(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: AppColors.goldGradient,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.softShadow(),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                c.name.isEmpty ? '?' : c.name.substring(0, 1).toUpperCase(),
+                style: AppText.display(
+                  28,
+                  weight: 700,
+                  color: AppColors.onGold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: PageHeader(
+                overline: tx(
+                  'Saison ${c.season} · Woche ${c.week}/${CareerService.weeksPerSeason}',
+                  'Season ${c.season} · week ${c.week}/${CareerService.weeksPerSeason}',
+                ),
+                title: c.name,
+                subtitle: '${c.titleLabel} · ${c.country} · ${c.style.label}',
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         LuxuryCard(
@@ -444,11 +581,16 @@ class _CareerHub extends StatelessWidget {
             tx('Turniere dieser Saison', 'Tournaments this season'),
           ),
           const SizedBox(height: 8),
-          for (final e in careerCalendar) ...[
+          for (final e in careerCalendar.where((e) => !_locked(c, e))) ...[
             _EventTile(c, e),
             const SizedBox(height: 8),
           ],
-          const SizedBox(height: 10),
+          if (careerCalendar.any((e) => _locked(c, e)))
+            _LockedEvents(
+              c,
+              careerCalendar.where((e) => _locked(c, e)).toList(),
+            ),
+          const SizedBox(height: 18),
           SectionHeader(
             tx('Oder: Woche anders nutzen', 'Or: use the week differently'),
           ),
@@ -543,27 +685,17 @@ class _CareerHub extends StatelessWidget {
         TextButton(
           key: const Key('career_reset'),
           onPressed: () async {
-            final ok = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: Text(tx('Karriere neu beginnen?', 'Restart career?')),
-                content: Text(
-                  tx(
-                    'Dein Karrierestand wird gelöscht. Deine normalen Partien bleiben.',
-                    'Your career progress will be deleted. Your normal games stay.',
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: Text(tx('Abbrechen', 'Cancel')),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(tx('Neu beginnen', 'Restart')),
-                  ),
-                ],
+            final ok = await confirmRoyal(
+              context,
+              icon: Icons.restart_alt,
+              title: tx('Karriere neu beginnen?', 'Restart career?'),
+              content: tx(
+                'Dein Karrierestand wird gelöscht. Deine normalen Partien bleiben.',
+                'Your career progress will be deleted. Your normal games stay.',
               ),
+              yesLabel: tx('Neu beginnen', 'Restart'),
+              noLabel: tx('Abbrechen', 'Cancel'),
+              yesKey: const Key('career_reset_ok'),
             );
             if (ok == true) await c.reset();
           },
@@ -584,6 +716,79 @@ IconData _actionIcon(WeekAction a) => switch (a) {
   WeekAction.coach => Icons.school_outlined,
   WeekAction.simul => Icons.groups_outlined,
 };
+
+/// Turnier noch gesperrt (und in dieser Saison nicht gespielt)?
+bool _locked(CareerService c, CareerEvent e) =>
+    c.entryBlocker(e) != null &&
+    !c.results.any((r) => r.season == c.season && r.eventId == e.id);
+
+/// Gesperrte Turniere, eingeklappt, damit die spielbaren oben stehen.
+class _LockedEvents extends StatefulWidget {
+  const _LockedEvents(this.c, this.events);
+
+  final CareerService c;
+  final List<CareerEvent> events;
+
+  @override
+  State<_LockedEvents> createState() => _LockedEventsState();
+}
+
+class _LockedEventsState extends State<_LockedEvents> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        LuxuryCard(
+          key: const Key('career_locked'),
+          onTap: () => setState(() => _open = !_open),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.lock_outline, color: AppColors.textMuted),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx(
+                        'Noch gesperrt: ${widget.events.length} Turniere',
+                        'Still locked: ${widget.events.length} tournaments',
+                      ),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      tx(
+                        'Bis „${widget.events.last.name}“ – wird mit steigender Wertung frei',
+                        'Up to “${widget.events.last.name}” – unlocked as your rating grows',
+                      ),
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(Icons.expand_more, color: AppColors.gold),
+              ),
+            ],
+          ),
+        ),
+        if (_open)
+          for (final e in widget.events) ...[
+            const SizedBox(height: 8),
+            Opacity(opacity: 0.75, child: _EventTile(widget.c, e)),
+          ],
+      ],
+    );
+  }
+}
 
 class _EventTile extends StatelessWidget {
   const _EventTile(this.c, this.e);

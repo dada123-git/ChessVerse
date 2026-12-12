@@ -45,6 +45,12 @@ class AppTheme {
       onPrimary: p.onGold,
       secondary: AppColors.darkSquare,
       onSecondary: p.text,
+      // Ausgewählte Chips/Segmente: helles Gold mit gut lesbarer Schrift.
+      secondaryContainer: Color.alphaBlend(
+        p.gold.withValues(alpha: p.isDark ? 0.28 : 0.30),
+        p.surface,
+      ),
+      onSecondaryContainer: p.text,
       error: Color(0xFFCF6679),
       onError: p.onGold,
       surface: p.surface,
@@ -97,6 +103,54 @@ class AppTheme {
         }),
       ),
       dividerTheme: DividerThemeData(color: p.divider),
+      // Umriss-Knöpfe: Goldrand passend zu den Karten.
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: ButtonStyle(
+          side: WidgetStateProperty.resolveWith(
+            (states) => BorderSide(
+              color: states.contains(WidgetState.disabled)
+                  ? p.divider
+                  : p.gold.withValues(alpha: 0.55),
+            ),
+          ),
+        ),
+      ),
+      // Auswahl-Chips: dezenter Goldrand statt hartem weißen Rand.
+      chipTheme: ChipThemeData(
+        side: BorderSide(color: p.gold.withValues(alpha: 0.40)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      // Eingabefelder: abgerundet, leicht gefüllt, Goldrand beim Tippen.
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: p.surface.withValues(alpha: 0.65),
+        labelStyle: TextStyle(color: p.textMuted),
+        floatingLabelStyle: TextStyle(color: p.gold),
+        hintStyle: TextStyle(color: p.textMuted),
+        prefixIconColor: p.gold,
+        suffixIconColor: p.textMuted,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.gold.withValues(alpha: 0.30)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.gold, width: 1.4),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: p.divider),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.error, width: 1.4),
+        ),
+      ),
     );
   }
 }

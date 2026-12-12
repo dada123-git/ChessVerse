@@ -1,0 +1,945 @@
+/// Echte Verbindung zum Supabase-Server.
+///
+/// Adresse und öffentlicher Schlüssel kommen NICHT aus dem Code, sondern beim
+/// Start aus `online.json` (siehe README: `--dart-define-from-file`).
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase/supabase.dart';
+
+import '../storage/key_value_store.dart';
+import 'online_api.dart';
+
+/// Server-Adresse aus `online.json` (leer = Online aus).
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+
+/// Öffentlicher Schlüssel (sb_publishable_…) aus `online.json`.
+const supabaseKey = String.fromEnvironment('SUPABASE_KEY');
+
+bool get onlineConfigured => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
+
+class SupabaseOnlineApi implements OnlineApi {
+  SupabaseOnlineApi(String url, String key, this._store)
+    : _client = SupabaseClient(url, key),
+      _fixedUser = null;
+
+  /// Nur für Tests ohne Anmelde-Server: fester Zugangs-Token.
+  @visibleForTesting
+  SupabaseOnlineApi.withToken(
+    String url,
+    String key,
+    String token,
+    String userId,
+  ) : _client = SupabaseClient(url, key, accessToken: () async => token),
+      _store = MemoryStore(),
+      _fixedUser = userId;
+
+  static const keySession = 'chessverse.online.session.v1';
+
+  final SupabaseClient _client;
+  final KeyValueStore _store;
+  final String? _fixedUser;
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  String? get userId => _fixedUser ?? _client.auth.currentUser?.id;
+
+  String get _uid =>
+      userId ?? (throw const OnlineException('Nicht angemeldet'));
+
+  /// Fehler des Servers in verständlichen Text übersetzen.
+  Future<T> _guard<T>(Future<T> Function() f) async {
+    try {
+      return await f();
+    } on PostgrestException catch (e) {
+      final m = e.message;
+      if (e.code == '42501' || m.contains('row-level security')) {
+        throw const OnlineException(
+          'Nicht erlaubt (nur unter Freunden bzw. im eigenen Clan).',
+        );
+      }
+      if (e.code == '23505') {
+        throw const OnlineException(
+          'Gibt es schon (Name oder Kürzel vergeben).',
+        );
+      }
+      if (m.contains('JWT') || e.code == 'PGRST301') {
+        throw const OnlineException(
+          'Anmeldung abgelaufen. Bitte Seite neu laden.',
+        );
+      }
+      throw OnlineException(m);
+    } on AuthException catch (e) {
+      if (e.message.toLowerCase().contains('anonymous')) {
+        throw const OnlineException(
+          'Gast-Anmeldung ist in Supabase ausgeschaltet (Authentication → Sign In / Providers).',
+        );
+      }
+      throw OnlineException('Anmeldung: ${e.message}');
+    } on OnlineException {
+      rethrow;
+    } catch (e) {
+      throw OnlineException('Keine Verbindung zum Server ($e)');
+    }
+  }
+
+  @override
+  Future<String> signIn() => _guard(() async {
+    if (_fixedUser != null) return _fixedUser;
+    _authSub ??= _client.auth.onAuthStateChange.listen((s) {
+      final session = s.session;
+      if (session != null) {
+        _store.write(keySession, jsonEncode(session.toJson()));
+      } else if (s.event == AuthChangeEvent.signedOut) {
+        _store.remove(keySession);
+      }
+    });
+    if (_client.auth.currentUser != null) return _client.auth.currentUser!.id;
+    final saved = await _store.read(keySession);
+    if (saved != null) {
+      try {
+        final r = await _client.auth.recoverSession(saved);
+        if (r.user != null) return r.user!.id;
+      } catch (e) {
+        debugPrint('Gespeicherte Anmeldung ungültig: $e');
+        await _store.remove(keySession);
+      }
+    }
+    final r = await _client.auth.signInAnonymously();
+    return r.user?.id ??
+        (throw const OnlineException('Anmeldung fehlgeschlagen'));
+  });
+
+  Map<String, dynamic> _map(Object? o) => (o as Map).cast<String, dynamic>();
+
+  @override
+  Future<OnlineProfile> myProfile() => _guard(
+    () async => OnlineProfile.fromJson(
+      await _client.from('profiles').select().eq('id', _uid).single(),
+    ),
+  );
+
+  @override
+  Future<void> updateName(String name) => _guard(() async {
+    await _client.from('profiles').update({'name': name.trim()}).eq('id', _uid);
+  });
+
+  @override
+  Future<void> updateProfile({
+    String? name,
+    String? country,
+    int? avatarColor,
+    String? avatar,
+    String? bio,
+    String? favoriteOpening,
+  }) => _guard(() async {
+    checkProfileUpdate(
+        name: name, country: country, avatarColor: avatarColor, avatar: avatar,
+        bio: bio, favoriteOpening: favoriteOpening);
+    final values = <String, Object?>{
+      'name': ?name?.trim(),
+      if (country != null) 'country': country.isEmpty ? null : country,
+      'avatar_color': ?avatarColor,
+      'avatar': ?avatar,
+      'bio': ?bio?.trim(),
+      'favorite_opening': ?favoriteOpening,
+    };
+    if (values.isEmpty) return;
+    await _client.from('profiles').update(values).eq('id', _uid);
+  });
+
+  @override
+  Future<List<OnlineProfile>> ranking({int limit = 100}) => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('profiles')
+              .select()
+              .order('rating', ascending: false)
+              .order('games_played', ascending: false)
+              .limit(limit))
+        OnlineProfile.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<OnlineProfile?> findByFriendCode(String code) => _guard(() async {
+    final r = await _client
+        .from('profiles')
+        .select()
+        .eq('friend_code', code.trim().toUpperCase())
+        .maybeSingle();
+    return r == null ? null : OnlineProfile.fromJson(r);
+  });
+
+  @override
+  Future<List<OnlineProfile>> profilesByIds(Iterable<String> ids) =>
+      _guard(() async {
+        final list = ids.toSet().toList();
+        if (list.isEmpty) return const <OnlineProfile>[];
+        return [
+          for (final r
+              in await _client.from('profiles').select().inFilter('id', list))
+            OnlineProfile.fromJson(r),
+        ];
+      });
+
+  @override
+  Future<List<FriendEntry>> friends() => _guard(() async {
+    final rows = await _client
+        .from('friendships')
+        .select()
+        .or('requester.eq.$_uid,addressee.eq.$_uid');
+    final others = [
+      for (final r in rows)
+        r['requester'] == _uid
+            ? r['addressee'] as String
+            : r['requester'] as String,
+    ];
+    final profiles = {for (final p in await profilesByIds(others)) p.id: p};
+    return [
+      for (final r in rows)
+        if (profiles[r['requester'] == _uid
+                ? r['addressee']
+                : r['requester']] !=
+            null)
+          FriendEntry(
+            id: r['id'] as String,
+            other:
+                profiles[r['requester'] == _uid
+                    ? r['addressee']
+                    : r['requester']]!,
+            accepted: r['status'] == 'accepted',
+            incoming: r['addressee'] == _uid,
+          ),
+    ];
+  });
+
+  @override
+  Future<void> sendFriendRequest(String otherId) => _guard(() async {
+    if (otherId == _uid) throw const OnlineException('Das bist du selbst');
+    await _client.from('friendships').insert({
+      'requester': _uid,
+      'addressee': otherId,
+    });
+  });
+
+  @override
+  Future<void> acceptFriend(String friendshipId) => _guard(() async {
+    await _client
+        .from('friendships')
+        .update({'status': 'accepted'})
+        .eq('id', friendshipId);
+  });
+
+  @override
+  Future<void> removeFriend(String friendshipId) => _guard(() async {
+    await _client.from('friendships').delete().eq('id', friendshipId);
+  });
+
+  @override
+  Future<List<OnlineClan>> clans({String query = ''}) => _guard(() async {
+    var q = _client.from('clans').select('*, clan_members(count)');
+    final s = query.trim().replaceAll(RegExp(r'[,()%*]'), '');
+    if (s.isNotEmpty) q = q.or('name.ilike.*$s*,tag.ilike.*$s*');
+    return [
+      for (final r in await q.order('created_at', ascending: false).limit(50))
+        OnlineClan.fromJson(r),
+    ];
+  });
+
+  @override
+  Future<OnlineClan?> myClan() => _guard(() async {
+    final r = await _client
+        .from('clan_members')
+        .select('clan_id')
+        .eq('player_id', _uid)
+        .maybeSingle();
+    if (r == null) return null;
+    final c = await _client
+        .from('clans')
+        .select('*, clan_members(count)')
+        .eq('id', r['clan_id'] as String)
+        .maybeSingle();
+    return c == null ? null : OnlineClan.fromJson(c);
+  });
+
+  @override
+  Future<List<ClanMemberEntry>> clanMembers(String clanId) => _guard(() async {
+    final rows = await _client
+        .from('clan_members')
+        .select()
+        .eq('clan_id', clanId);
+    final profiles = {
+      for (final p in await profilesByIds([
+        for (final r in rows) r['player_id'] as String,
+      ]))
+        p.id: p,
+    };
+    return [
+      for (final r in rows)
+        if (profiles[r['player_id']] != null)
+          ClanMemberEntry(profiles[r['player_id']]!, r['role'] as String),
+    ]..sort((a, b) => b.player.rating.compareTo(a.player.rating));
+  });
+
+  @override
+  Future<OnlineClan> createClan({
+    required String name,
+    required String tag,
+    String motto = '',
+    int? color,
+    bool open = true,
+  }) => _guard(() async {
+    final r = await _client.rpc(
+      'create_clan',
+      params: {
+        'p_name': name,
+        'p_tag': tag,
+        'p_motto': motto,
+        // Ohne Alpha-Anteil, damit es in eine Datenbank-Zahl (integer) passt.
+        'p_color': color == null ? null : color & 0xFFFFFF,
+        'p_open': open,
+      },
+    );
+    return OnlineClan.fromJson({
+      ..._map(r),
+      'clan_members': [
+        {'count': 1},
+      ],
+    });
+  });
+
+  @override
+  Future<void> joinClan(String clanId) => _guard(
+    () async => await _client.rpc('join_clan', params: {'p_clan': clanId}),
+  );
+
+  @override
+  Future<void> leaveClan() => _guard(() async {
+    await _client.rpc('leave_clan');
+  });
+
+  @override
+  Future<void> setClanRole(String playerId, String role) => _guard(() async {
+    await _client.rpc('set_clan_role', params: {'p_player': playerId, 'p_role': role});
+  });
+
+  @override
+  Future<void> kickClanMember(String playerId) => _guard(() async {
+    await _client.rpc('kick_clan_member', params: {'p_player': playerId});
+  });
+
+  @override
+  Future<void> transferClan(String playerId) => _guard(() async {
+    await _client.rpc('transfer_clan', params: {'p_player': playerId});
+  });
+
+  @override
+  Future<OnlineClan> updateClan({required String motto, int? color, required bool open}) =>
+      _guard(() async {
+        final r = await _client.rpc(
+          'update_clan',
+          params: {
+            'p_motto': motto,
+            // Ohne Alpha-Anteil, damit es in eine Datenbank-Zahl (integer) passt.
+            'p_color': color == null ? null : color & 0xFFFFFF,
+            'p_open': open,
+          },
+        );
+        final c = OnlineClan.fromJson(_map(r));
+        return (await myClan()) ?? c;
+      });
+
+  @override
+  Future<OnlineGame> createGame({
+    required String color,
+    required int initialMs,
+    int incrementMs = 0,
+    String? invitedId,
+  }) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(
+        await _client.rpc(
+          'create_game',
+          params: {
+            'p_color': color,
+            'p_initial_ms': initialMs,
+            'p_increment_ms': incrementMs,
+            'p_invited': invitedId,
+          },
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<List<OnlineGame>> openGames() => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('games')
+              .select()
+              .eq('status', 'waiting')
+              .neq('created_by', _uid)
+              .or('invited_id.is.null,invited_id.eq.$_uid')
+              .order('created_at', ascending: false)
+              .limit(30))
+        OnlineGame.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<List<OnlineGame>> myGames() => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('games')
+              .select()
+              .or(
+                'and(status.eq.waiting,created_by.eq.$_uid),'
+                'and(status.eq.active,or(white_id.eq.$_uid,black_id.eq.$_uid))',
+              )
+              .order('created_at', ascending: false)
+              .limit(30))
+        OnlineGame.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<OnlineGame> game(String id) => _guard(
+    () async => OnlineGame.fromJson(
+      await _client.from('games').select().eq('id', id).single(),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> joinGame(String id) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('join_game', params: {'p_game': id})),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> playMove(
+    String id,
+    String uci,
+    int ply, {
+    String? endResult,
+    String? endReason,
+  }) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(
+        await _client.rpc(
+          'play_move',
+          params: {
+            'p_game': id,
+            'p_uci': uci,
+            'p_ply': ply,
+            'p_end_result': endResult,
+            'p_end_reason': endReason,
+          },
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> resign(String id) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('resign_game', params: {'p_game': id})),
+    ),
+  );
+
+  @override
+  Future<List<OnlineGame>> friendGames() => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('games')
+              .select()
+              .eq('status', 'active')
+              .neq('white_id', _uid)
+              .neq('black_id', _uid)
+              .order('last_move_at', ascending: false)
+              .limit(30))
+        OnlineGame.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<List<OnlineGame>> playerGames(String playerId, {int limit = 20}) =>
+      _guard(
+        () async => [
+          for (final r
+              in await _client
+                  .from('games')
+                  .select()
+                  .eq('status', 'finished')
+                  .or('white_id.eq.$playerId,black_id.eq.$playerId')
+                  .order('ended_at', ascending: false)
+                  .limit(limit))
+            OnlineGame.fromJson(r),
+        ],
+      );
+
+  @override
+  Future<List<OnlineArena>> arenas() => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('arenas')
+              .select('*, arena_players(count)')
+              .gt(
+                'ends_at',
+                DateTime.now()
+                    .toUtc()
+                    .subtract(const Duration(hours: 2))
+                    .toIso8601String(),
+              )
+              .order('starts_at', ascending: true))
+        OnlineArena.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<OnlineArena> createArena({
+    required String name,
+    required int initialMs,
+    int incrementMs = 0,
+    required int minutes,
+    int startInMinutes = 2,
+  }) => _guard(
+    () async => OnlineArena.fromJson(
+      _map(
+        await _client.rpc(
+          'create_arena',
+          params: {
+            'p_name': name,
+            'p_initial_ms': initialMs,
+            'p_increment_ms': incrementMs,
+            'p_minutes': minutes,
+            'p_start_in_minutes': startInMinutes,
+          },
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<void> joinArena(String arenaId) =>
+      _guard(() => _client.rpc('join_arena', params: {'p_arena': arenaId}));
+
+  @override
+  Future<void> leaveArena(String arenaId) =>
+      _guard(() => _client.rpc('leave_arena', params: {'p_arena': arenaId}));
+
+  @override
+  Future<List<ArenaStanding>> arenaStandings(String arenaId) => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('arena_players')
+              .select('*, profiles(*)')
+              .eq('arena_id', arenaId)
+              .order('score', ascending: false)
+              .order('wins', ascending: false))
+        ArenaStanding(
+          player: OnlineProfile.fromJson(_map(r['profiles'])),
+          score: (r['score'] as num).toInt(),
+          games: (r['games'] as num).toInt(),
+          wins: (r['wins'] as num).toInt(),
+          streak: (r['streak'] as num).toInt(),
+          searching: r['searching_since'] != null,
+          clanId: r['clan_id'] as String?,
+        ),
+    ],
+  );
+
+  @override
+  Future<OnlineGame?> arenaPair(String arenaId) => _guard(() async {
+    final r = await _client.rpc('arena_pair', params: {'p_arena': arenaId});
+    if (r is! Map || r['id'] == null) return null;
+    return OnlineGame.fromJson(_map(r));
+  });
+
+  @override
+  Future<GameEmote> sendEmote(String gameId, int code) => _guard(
+    () async => GameEmote.fromJson(
+      _map(await _client.rpc('send_game_emote', params: {'p_game': gameId, 'p_code': code})),
+    ),
+  );
+
+  @override
+  Future<List<GameEmote>> gameEmotes(String gameId, {int afterId = 0}) => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('game_emotes')
+              .select()
+              .eq('game_id', gameId)
+              .gt('id', afterId)
+              .order('id', ascending: true)
+              .limit(50))
+        GameEmote.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<List<WeeklyEntry>> weeklyRanking({int limit = 50}) => _guard(() async {
+    final rows = await _client.rpc('weekly_ranking', params: {'p_limit': limit});
+    return [
+      for (final r in (rows as List).cast<Map>())
+        WeeklyEntry(
+          player: OnlineProfile(
+            id: r['player_id'] as String,
+            name: r['name'] as String? ?? 'Spieler',
+            rating: (r['rating'] as num?)?.toInt() ?? 1200,
+          ),
+          games: (r['games'] as num).toInt(),
+          wins: (r['wins'] as num).toInt(),
+          draws: (r['draws'] as num).toInt(),
+          points: (r['points'] as num).toInt(),
+        ),
+    ];
+  });
+
+  @override
+  Future<void> submitPuzzleScore({
+    required int rating,
+    required int bestRating,
+    required int solved,
+    required int rushBest,
+  }) => _guard(() async {
+    await _client.rpc('submit_puzzle_score', params: {
+      'p_rating': rating,
+      'p_best': bestRating,
+      'p_solved': solved,
+      'p_rush': rushBest,
+    });
+  });
+
+  @override
+  Future<List<PuzzleScore>> puzzleRanking({
+    PuzzleRankBy by = PuzzleRankBy.rating,
+    bool friendsOnly = false,
+    int limit = 50,
+  }) => _guard(() async {
+    final rows = await _client.rpc('puzzle_ranking', params: {
+      'p_by': by.name,
+      'p_friends': friendsOnly,
+      'p_limit': limit,
+    });
+    return [
+      for (final r in (rows as List).cast<Map>())
+        PuzzleScore(
+          player: OnlineProfile(
+            id: r['player_id'] as String,
+            name: r['name'] as String? ?? 'Spieler',
+            rating: 0,
+          ),
+          rating: (r['rating'] as num).toInt(),
+          bestRating: (r['best_rating'] as num).toInt(),
+          solved: (r['solved'] as num).toInt(),
+          rushBest: (r['rush_best'] as num).toInt(),
+        ),
+    ];
+  });
+
+  // ---------------------------------------------- Turnier unter Freunden (015)
+
+  @override
+  Future<OnlineTournament> createTournament({
+    required String name,
+    required int initialMs,
+    int incrementMs = 0,
+    int maxPlayers = 8,
+  }) => _guard(() async => OnlineTournament.fromJson(
+    (await _client.rpc('create_tournament', params: {
+      'p_name': name,
+      'p_initial_ms': initialMs,
+      'p_increment_ms': incrementMs,
+      'p_max': maxPlayers,
+    })) as Map<String, dynamic>,
+  ));
+
+  @override
+  Future<void> joinTournament(String id) =>
+      _guard(() async => _client.rpc('join_tournament', params: {'p_t': id}));
+
+  @override
+  Future<void> leaveTournament(String id) =>
+      _guard(() async => _client.rpc('leave_tournament', params: {'p_t': id}));
+
+  @override
+  Future<void> cancelTournament(String id) =>
+      _guard(() async => _client.rpc('cancel_tournament', params: {'p_t': id}));
+
+  @override
+  Future<void> startTournament(String id) =>
+      _guard(() async => _client.rpc('start_tournament', params: {'p_t': id}));
+
+  @override
+  Future<List<OnlineTournament>> friendTournaments() => _guard(() async => [
+    for (final r in (await _client.rpc('friend_tournaments') as List).cast<Map<String, dynamic>>())
+      OnlineTournament.fromJson(r),
+  ]);
+
+  @override
+  Future<OnlineTournament?> tournament(String id) => _guard(() async {
+    final r = await _client.from('tournaments').select().eq('id', id).maybeSingle();
+    return r == null ? null : OnlineTournament.fromJson(r);
+  });
+
+  @override
+  Future<List<TournamentStanding>> tournamentStandings(String id) => _guard(() async {
+    final rows = await _client
+        .from('tournament_players')
+        .select('*, profiles(*)')
+        .eq('tournament_id', id)
+        .order('score', ascending: false)
+        .order('wins', ascending: false)
+        .order('joined_at', ascending: true);
+    return [
+      for (final r in rows)
+        TournamentStanding(
+          player: OnlineProfile.fromJson(r['profiles'] as Map<String, dynamic>),
+          score: (r['score'] as num).toInt(),
+          games: (r['games'] as num).toInt(),
+          wins: (r['wins'] as num).toInt(),
+          joinedAt: DateTime.tryParse(r['joined_at'] as String? ?? ''),
+        ),
+    ];
+  });
+
+  @override
+  Future<List<TournamentPairing>> tournamentPairings(String id) => _guard(() async => [
+    for (final r in await _client
+        .from('tournament_pairings')
+        .select()
+        .eq('tournament_id', id)
+        .order('round', ascending: true))
+      TournamentPairing.fromJson(r),
+  ]);
+
+  @override
+  Future<OnlineGame> tournamentPlay(String pairingId) => _guard(() async => OnlineGame.fromJson(
+    (await _client.rpc('tournament_play', params: {'p_pairing': pairingId})) as Map<String, dynamic>,
+  ));
+
+  @override
+  Future<void> tournamentForfeit(String pairingId, {String? winnerId}) => _guard(() async =>
+      _client.rpc('tournament_forfeit', params: {'p_pairing': pairingId, 'p_winner': winnerId}));
+
+  @override
+  Future<OnlineArena> createClanDuel({
+    required String otherClanId,
+    required int initialMs,
+    int incrementMs = 0,
+    required int minutes,
+  }) => _guard(
+    () async => OnlineArena.fromJson(
+      _map(
+        await _client.rpc(
+          'create_clan_duel',
+          params: {
+            'p_other': otherClanId,
+            'p_initial_ms': initialMs,
+            'p_increment_ms': incrementMs,
+            'p_minutes': minutes,
+          },
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<OnlineArena> answerClanDuel(String arenaId, {required bool accept}) => _guard(
+    () async => OnlineArena.fromJson(
+      _map(
+        await _client.rpc(
+          'answer_clan_duel',
+          params: {'p_arena': arenaId, 'p_accept': accept},
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<List<OnlineArena>> clanDuels(String clanId) => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('arenas')
+              .select('*, arena_players(count)')
+              .or('clan_a.eq.$clanId,clan_b.eq.$clanId')
+              .gt(
+                'ends_at',
+                DateTime.now().toUtc().subtract(const Duration(days: 7)).toIso8601String(),
+              )
+              .order('created_at', ascending: false)
+              .limit(30))
+        OnlineArena.fromJson(r),
+    ],
+  );
+
+  @override
+  Future<OnlineGame> offerDraw(String id) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('offer_draw', params: {'p_game': id})),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> answerDraw(String id, {required bool accept}) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(
+        await _client.rpc(
+          'answer_draw',
+          params: {'p_game': id, 'p_accept': accept},
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> claimTimeout(String id) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('claim_timeout', params: {'p_game': id})),
+    ),
+  );
+
+  @override
+  Future<void> cancelGame(String id) => _guard(
+    () async => await _client.rpc('cancel_game', params: {'p_game': id}),
+  );
+
+  @override
+  Stream<OnlineGame> watchGame(String id) {
+    late final RealtimeChannel channel;
+    final controller = StreamController<OnlineGame>(
+      onCancel: () => _client.removeChannel(channel),
+    );
+    channel = _client
+        .channel('game-$id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'games',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: id,
+          ),
+          callback: (payload) {
+            try {
+              controller.add(OnlineGame.fromJson(payload.newRecord));
+            } catch (e) {
+              debugPrint('Echtzeit-Daten unlesbar: $e');
+            }
+          },
+        )
+        .subscribe();
+    return controller.stream;
+  }
+
+  @override
+  Future<OnlineGame> quickMatch({
+    required int initialMs,
+    int incrementMs = 0,
+  }) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(
+        await _client.rpc(
+          'quick_match',
+          params: {'p_initial_ms': initialMs, 'p_increment_ms': incrementMs},
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<List<OnlineMessage>> friendMessages(
+    String friendId, {
+    int limit = 100,
+  }) => _guard(() async {
+    final rows = await _client
+        .from('messages')
+        .select()
+        .or(
+          'and(from_id.eq.$_uid,to_id.eq.$friendId),and(from_id.eq.$friendId,to_id.eq.$_uid)',
+        )
+        .order('sent_at', ascending: false)
+        .limit(limit);
+    return [for (final r in rows.reversed) OnlineMessage.fromJson(r)];
+  });
+
+  @override
+  Future<List<OnlineMessage>> clanMessages(String clanId, {int limit = 100}) =>
+      _guard(() async {
+        final rows = await _client
+            .from('messages')
+            .select()
+            .eq('clan_id', clanId)
+            .order('sent_at', ascending: false)
+            .limit(limit);
+        return [for (final r in rows.reversed) OnlineMessage.fromJson(r)];
+      });
+
+  @override
+  Future<OnlineMessage> sendMessage({
+    String? toId,
+    String? clanId,
+    required String text,
+  }) => _guard(() async {
+    final t = text.trim();
+    if (t.isEmpty || t.length > OnlineMessage.maxLength) {
+      throw const OnlineException('Nachricht: 1–300 Zeichen');
+    }
+    final r = await _client
+        .from('messages')
+        .insert({'from_id': _uid, 'to_id': toId, 'clan_id': clanId, 'text': t})
+        .select()
+        .single();
+    return OnlineMessage.fromJson(r);
+  });
+
+  @override
+  Future<void> reportMessage(String messageId) => _guard(
+    () async =>
+        await _client.rpc('report_message', params: {'p_message': messageId}),
+  );
+
+  @override
+  Stream<OnlineMessage> watchMessages() {
+    late final RealtimeChannel channel;
+    final controller = StreamController<OnlineMessage>(
+      onCancel: () => _client.removeChannel(channel),
+    );
+    channel = _client
+        .channel('messages-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'messages',
+          callback: (payload) {
+            try {
+              controller.add(OnlineMessage.fromJson(payload.newRecord));
+            } catch (e) {
+              debugPrint('Nachricht unlesbar: $e');
+            }
+          },
+        )
+        .subscribe();
+    return controller.stream;
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _authSub?.cancel();
+    await _client.dispose();
+  }
+}

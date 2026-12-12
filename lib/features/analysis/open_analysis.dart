@@ -11,7 +11,9 @@ import '../../core/l10n/strings.dart';
 (String, String) playerNames(GameSettings s) {
   if (s.mode == GameMode.local) return (tx('Weiß', 'White'), tx('Schwarz', 'Black'));
   final me = AppData.instance.profile.name;
-  final cpu = 'Computer ${s.computerLevel ?? ''}'.trim();
+  final cpu = s.mode == GameMode.online
+      ? (s.opponentName ?? '?')
+      : 'Computer ${s.computerLevel ?? ''}'.trim();
   return s.humanColor == PieceColor.white ? (me, cpu) : (cpu, me);
 }
 
@@ -31,7 +33,7 @@ Future<void> openRecordAnalysis(BuildContext context, GameRecord record) {
         black: black,
         subtitle: '${resultLabel(record)} · ${dateLabel(record.endedAt)}',
         flipped:
-            record.mode == GameMode.computer &&
+            record.mode != GameMode.local &&
             record.settings.humanColor == PieceColor.black,
       ),
     ),

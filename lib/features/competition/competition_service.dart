@@ -121,7 +121,7 @@ class CompetitionService extends ChangeNotifier {
       name: defaultName(format),
       format: format,
       entrants: [
-        Entrant(Entrant.meId, AppData.instance.profile.name, me),
+        Entrant(Entrant.meId, AppData.instance.profile.displayName, me),
         for (final n in chosen.take(players - 1)) Entrant(n.id, n.name, n.rating, country: n.country),
       ],
       rounds: rounds,

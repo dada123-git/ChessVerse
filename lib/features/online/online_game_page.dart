@@ -1,0 +1,1628 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n/strings.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/gold_button.dart';
+import '../../core/widgets/luxury_card.dart';
+import '../../core/widgets/ornaments.dart';
+import '../../core/widgets/royal_alert.dart';
+import '../../core/widgets/royal_scaffold.dart';
+import '../board/chess_board.dart';
+import '../board/chess_position.dart';
+import '../board/move_strip.dart';
+import '../settings/app_settings.dart';
+import '../settings/settings_service.dart';
+import 'online_alerts.dart';
+import 'online_history.dart';
+import 'online_profile_widgets.dart';
+import 'online_api.dart';
+import 'online_service.dart';
+
+/// Bedenkzeiten für Online-Partien: (Minuten, Sekunden Zuschlag).
+const onlineTimeControls = [(3, 2), (5, 3), (10, 0), (15, 10)];
+
+void _snack(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// Partie aus UCI-Zügen nachbauen (unbekannte Züge werden übersprungen).
+ChessGame gameFromUci(List<String> moves) {
+  final g = ChessGame();
+  for (final uci in moves) {
+    final m = g.position.legalMoves.where((m) => m.uci == uci).firstOrNull;
+    if (m == null) break;
+    g.play(m.from, m.to, promotion: m.promotion);
+  }
+  return g;
+}
+
+/// Bedenkzeiten für Fernschach (Tage pro Zug).
+const onlineDailyDays = [1, 3, 7];
+
+String _clock(int ms) {
+  final s = (ms.clamp(0, 1 << 31) / 1000).ceil();
+  // Fernschach: Tage und Stunden bzw. Stunden und Minuten.
+  if (s >= 86400) {
+    final d = s ~/ 86400, h = (s % 86400) ~/ 3600;
+    return tx('$d T $h Std', '${d}d ${h}h');
+  }
+  if (s >= 3600 * 2) {
+    final h = s ~/ 3600, m = (s % 3600) ~/ 60;
+    return tx('$h Std $m Min', '${h}h ${m}m');
+  }
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+// ---------------------------------------------------------------- Lobby
+
+/// Herausforderungen erstellen und annehmen, laufende Partien fortsetzen.
+class OnlineLobbyPage extends StatefulWidget {
+  const OnlineLobbyPage({
+    super.key,
+    this.waitingFor,
+    this.waitingName,
+    this.pollInterval,
+  });
+
+  /// Gerade erstellte Einladung an einen Freund.
+  final OnlineGame? waitingFor;
+  final String? waitingName;
+  final Duration? pollInterval;
+
+  @override
+  State<OnlineLobbyPage> createState() => _OnlineLobbyPageState();
+}
+
+class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
+  int _tc = 1;
+  String _color = 'random';
+  OnlineGame? _waiting;
+  List<OnlineGame> _open = const [];
+  List<OnlineGame> _mine = const [];
+  final Map<String, OnlineProfile> _names = {};
+  Timer? _poll;
+  bool _busy = false;
+  bool _loaded = false;
+  bool _left = false;
+
+  OnlineApi get _api => OnlineService.instance.api;
+  String get _me => OnlineService.instance.api.userId ?? '';
+
+  /// Alle wählbaren Bedenkzeiten: erst normale, dann Fernschach.
+  /// Rückgabe (Millisekunden, Zuschlag in Millisekunden).
+  static final List<(int, int)> _controls = [
+    for (final (min, inc) in onlineTimeControls) (min * 60000, inc * 1000),
+    for (final d in onlineDailyDays) (d * OnlineGame.dayMs, 0),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _waiting = widget.waitingFor;
+    _refresh();
+    _poll = Timer.periodic(
+      widget.pollInterval ?? const Duration(seconds: 3),
+      (_) => _refresh(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final mine = await _api.myGames();
+      final open = await _api.openGames();
+      final ids = <String>{
+        for (final g in [...mine, ...open]) ...[
+          g.createdBy,
+          ?g.whiteId,
+          ?g.blackId,
+          ?g.invitedId,
+        ],
+      }..removeWhere(_names.containsKey);
+      if (ids.isNotEmpty) {
+        for (final p in await _api.profilesByIds(ids)) {
+          _names[p.id] = p;
+        }
+      }
+      if (!mounted || _left) return;
+      // Meine Herausforderung wurde angenommen -> direkt zur Partie.
+      final w = _waiting;
+      if (w != null) {
+        final now = mine.where((g) => g.id == w.id).firstOrNull;
+        if (now != null && now.status == OnlineGameStatus.active) {
+          _waiting = null;
+          _openGame(now);
+        } else if (now == null) {
+          _waiting = null; // abgebrochen oder abgelaufen
+        }
+      }
+      setState(() {
+        _mine = mine.where((g) => g.status == OnlineGameStatus.active).toList();
+        // Normale Herausforderungen älter als 10 Minuten sind wohl verwaist
+        // (Fernschach-Herausforderungen bleiben 3 Tage sichtbar).
+        final now = DateTime.now().toUtc();
+        _open = [
+          for (final g in open)
+            if (g.createdAt == null ||
+                now.difference(g.createdAt!.toUtc()) <
+                    (g.isDaily
+                        ? const Duration(days: 3)
+                        : const Duration(minutes: 10)))
+              g,
+        ];
+        _waiting ??= mine
+            .where((g) => g.status == OnlineGameStatus.waiting)
+            .firstOrNull;
+        _loaded = true;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _loaded = true);
+    }
+  }
+
+  void _openGame(OnlineGame g) {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute<void>(builder: (_) => OnlineGamePage(initial: g)),
+        )
+        .then((_) => _refresh());
+  }
+
+  Future<void> _create() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final (ms, inc) = _controls[_tc];
+    try {
+      final g = await _api.createGame(
+        color: _color,
+        initialMs: ms,
+        incrementMs: inc,
+      );
+      setState(() => _waiting = g);
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Schnellsuche: Gegner mit ähnlicher Wertung und gleicher Bedenkzeit.
+  Future<void> _quick() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final (ms, inc) = _controls[_tc];
+    try {
+      final g = await _api.quickMatch(initialMs: ms, incrementMs: inc);
+      if (!mounted) return;
+      if (g.status == OnlineGameStatus.active) {
+        _openGame(g);
+      } else {
+        setState(() => _waiting = g);
+      }
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel() async {
+    final w = _waiting;
+    if (w == null) return;
+    setState(() => _waiting = null);
+    try {
+      await _api.cancelGame(w.id);
+    } catch (_) {}
+    _refresh();
+  }
+
+  Future<void> _join(OnlineGame g) async {
+    try {
+      final joined = await _api.joinGame(g.id);
+      if (mounted) _openGame(joined);
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+      _refresh();
+    }
+  }
+
+  String _name(String? id) => id == null ? '?' : (_names[id]?.name ?? '…');
+
+  @override
+  Widget build(BuildContext context) {
+    final waiting = _waiting;
+    return PopScope(
+      onPopInvokedWithResult: (_, _) => _left = true,
+      child: RoyalScaffold(
+        appBar: AppBar(
+          title: Text(
+            tx('Online spielen', 'Play online'),
+            style: AppText.display(20),
+          ),
+          centerTitle: true,
+        ),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
+          children: [
+            if (_mine.isNotEmpty) ...[
+              SectionHeader(
+                tx('Deine laufenden Partien', 'Your running games'),
+              ),
+              const SizedBox(height: 8),
+              for (final g in _mine) ...[
+                LuxuryCard(
+                  key: Key('resume_${g.id}'),
+                  onTap: () => _openGame(g),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      if (_names[g.opponentOf(_me)] case final op?)
+                        OnlineAvatar(profile: op, size: 30)
+                      else
+                        Icon(Icons.play_circle_outline, color: AppColors.gold),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          tx(
+                            'Gegen ${_name(g.opponentOf(_me))} · ${g.timeLabel}',
+                            'Against ${_name(g.opponentOf(_me))} · ${g.timeLabel}',
+                          ),
+                        ),
+                      ),
+                      Text(
+                        (g.whiteToMove == (g.whiteId == _me))
+                            ? tx('Du bist am Zug', 'Your move')
+                            : tx('Weiter', 'Resume'),
+                        style: TextStyle(
+                          color: AppColors.gold,
+                          fontWeight: (g.whiteToMove == (g.whiteId == _me))
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              const SizedBox(height: 12),
+            ],
+            if (waiting != null)
+              LuxuryCard(
+                key: const Key('lobby_waiting'),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.gold,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                waiting.invitedId != null
+                                    ? tx(
+                                        'Warte auf ${widget.waitingName ?? _name(waiting.invitedId)} …',
+                                        'Waiting for ${widget.waitingName ?? _name(waiting.invitedId)} …',
+                                      )
+                                    : tx(
+                                        'Warte auf einen Gegner …',
+                                        'Waiting for an opponent …',
+                                      ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                '${waiting.timeLabel} · ${waiting.whiteId == _me ? tx('du spielst Weiß', 'you play White') : tx('du spielst Schwarz', 'you play Black')}',
+                                style: TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (waiting.isDaily)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          tx(
+                            'Fernschach: Du musst nicht warten. Die Herausforderung bleibt 3 Tage offen, '
+                                'die Partie erscheint dann oben unter „Deine laufenden Partien“.',
+                            'Daily chess: no need to wait. The challenge stays open for 3 days; '
+                                'the game then appears under “Your running games”.',
+                          ),
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        key: const Key('lobby_cancel'),
+                        onPressed: _cancel,
+                        child: Text(tx('Zurückziehen', 'Withdraw')),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              LuxuryCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tx('NEUE HERAUSFORDERUNG', 'NEW CHALLENGE'),
+                      style: AppText.overline(),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (i, (min, inc))
+                            in onlineTimeControls.indexed)
+                          ChoiceChip(
+                            key: Key('lobby_tc_$i'),
+                            label: Text('$min+$inc'),
+                            selected: _tc == i,
+                            onSelected: (_) => setState(() => _tc = i),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      tx(
+                        'FERNSCHACH (ZEIT PRO ZUG)',
+                        'DAILY CHESS (TIME PER MOVE)',
+                      ),
+                      style: AppText.overline(),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (i, d) in onlineDailyDays.indexed)
+                          ChoiceChip(
+                            key: Key('lobby_daily_$i'),
+                            label: Text(
+                              tx(
+                                d == 1 ? '1 Tag' : '$d Tage',
+                                d == 1 ? '1 day' : '$d days',
+                              ),
+                            ),
+                            selected: _tc == onlineTimeControls.length + i,
+                            onSelected: (_) => setState(
+                              () => _tc = onlineTimeControls.length + i,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final (c, de, en) in const [
+                          ('white', 'Weiß', 'White'),
+                          ('random', 'Zufall', 'Random'),
+                          ('black', 'Schwarz', 'Black'),
+                        ])
+                          ChoiceChip(
+                            label: Text(tx(de, en)),
+                            selected: _color == c,
+                            onSelected: (_) => setState(() => _color = c),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    GoldButton(
+                      key: const Key('lobby_quick'),
+                      label: tx('Gegner suchen', 'Find opponent'),
+                      icon: Icons.bolt,
+                      onPressed: _quick,
+                    ),
+                    const SizedBox(height: 6),
+                    Center(
+                      child: TextButton.icon(
+                        key: const Key('lobby_create'),
+                        onPressed: _create,
+                        icon: const Icon(Icons.add),
+                        label: Text(
+                          tx(
+                            'Eigene Herausforderung (mit Farbe)',
+                            'Own challenge (with colour)',
+                          ),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      tx(
+                        '„Gegner suchen“ nimmt die passendste offene Herausforderung '
+                            '(ähnliche Wertung, gleiche Bedenkzeit). Gibt es keine, wartest du selbst.',
+                        '“Find opponent” takes the best open challenge (similar rating, '
+                            'same time control). If there is none, you wait yourself.',
+                      ),
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            const SizedBox(height: 18),
+            SectionHeader(tx('Offene Herausforderungen', 'Open challenges')),
+            const SizedBox(height: 8),
+            if (!_loaded)
+              Center(child: CircularProgressIndicator(color: AppColors.gold))
+            else if (_open.isEmpty)
+              Text(
+                tx(
+                  'Gerade wartet niemand. Erstell selbst eine Herausforderung oder lade einen Freund ein.',
+                  'Nobody is waiting right now. Create a challenge or invite a friend.',
+                ),
+                style: TextStyle(color: AppColors.textMuted),
+              ),
+            for (final g in _open) ...[
+              LuxuryCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      g.invitedId != null ? Icons.mail_outline : Icons.public,
+                      color: AppColors.gold,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            g.invitedId != null
+                                ? tx(
+                                    'Einladung von ${_name(g.createdBy)}',
+                                    'Invitation from ${_name(g.createdBy)}',
+                                  )
+                                : _name(g.createdBy),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            '${g.timeLabel} · ${tx('Wertung', 'Rating')} ${_names[g.createdBy]?.rating ?? '–'}',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    FilledButton(
+                      key: Key('lobby_join_${g.id}'),
+                      onPressed: () => _join(g),
+                      child: Text(tx('Annehmen', 'Accept')),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- Partie
+
+class OnlineGamePage extends StatefulWidget {
+  const OnlineGamePage({super.key, required this.initial, this.pollInterval});
+
+  final OnlineGame initial;
+  final Duration? pollInterval;
+
+  @override
+  State<OnlineGamePage> createState() => _OnlineGamePageState();
+}
+
+class _OnlineGamePageState extends State<OnlineGamePage> {
+  late OnlineGame _g = widget.initial;
+  late ChessGame _game = gameFromUci(_g.moves);
+  DateTime _syncedAt = DateTime.now();
+  int? _selected;
+
+  /// Vormerken: gewählte eigene Figur und vorgemerkter Zug (von, nach).
+  int? _preSel;
+  (int, int)? _premove;
+
+  /// Gespielt, aber noch nicht gesendet (Zug bestätigen).
+  ({String uci, int ply, String? result, String? reason, String san})? _pending;
+  bool _sending = false;
+  bool _announced = false;
+  DateTime? _lastClaim;
+  StreamSubscription<OnlineGame>? _sub;
+  Timer? _ticker;
+  Timer? _poll;
+  final Map<String, OnlineProfile> _players = {};
+
+  /// Kurznachrichten: letzte bekannte ID (-1 = noch nicht geladen),
+  /// Sprechblasen je Spieler (Text, sichtbar bis), Gegner stumm geschaltet.
+  int _emoteAfter = -1;
+  final Map<String, (String, DateTime)> _bubbles = {};
+  bool _muted = false;
+  Timer? _bubbleTimer;
+
+  /// Nach 4 s neu zeichnen, damit die Sprechblase verschwindet.
+  void _showBubble(String id, String text) {
+    _bubbles[id] = (text, DateTime.now().add(const Duration(seconds: 4)));
+    _bubbleTimer?.cancel();
+    _bubbleTimer = Timer(const Duration(milliseconds: 4100), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  OnlineApi get _api => OnlineService.instance.api;
+  String get _me => _api.userId ?? '';
+  bool get _iAmWhite => _g.whiteId == _me;
+  bool get _active => _g.status == OnlineGameStatus.active;
+  bool get _myTurn =>
+      !_spectator && _active && (_g.whiteToMove == _iAmWhite) && !_sending;
+
+  /// Zuschauer (Freund schaut zu): nur ansehen, nichts senden.
+  bool get _spectator => _g.isWhite(_me) == null;
+
+  /// Gegner am Zug und Vormerken erlaubt (nicht im Fernschach).
+  bool get _canPremove =>
+      !_spectator &&
+      _active &&
+      !_g.isDaily &&
+      _g.whiteToMove != _iAmWhite &&
+      SettingsService.instance.value.premoves;
+
+  bool get _needsConfirm =>
+      switch (SettingsService.instance.value.confirmMoves) {
+        ConfirmMoves.never => false,
+        ConfirmMoves.daily => _g.isDaily,
+        ConfirmMoves.always => true,
+      };
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = _api.watchGame(_g.id).listen(_update, onError: (_) {});
+    _poll = Timer.periodic(widget.pollInterval ?? const Duration(seconds: 2), (
+      _,
+    ) {
+      _fetch();
+      _fetchEmotes();
+    });
+    _fetchEmotes();
+    _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
+    _loadPlayers();
+    if (!_active)
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAnnounce());
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _ticker?.cancel();
+    _poll?.cancel();
+    _bubbleTimer?.cancel();
+    OnlineAlerts.instance.refresh();
+    super.dispose();
+  }
+
+  Future<void> _loadPlayers() async {
+    try {
+      for (final p in await _api.profilesByIds([?_g.whiteId, ?_g.blackId])) {
+        _players[p.id] = p;
+      }
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  /// Neue Kurznachrichten holen. Beim ersten Mal nur merken, nicht zeigen
+  /// (alte Nachrichten sollen nicht erneut aufpoppen).
+  Future<void> _fetchEmotes() async {
+    try {
+      final list = await _api.gameEmotes(
+        _g.id,
+        afterId: _emoteAfter < 0 ? 0 : _emoteAfter,
+      );
+      if (!mounted || list.isEmpty) {
+        if (_emoteAfter < 0) _emoteAfter = 0;
+        return;
+      }
+      final first = _emoteAfter < 0;
+      _emoteAfter = list.map((e) => e.id).reduce((a, b) => a > b ? a : b);
+      if (first) return;
+      setState(() {
+        for (final e in list) {
+          if (e.playerId == _me || (_muted && !_spectator)) continue;
+          _showBubble(e.playerId, e.text);
+        }
+      });
+    } catch (_) {}
+  }
+
+  bool get _canEmote =>
+      !_spectator && (_active || _g.status == OnlineGameStatus.finished);
+
+  Future<void> _openEmotes() async {
+    final code = await showModalBottomSheet<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tx('KURZNACHRICHT', 'QUICK MESSAGE'),
+                  style: AppText.overline(),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var i = 0; i < emoteCount; i++)
+                      ActionChip(
+                        key: Key('emote_$i'),
+                        label: Text(emoteText(i)),
+                        onPressed: () => Navigator.of(context).pop(i),
+                      ),
+                  ],
+                ),
+                SwitchListTile(
+                  key: const Key('emote_mute'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _muted,
+                  onChanged: (v) {
+                    setState(() => _muted = v);
+                    setSheet(() {});
+                  },
+                  title: Text(
+                    tx(
+                      'Nachrichten des Gegners ausblenden',
+                      'Hide opponent’s messages',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (code == null || !mounted) return;
+    setState(() => _showBubble(_me, emoteText(code)));
+    try {
+      final e = await _api.sendEmote(_g.id, code);
+      if (e.id > _emoteAfter) _emoteAfter = e.id;
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    }
+  }
+
+  Widget? _bubble(String? id) {
+    final b = id == null ? null : _bubbles[id];
+    if (b == null || DateTime.now().isAfter(b.$2)) return null;
+    return Container(
+      key: Key('emote_bubble_${id == _me ? 'me' : 'opp'}'),
+      margin: const EdgeInsets.only(right: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceHigh,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        b.$1,
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Future<void> _fetch() async {
+    if (!_active || _sending) return;
+    try {
+      _update(await _api.game(_g.id));
+    } catch (_) {}
+  }
+
+  /// Neuer Stand vom Server (Echtzeit, Abfrage oder Antwort auf einen Zug).
+  void _update(OnlineGame g) {
+    if (!mounted || g.id != _g.id) return;
+    final changed =
+        g.moves.length != _g.moves.length ||
+        g.status != _g.status ||
+        g.whiteMs != _g.whiteMs ||
+        g.blackMs != _g.blackMs ||
+        g.drawOffer != _g.drawOffer;
+    // Ältere Stände ignorieren.
+    if (g.moves.length < _g.moves.length) return;
+    if (!changed) return;
+    setState(() {
+      _g = g;
+      _game = gameFromUci(g.moves);
+      _syncedAt = DateTime.now();
+      _selected = null;
+      _pending = null;
+      if (!_active) {
+        _premove = null;
+        _preSel = null;
+      }
+    });
+    _maybeAnnounce();
+    _playPremove();
+  }
+
+  /// Vorgemerkten Zug spielen, sobald man am Zug ist (wenn er erlaubt ist).
+  void _playPremove() {
+    final pm = _premove;
+    if (pm == null || !_myTurn) return;
+    setState(() {
+      _premove = null;
+      _preSel = null;
+    });
+    if (_game.position.isLegal(pm.$1, pm.$2)) {
+      _tryMove(pm.$1, pm.$2, premove: true);
+    } else {
+      _snack(
+        context,
+        tx('Vorgemerkter Zug geht nicht mehr.', 'Premove is no longer legal.'),
+      );
+    }
+  }
+
+  void _onPremoveTap(int sq) {
+    final mine = _iAmWhite ? PieceColor.white : PieceColor.black;
+    final piece = _game.position.pieceAt(sq);
+    setState(() {
+      if (_premove != null) {
+        _premove = null;
+        _preSel = piece?.color == mine ? sq : null;
+      } else if (_preSel == null || sq == _preSel) {
+        _preSel = piece?.color == mine && sq != _preSel ? sq : null;
+      } else if (piece?.color == mine) {
+        _preSel = sq;
+      } else {
+        _premove = (_preSel!, sq);
+        _preSel = null;
+      }
+    });
+  }
+
+  int _left(bool white) {
+    final base = white ? _g.whiteMs : _g.blackMs;
+    if (!_active || _g.whiteToMove != white) return base;
+    // Fernschach: ab dem letzten Zug laut Server rechnen (die Seite kann
+    // Stunden später geöffnet werden). Auch vor dem ersten Zug läuft die Frist.
+    if (_g.isDaily) {
+      final since = _g.lastMoveAt ?? _syncedAt;
+      return base -
+          DateTime.now().toUtc().difference(since.toUtc()).inMilliseconds;
+    }
+    if (_g.moves.length < 2) return base;
+    return base - DateTime.now().difference(_syncedAt).inMilliseconds;
+  }
+
+  void _tick() {
+    if (!mounted || !_active) return;
+    setState(() {});
+    // Gegner hat keine Zeit mehr (oder fängt nicht an) -> beim Server melden.
+    if (_spectator) return;
+    final oppToMove = _g.whiteToMove != _iAmWhite;
+    if (!oppToMove) return;
+    final overdue = _g.isDaily
+        ? _left(!_iAmWhite) <= -1000
+        : _g.moves.length < 2
+        ? DateTime.now().difference(_syncedAt) > const Duration(seconds: 61)
+        : _left(!_iAmWhite) <= 0;
+    final last = _lastClaim;
+    if (overdue &&
+        (last == null ||
+            DateTime.now().difference(last) > const Duration(seconds: 3))) {
+      _lastClaim = DateTime.now();
+      _api.claimTimeout(_g.id).then(_update, onError: (_) {});
+    }
+  }
+
+  void _onSquareTap(int sq) {
+    if (_pending != null) return;
+    if (!_myTurn) {
+      if (_canPremove) _onPremoveTap(sq);
+      return;
+    }
+    final pos = _game.position;
+    if (_selected != null && pos.isLegal(_selected!, sq)) {
+      _tryMove(_selected!, sq);
+      return;
+    }
+    final piece = pos.pieceAt(sq);
+    setState(() {
+      _selected =
+          piece != null && piece.color == pos.sideToMove && _selected != sq
+          ? sq
+          : null;
+    });
+  }
+
+  Future<void> _tryMove(int from, int to, {bool premove = false}) async {
+    if (!_myTurn || _pending != null) return;
+    final pos = _game.position;
+    if (!pos.isLegal(from, to)) return setState(() => _selected = null);
+    PieceType? promotion;
+    if (pos.isPromotion(from, to)) {
+      promotion = premove || SettingsService.instance.value.autoQueen
+          ? PieceType.queen
+          : await _askPromotion(pos.sideToMove);
+      if (promotion == null) return setState(() => _selected = null);
+      if (!mounted || !_myTurn) return;
+    }
+    final played = _game.play(from, to, promotion: promotion);
+    if (played == null) return;
+    final outcome = _game.outcome;
+    String? result;
+    if (outcome != null) {
+      result = outcome.winner == null
+          ? '1/2-1/2'
+          : (outcome.winner == PieceColor.white ? '1-0' : '0-1');
+    }
+    final pending = (
+      uci: played.move.uci,
+      ply: _g.moves.length + 1,
+      result: result,
+      reason: outcome?.reason.name,
+      san: san(played.notation),
+    );
+    if (!premove && _needsConfirm) {
+      setState(() {
+        _selected = null;
+        _pending = pending;
+      });
+      return;
+    }
+    await _send(pending);
+  }
+
+  /// Bestätigter Zug: senden.
+  Future<void> _confirmPending() async {
+    final p = _pending;
+    if (p == null) return;
+    setState(() => _pending = null);
+    await _send(p);
+  }
+
+  /// Zug zurücknehmen, bevor er gesendet wurde.
+  void _cancelPending() => setState(() {
+    _pending = null;
+    _game = gameFromUci(_g.moves);
+  });
+
+  Future<void> _send(
+    ({String uci, int ply, String? result, String? reason, String san}) p,
+  ) async {
+    setState(() {
+      _selected = null;
+      _sending = true;
+    });
+    try {
+      final g = await _api.playMove(
+        _g.id,
+        p.uci,
+        p.ply,
+        endResult: p.result,
+        endReason: p.reason,
+      );
+      _sending = false;
+      _update(g);
+    } catch (e) {
+      _sending = false;
+      if (mounted) _snack(context, e.toString());
+      try {
+        final g = await _api.game(_g.id);
+        if (mounted) {
+          setState(() {
+            _g = g;
+            _game = gameFromUci(g.moves);
+            _syncedAt = DateTime.now();
+          });
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<PieceType?> _askPromotion(PieceColor color) => showDialog<PieceType>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(tx('Bauernumwandlung', 'Pawn promotion')),
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final t in const [
+              PieceType.queen,
+              PieceType.rook,
+              PieceType.bishop,
+              PieceType.knight,
+            ])
+              Padding(
+                padding: const EdgeInsets.all(5),
+                child: InkWell(
+                  key: Key('online_promote_${t.name}'),
+                  onTap: () => Navigator.of(context).pop(t),
+                  child: Container(
+                    color: AppColors.lightSquare,
+                    width: 56,
+                    height: 56,
+                    child: PieceView(Piece(t, color), size: 56),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  Future<void> _resign() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(tx('Wirklich aufgeben?', 'Really resign?')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(tx('Nein', 'No')),
+          ),
+          TextButton(
+            key: const Key('online_resign_yes'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(tx('Ja, aufgeben', 'Yes, resign')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      _update(await _api.resign(_g.id));
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    }
+  }
+
+  Future<void> _offerDraw() async {
+    try {
+      _update(await _api.offerDraw(_g.id));
+      if (mounted) {
+        _snack(context, tx('Remis angeboten.', 'Draw offered.'));
+      }
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    }
+  }
+
+  Future<void> _answerDraw(bool accept) async {
+    try {
+      _update(await _api.answerDraw(_g.id, accept: accept));
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    }
+  }
+
+  String? get _opponentId => _g.opponentOf(_me);
+  String get _opponentName =>
+      _players[_opponentId]?.name ?? tx('Gegner', 'Opponent');
+
+  /// Revanche: neue Herausforderung an denselben Gegner, Farben getauscht.
+  Future<void> _rematch() async {
+    final opp = _opponentId;
+    if (opp == null) return;
+    try {
+      final g = await _api.createGame(
+        color: _iAmWhite ? 'black' : 'white',
+        initialMs: _g.initialMs,
+        incrementMs: _g.incrementMs,
+        invitedId: opp,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              OnlineLobbyPage(waitingFor: g, waitingName: _opponentName),
+        ),
+      );
+    } catch (e) {
+      if (mounted) _snack(context, e.toString());
+    }
+  }
+
+  /// Beendete Online-Partie in den eigenen Verlauf (für Analyse und Statistik).
+  Future<void> _saveToHistory() async {
+    try {
+      await saveOnlineGame(_g, myId: _me, opponentName: _opponentName);
+    } catch (_) {}
+  }
+
+  /// Ergebnis-Karte nach Partieende: Symbol, Ergebnis, Wertungsänderung.
+  Widget _endCard(String status) {
+    final won =
+        (_g.result == '1-0' && _iAmWhite) || (_g.result == '0-1' && !_iAmWhite);
+    final draw = _g.result == '1/2-1/2';
+    final change = _g.ratingChangeFor(_me);
+    const green = Color(0xFF6FBF73);
+    const red = Color(0xFFE07A6A);
+    return LuxuryCard(
+      key: const Key('online_end_card'),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      child: Column(
+        children: [
+          MedalIcon(
+            won
+                ? Icons.emoji_events
+                : draw
+                ? Icons.handshake_outlined
+                : Icons.flag_outlined,
+            highlight: won,
+            size: 52,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            status,
+            key: const Key('online_status'),
+            textAlign: TextAlign.center,
+            style: AppText.display(18, color: AppColors.gold),
+          ),
+          if (change != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('online_rating_change'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                color: (change >= 0 ? green : red).withValues(alpha: 0.14),
+                border: Border.all(
+                  color: (change >= 0 ? green : red).withValues(alpha: 0.5),
+                ),
+              ),
+              child: Text(
+                tx(
+                  'Online-Wertung ${change >= 0 ? '▲' : '▼'} ${change.abs()}',
+                  'Online rating ${change >= 0 ? '▲' : '▼'} ${change.abs()}',
+                ),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _resultText() {
+    if (_g.status == OnlineGameStatus.aborted) {
+      return tx('Partie abgebrochen', 'Game aborted');
+    }
+    final won =
+        (_g.result == '1-0' && _iAmWhite) || (_g.result == '0-1' && !_iAmWhite);
+    final draw = _g.result == '1/2-1/2';
+    final reason = switch (_g.reason) {
+      'resign' => tx('Aufgabe', 'resignation'),
+      'agreement' => tx('Einigung', 'agreement'),
+      'timeout' => tx('Zeit abgelaufen', 'time out'),
+      'checkmate' => tx('Schachmatt', 'checkmate'),
+      'stalemate' => tx('Patt', 'stalemate'),
+      'repetition' => tx('Stellungswiederholung', 'repetition'),
+      'fiftyMoves' => tx('50-Züge-Regel', '50-move rule'),
+      'insufficientMaterial' => tx(
+        'ungenügendes Material',
+        'insufficient material',
+      ),
+      _ => _g.reason ?? '',
+    };
+    if (_spectator) {
+      final who = draw
+          ? tx('Remis', 'Draw')
+          : (_g.result == '1-0'
+                ? tx('Weiß gewinnt', 'White wins')
+                : tx('Schwarz gewinnt', 'Black wins'));
+      return '${_g.result ?? ''} · $who · $reason';
+    }
+    final head = draw
+        ? tx('Remis', 'Draw')
+        : (won ? tx('Gewonnen!', 'You won!') : tx('Verloren', 'You lost'));
+    return '$head · $reason';
+  }
+
+  Future<void> _maybeAnnounce() async {
+    if (_announced || _active || !mounted) return;
+    if (_g.status != OnlineGameStatus.finished &&
+        _g.status != OnlineGameStatus.aborted)
+      return;
+    _announced = true;
+    if (_spectator) return;
+    await _saveToHistory();
+    final before = OnlineService.instance.me?.rating;
+    await OnlineService.instance.refreshMe();
+    final after = OnlineService.instance.me?.rating;
+    if (!mounted) return;
+    final diff = (before != null && after != null) ? after - before : 0;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const Key('online_result'),
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: AppColors.gold.withValues(alpha: 0.5)),
+        ),
+        icon: const CrownMark(size: 26),
+        title: Text(
+          _resultText(),
+          textAlign: TextAlign.center,
+          style: AppText.display(22),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        content: Text(
+          textAlign: TextAlign.center,
+          diff == 0
+              ? tx(
+                  'Online-Wertung: ${after ?? '–'}',
+                  'Online rating: ${after ?? '–'}',
+                )
+              : tx(
+                  'Online-Wertung: $after (${diff > 0 ? '+' : ''}$diff)',
+                  'Online rating: $after (${diff > 0 ? '+' : ''}$diff)',
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _playerBar(bool white) {
+    final id = white ? _g.whiteId : _g.blackId;
+    final p = id == null ? null : _players[id];
+    final toMove = _active && _g.whiteToMove == white;
+    final left = _left(white);
+    return LuxuryCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                if (p != null)
+                  OnlineAvatar(profile: p, size: 34)
+                else
+                  CircleAvatar(
+                    radius: 17,
+                    backgroundColor: AppColors.surfaceHigh,
+                  ),
+                Positioned(
+                  right: -2,
+                  bottom: -2,
+                  child: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: white
+                          ? const Color(0xFFFBF7EE)
+                          : const Color(0xFF1B1A1F),
+                      border: Border.all(color: AppColors.gold, width: 1.5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${p?.name ?? '…'}${id == _me ? tx(' · du', ' · you') : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                if (p != null)
+                  Text(
+                    '${p.country == null ? '' : '${countryFlag(p.country!)} '}${p.rating}',
+                    maxLines: 1,
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+              ],
+            ),
+          ),
+          ?_bubble(id),
+          Container(
+            key: Key(white ? 'online_clock_white' : 'online_clock_black'),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: toMove ? AppColors.gold : AppColors.surfaceHigh,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              _clock(left),
+              style: AppText.display(
+                18,
+                weight: 700,
+                color: toMove
+                    ? AppColors.onGold
+                    : (left < (_g.isDaily ? 3600000 : 20000)
+                          ? const Color(0xFFE07A6A)
+                          : AppColors.text),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final flipped = !_spectator && !_iAmWhite;
+    final last = _game.lastMove?.move;
+    final status = _active && _spectator
+        ? (_g.whiteToMove
+              ? tx('Weiß ist am Zug', 'White to move')
+              : tx('Schwarz ist am Zug', 'Black to move'))
+        : _active
+        ? (_g.moves.length < 2 && _g.whiteToMove != _iAmWhite
+              ? tx(
+                  'Warte auf den ersten Zug des Gegners …',
+                  'Waiting for the opponent’s first move …',
+                )
+              : (_myTurn || (_sending)
+                    ? tx('Du bist am Zug', 'Your move')
+                    : tx('Gegner denkt nach …', 'Opponent is thinking …')))
+        : _resultText();
+    return RoyalScaffold(
+      decor: false,
+      maxWidth: kWideContentWidth,
+      appBar: AppBar(
+        title: Text(
+          _spectator
+              ? tx('Zuschauen ${_g.timeLabel}', 'Watching ${_g.timeLabel}')
+              : _g.isDaily
+              ? tx(
+                  'Fernpartie · ${_g.timeLabel}',
+                  'Daily game · ${_g.timeLabel}',
+                )
+              : tx(
+                  'Online-Partie ${_g.timeLabel}',
+                  'Online game ${_g.timeLabel}',
+                ),
+          style: AppText.display(20),
+        ),
+        centerTitle: true,
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final wide = c.maxWidth >= 900;
+          final size = wide
+              ? (c.maxHeight - 150).clamp(320.0, 600.0).toDouble()
+              : (c.maxWidth - 32).clamp(200.0, 560.0).toDouble();
+          final board = Center(
+            child: SizedBox(
+              width: size,
+              child: ChessBoard(
+                key: const Key('online_board'),
+                position: _game.position,
+                selected: _myTurn ? _selected : _preSel,
+                lastMove: last,
+                flipped: flipped,
+                interactive: _pending == null && (_myTurn || _canPremove),
+                moveCount: _game.moves.length,
+                premove: [
+                  if (_premove case final p?) ...[p.$1, p.$2],
+                ],
+                onSquareTap: _onSquareTap,
+                onDragStart: (sq) {
+                  if (_myTurn && _pending == null)
+                    setState(() => _selected = sq);
+                },
+                onDrop: (from, to) => _tryMove(from, to),
+              ),
+            ),
+          );
+          final moveStrip = MoveStrip(
+            key: const Key('online_moves'),
+            moves: _game.moves,
+            emptyText: tx('Noch keine Züge', 'No moves yet'),
+          );
+          final controls = <Widget>[
+            if (_pending case final p?) ...[
+              const SizedBox(height: 10),
+              LuxuryCard(
+                key: const Key('online_pending'),
+                padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        tx('Zug ${p.san} senden?', 'Send move ${p.san}?'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('online_cancel_move'),
+                      onPressed: _cancelPending,
+                      child: Text(tx('Zurück', 'Undo')),
+                    ),
+                    const SizedBox(width: 4),
+                    FilledButton(
+                      key: const Key('online_confirm_move'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.gold,
+                        foregroundColor: AppColors.onGold,
+                      ),
+                      onPressed: _confirmPending,
+                      child: Text(tx('Senden', 'Send')),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (_premove != null && _pending == null) ...[
+              const SizedBox(height: 6),
+              Text(
+                tx(
+                  'Zug vorgemerkt – antippen zum Löschen',
+                  'Premove set – tap to clear',
+                ),
+                key: const Key('online_premove_hint'),
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+              ),
+            ],
+            const SizedBox(height: 12),
+            if (_g.status == OnlineGameStatus.finished && !_spectator)
+              _endCard(status)
+            else
+              Text(
+                status,
+                key: const Key('online_status'),
+                textAlign: TextAlign.center,
+                style: AppText.display(
+                  18,
+                  color: _active ? AppColors.text : AppColors.gold,
+                ),
+              ),
+            if (_g.isDaily && _active && !_spectator)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  tx(
+                    'Fernpartie: Jeder Zug hat ${_g.timeLabel.replaceAll('/Zug', '')} Zeit. '
+                        'Du kannst die Seite schließen – deine Partien findest du unter „Online spielen“.',
+                    'Daily game: every move has ${_g.timeLabel.replaceAll('/move', '')}. '
+                        'You can close this page – find your games under “Play online”.',
+                  ),
+                  key: const Key('online_daily_hint'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                ),
+              ),
+            const SizedBox(height: 12),
+            if (!_spectator &&
+                _active &&
+                _g.drawOffer != null &&
+                _g.drawOffer != _me)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: LuxuryCard(
+                  key: const Key('online_draw_offer'),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                  child: Column(
+                    children: [
+                      Text(
+                        tx(
+                          '$_opponentName bietet Remis an.',
+                          '$_opponentName offers a draw.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          TextButton(
+                            key: const Key('online_draw_accept'),
+                            onPressed: () => _answerDraw(true),
+                            child: Text(tx('Annehmen', 'Accept')),
+                          ),
+                          TextButton(
+                            key: const Key('online_draw_decline'),
+                            onPressed: () => _answerDraw(false),
+                            child: Text(tx('Ablehnen', 'Decline')),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_spectator)
+              Center(
+                child: TextButton.icon(
+                  key: const Key('online_back'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back),
+                  label: Text(tx('Zurück', 'Back')),
+                ),
+              )
+            else if (_active)
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('online_draw'),
+                    onPressed: _g.drawOffer == null && _g.moves.length >= 2
+                        ? _offerDraw
+                        : null,
+                    icon: const Icon(Icons.handshake_outlined),
+                    label: Text(
+                      _g.drawOffer == _me
+                          ? tx('Remis angeboten', 'Draw offered')
+                          : tx('Remis anbieten', 'Offer draw'),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('online_resign'),
+                    onPressed: _resign,
+                    icon: const Icon(Icons.flag_outlined),
+                    label: Text(tx('Aufgeben', 'Resign')),
+                  ),
+                  IconButton(
+                    key: const Key('online_emote'),
+                    tooltip: tx('Kurznachricht', 'Quick message'),
+                    onPressed: _openEmotes,
+                    icon: Icon(
+                      Icons.chat_bubble_outline,
+                      color: AppColors.gold,
+                    ),
+                  ),
+                ],
+              )
+            else ...[
+              if (_g.status == OnlineGameStatus.finished &&
+                  _opponentId != null &&
+                  _g.arenaId == null)
+                GoldButton(
+                  key: const Key('online_rematch'),
+                  label: tx('Revanche', 'Rematch'),
+                  icon: Icons.replay,
+                  onPressed: _rematch,
+                ),
+              if (_canEmote)
+                Center(
+                  child: TextButton.icon(
+                    key: const Key('online_emote'),
+                    onPressed: _openEmotes,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: Text(tx('Kurznachricht', 'Quick message')),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton.icon(
+                  key: const Key('online_back'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back),
+                  label: Text(
+                    _g.arenaId != null
+                        ? tx('Zurück zur Arena', 'Back to the arena')
+                        : tx('Zurück zur Lobby', 'Back to the lobby'),
+                  ),
+                ),
+              ),
+            ],
+          ];
+          if (!wide) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                _playerBar(flipped),
+                const SizedBox(height: 8),
+                board,
+                const SizedBox(height: 8),
+                _playerBar(!flipped),
+                const SizedBox(height: 10),
+                Center(
+                  child: SizedBox(width: size, child: moveStrip),
+                ),
+                ...controls,
+              ],
+            );
+          }
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: size,
+                  child: Column(
+                    children: [
+                      _playerBar(flipped),
+                      const SizedBox(height: 8),
+                      board,
+                      const SizedBox(height: 8),
+                      _playerBar(!flipped),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      MoveTable(
+                        key: const Key('online_move_table'),
+                        moves: _game.moves,
+                        height: (size * 0.5).clamp(160.0, 320.0).toDouble(),
+                      ),
+                      ...controls,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

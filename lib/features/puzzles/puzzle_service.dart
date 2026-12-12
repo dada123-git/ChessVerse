@@ -112,7 +112,28 @@ class PuzzleStats {
 }
 
 /// Auswahl für das Training.
-enum PuzzleFilter { all, mate1, mate2, mate3, tactics }
+enum PuzzleFilter {
+  all,
+  mate1,
+  mate2,
+  mate3,
+  tactics,
+  fork,
+  pin,
+  skewer,
+  discoveredAttack,
+  backRankMate;
+
+  /// Motiv-Filter: passendes Thema (sonst null).
+  PuzzleTheme? get motif => switch (this) {
+        fork => PuzzleTheme.fork,
+        pin => PuzzleTheme.pin,
+        skewer => PuzzleTheme.skewer,
+        discoveredAttack => PuzzleTheme.discoveredAttack,
+        backRankMate => PuzzleTheme.backRankMate,
+        _ => null,
+      };
+}
 
 class PuzzleService extends ChangeNotifier {
   PuzzleService(this._store, {List<Puzzle>? puzzles, Random? random})
@@ -133,6 +154,9 @@ class PuzzleService extends ChangeNotifier {
 
   PuzzleStats get stats => _stats;
   List<Puzzle> get puzzles => _puzzles ?? const [];
+
+  /// Anzahl der Rätsel für einen Filter.
+  int count(PuzzleFilter f) => puzzles.where((p) => matches(p, f)).length;
 
   /// Lädt die mitgelieferten Rätsel und den gespeicherten Fortschritt.
   Future<void> load() async {
@@ -175,6 +199,7 @@ class PuzzleService extends ChangeNotifier {
         PuzzleFilter.mate2 => p.theme == PuzzleTheme.mate2,
         PuzzleFilter.mate3 => p.theme == PuzzleTheme.mate3,
         PuzzleFilter.tactics => !p.theme.isMate,
+        _ => p.themes.contains(f.motif),
       };
 
   /// Nächstes Rätsel nahe an der eigenen Wertung (noch nicht versucht,

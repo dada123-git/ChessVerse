@@ -12,8 +12,6 @@ import '../academy/academy_service.dart';
 import '../academy/academy_content.dart';
 import '../puzzles/puzzle_service.dart';
 import '../../core/widgets/feature_tile.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 
 class LearnPage extends StatelessWidget {
   const LearnPage({super.key});
@@ -74,36 +72,13 @@ class LearnPage extends StatelessWidget {
                       .push(MaterialPageRoute<void>(builder: (_) => const AcademyPage())),
                 ),
               ],
-              side: _ProgressRing(value: total == 0 ? 0 : done / total),
+              side: ProgressRing(value: total == 0 ? 0 : done / total),
+              compactSide: true,
             );
           },
         ),
         footer: const [
           TileGrid(minTileWidth: 380, children: [DailyPuzzleCard(), TipOfTheDayCard()]),
         ],
-      );
-}
-
-class _ProgressRing extends StatelessWidget {
-  const _ProgressRing({required this.value});
-  final double value;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 120,
-        height: 120,
-        child: Stack(alignment: Alignment.center, children: [
-          SizedBox(
-            width: 120,
-            height: 120,
-            child: CircularProgressIndicator(
-              value: value,
-              strokeWidth: 9,
-              color: AppColors.gold,
-              backgroundColor: AppColors.track,
-            ),
-          ),
-          Text('${(value * 100).round()} %', style: AppText.display(22, weight: 700)),
-        ]),
       );
 }

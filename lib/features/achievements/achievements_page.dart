@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/feature_tile.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
@@ -21,8 +22,37 @@ class DailyGoalsCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(tx('Tagesziele', 'Daily goals'), style: AppText.display(17, weight: 700))),
-          Text(tx('🔥 $streak Tage', '🔥 $streak days'), key: const Key('goal_streak')),
+          Tooltip(
+            message: tx('Tage in Folge, an denen du alle Tagesziele geschafft hast',
+                'Days in a row on which you completed all daily goals'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.gold.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
+              ),
+              child: Text(
+                isEnglish
+                    ? '🔥 Goal streak $streak'
+                    : '🔥 Ziel-Serie $streak',
+                key: const Key('goal_streak'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
         ]),
+        const SizedBox(height: 10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            key: const Key('goals_progress'),
+            value: goals.isEmpty ? 0 : goals.where((g) => g.done).length / goals.length,
+            minHeight: 5,
+            backgroundColor: AppColors.track,
+            color: AppColors.gold,
+          ),
+        ),
         const SizedBox(height: 8),
         for (final g in goals)
           Padding(
@@ -50,6 +80,7 @@ class AchievementsPage extends StatelessWidget {
     final all = computeBadges();
     final earned = all.where((b) => b.earned).length;
     return RoyalScaffold(
+      maxWidth: kWideContentWidth,
       appBar: AppBar(title: Text(tx('Erfolge', 'Achievements'), style: AppText.display(20)), centerTitle: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
@@ -66,41 +97,75 @@ class AchievementsPage extends StatelessWidget {
             const SizedBox(height: 18),
             SectionHeader(g.label),
             const SizedBox(height: 8),
-            for (final b in all.where((b) => b.group == g)) ...[
-              LuxuryCard(
-                key: Key('badge_${b.id}'),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                child: Row(children: [
-                  Icon(b.icon, size: 28, color: b.earned ? AppColors.gold : AppColors.textMuted),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(b.title,
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: b.earned ? AppColors.text : AppColors.textMuted)),
-                      Text(b.description, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                      const SizedBox(height: 4),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                            value: b.progress, minHeight: 5, color: AppColors.gold,
-                            backgroundColor: AppColors.track),
-                      ),
-                    ]),
-                  ),
-                  const SizedBox(width: 10),
-                  b.earned
-                      ? Icon(Icons.verified, color: AppColors.gold, key: Key('earned_${b.id}'))
-                      : Text('${b.current > b.target ? b.target : b.current}/${b.target}',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                ]),
-              ),
-              const SizedBox(height: 8),
-            ],
+            TileGrid(
+              minTileWidth: 300,
+              gap: 8,
+              children: [
+                for (final b in all.where((b) => b.group == g)) _BadgeCard(b),
+              ],
+            ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _BadgeCard extends StatelessWidget {
+  const _BadgeCard(this.b);
+
+  final Achievement b;
+
+  @override
+  Widget build(BuildContext context) {
+    return LuxuryCard(
+      key: Key('badge_${b.id}'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      background: b.earned
+          ? LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColors.cardWarm, AppColors.surface],
+            )
+          : null,
+      child: Row(children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: b.earned ? AppColors.goldGradient : null,
+            color: b.earned ? null : AppColors.track,
+            border: b.earned
+                ? null
+                : Border.all(color: AppColors.textMuted.withValues(alpha: 0.3)),
+          ),
+          child: Icon(b.icon,
+              size: 22, color: b.earned ? AppColors.onGold : AppColors.textMuted),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(b.title,
+                style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: b.earned ? AppColors.text : AppColors.textMuted)),
+            Text(b.description, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                  value: b.progress, minHeight: 5, color: AppColors.gold,
+                  backgroundColor: AppColors.track),
+            ),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        b.earned
+            ? Icon(Icons.verified, color: AppColors.gold, key: Key('earned_${b.id}'))
+            : Text('${b.current > b.target ? b.target : b.current}/${b.target}',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+      ]),
     );
   }
 }

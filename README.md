@@ -1,6 +1,127 @@
-# ChessVerse – Alpha 0.19.0
+# ChessVerse – Alpha 0.60.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Turnier unter Freunden (Alpha 0.38.0)
+- `supabase/015_friend_tournament.sql` nach 014 einmal ausführen: Tabellen `tournaments`, `tournament_players`, `tournament_pairings`, Spalte `games.tournament_id`, Trigger `games_tournament`, RPCs create/join/leave/cancel/start_tournament, tournament_play, tournament_forfeit, friend_tournaments.
+- Paarungen: `roundRobinPairings` in online_api.dart = gleiche Regel wie im SQL (live geprüft).
+
+## Spielerprofil (Alpha 0.37.0)
+- `supabase/014_profile_more.sql` nach 013 einmal ausführen: Spalten `avatar`, `bio`, `favorite_opening` (mit Prüfungen) und Farbgrenze 0–5.
+- Widgets in `lib/features/online/online_profile_widgets.dart` (OnlineAvatar, EditOnlineProfilePage, countryFlag).
+
+## Rätsel-Rangliste (Alpha 0.36.0)
+- `supabase/013_puzzle_ranking.sql` nach 012 einmal ausführen: Tabelle `puzzle_scores`, RPC `submit_puzzle_score` (Grenzen, alle 5 s, Rekorde sinken nie) und `puzzle_ranking`.
+
+
+
+## Online-Statistik (Alpha 0.34.0)
+- `supabase/012_rating_history.sql` nach 011 einmal ausführen: Spalten `white_rating/black_rating/white_change/black_change` in `games`, `_finish` schreibt sie mit.
+- Seite `lib/features/online/online_stats_page.dart` (OnlineStats.compute, OnlineSpeed).
+
+## Kurznachrichten (Alpha 0.33.0)
+- `supabase/011_game_emotes.sql` nach 010 einmal ausführen: Tabelle `game_emotes` (Code 0–5), RPC `send_game_emote`, Realtime.
+
+## Wochen-Rangliste (Alpha 0.32.0)
+- `supabase/010_weekly.sql` nach 009 einmal ausführen: Funktion `weekly_ranking` (nur lesen), Index `games_ended`.
+- Online-Abzeichen in `lib/features/achievements/achievements.dart` (BadgeGroup.online).
+
+## Verlauf nachholen (Alpha 0.31.0)
+- `lib/features/online/online_history.dart`: `saveOnlineGame`, `syncOnlineHistory` (aufgerufen von `OnlineAlerts.refresh`, wenn eine eigene Partie aus der Liste der laufenden verschwindet).
+- Keine neue Datenbank-Datei.
+
+## Clan-Verwaltung (Alpha 0.30.0)
+- `supabase/009_clan_admin.sql` nach 008 einmal ausführen: RPCs `set_clan_role`, `kick_clan_member`, `transfer_clan`, `leave_clan` (Nachfolge), `update_clan`.
+- App: `lib/features/online/clan_admin.dart` (ClanMemberMenu, EditClanPage).
+
+## Hinweise (Alpha 0.29.0)
+- `lib/features/online/online_alerts.dart`: `OnlineAlerts.instance` (zählt am Zug/Einladungen/Anfragen/Duelle, alle 30 s), `AlertBadge`, `AlertDot`. In Tests `OnlineAlerts.autoRefresh = false`.
+- Keine neue Datenbank-Datei.
+
+## Clan-Duelle (Alpha 0.28.0)
+- `supabase/008_clan_duel.sql` nach 007 einmal ausführen: Spalten `arenas.clan_a/clan_b/duel_status`, `arena_players.clan_id`, RPCs `create_clan_duel`, `answer_clan_duel`, neue Fassungen von `create_arena`, `join_arena`, `arena_pair` (Clan gegen Clan).
+- App: `lib/features/online/clan_duel_page.dart` (ClanDuelsPage, CreateClanDuelPage); Duell-Anzeige in `ArenaPage`.
+
+## Fernschach (Alpha 0.27.0)
+- `supabase/007_daily.sql` nach 006 einmal ausführen: Bedenkzeit bis 7 Tage, Trigger `games_daily_clock` (Uhr nach jedem Zug voll), `games_check_time` (erlaubte Zeiten), neue Fassungen von `claim_timeout` (Start-Frist = ganze Bedenkzeit) und `quick_match` (Fern-Herausforderungen 3 Tage findbar).
+- Fernpartie = `initial_ms >= 86 400 000` (`OnlineGame.isDaily`).
+
+## Zuschauen und Profile (Alpha 0.26.0)
+- `supabase/006_watch.sql` nach 005 einmal ausführen: Leseregel „freunde zuschauen“ für laufende Partien, Indizes für Spielerpartien.
+- App: `lib/features/online/online_social_page.dart` (LiveGamesPage, OnlinePlayerPage); Zuschauer-Modus in `OnlineGamePage`.
+
+## Arena (Alpha 0.25.0)
+- `supabase/005_arena.sql` nach 004 einmal ausführen: Tabellen `arenas`, `arena_players`, Spalte `games.arena_id`, RPCs `create_arena`, `join_arena`, `leave_arena`, `arena_pair`; `_finish` vergibt Arena-Punkte.
+- App: `lib/features/online/arena_page.dart` (Liste, Erstellen, Arena mit Tabelle und automatischer Paarung).
+
+## Remis und Revanche (Alpha 0.24.0)
+- `supabase/004_draw_offer.sql` nach 003 einmal ausführen: Spalte `games.draw_offer`, RPCs `offer_draw`, `answer_draw`, `play_move` löscht offene Angebote.
+- Online-Partien im Verlauf: `GameMode.online`, `GameSettings.opponentName`, ID `online-<Partie>`.
+
+## Zugprüfung (Alpha 0.23.0)
+- `supabase/003_move_check.sql` nach 002 einmal ausführen: Spalte `games.fen`, Regel-Funktionen `_cv_*` (nur intern), neues `play_move` mit Zugprüfung und Matt/Patt-Erkennung.
+
+## Inhalte und App-Symbol (Alpha 0.22.0)
+- Rätsel-Motive: `lib/features/puzzles/motifs.dart`, Einordnung aller Rätsel mit `dart run tool/classify_puzzles.dart assets/puzzles/puzzles.json`.
+- App-Symbole neu erzeugen: `python tool/make_icons.py` (braucht Pillow).
+
+## Chat und Schnellsuche (Alpha 0.21.0)
+- `supabase/002_chat_matchmaking.sql` nach 001 einmal ausführen: Tabelle `messages` (RLS: nur Freunde/Clan), `report_message`, Spam-Bremse, `quick_match`.
+- App: `lib/features/online/chat_page.dart`, `chat_filter.dart`; Lobby-Knopf „Gegner suchen“.
+
+## Online (Alpha 0.20.0)
+- Server: Supabase (Free). Datenbank-Bauplan `supabase/001_online.sql` einmal im SQL-Editor ausführen. In Supabase unter Authentication → Sign In / Providers „Allow anonymous sign-ins“ einschalten.
+- Zugang liegt in `online.json` im Projektordner (steht in `.gitignore`, wird nie hochgeladen):
+  `{"SUPABASE_URL": "https://….supabase.co", "SUPABASE_KEY": "sb_publishable_…"}` – nur der öffentliche Schlüssel, NIE der geheime (sb_secret).
+- Start mit Online: `flutter run -d chrome --web-port 8080 --dart-define-from-file=online.json`. Ohne den Zusatz bleibt alles offline.
+- Code: `lib/features/online/` (`online_api.dart` Schnittstelle + `FakeOnlineApi` für Tests, `supabase_api.dart`, `online_service.dart`, `online_hub_page.dart`, `online_game_page.dart`).
+- Noch offen: Chat, Regelprüfung der Züge auf dem Server, E-Mail-Konto (Gast-Konto gehört zum Browser).
 
 ## Testrunde (Alpha 0.19.0)
 - Alle Überläufe (RenderFlex overflow) auf Handybreite behoben, die ein automatischer Klick-Rundgang über alle Bereiche gefunden hat (Deutsch/dunkel und Englisch/hell).
@@ -34,7 +155,7 @@ All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
 - **Bibliothek** (Lernen → Bibliothek oder Startseite → Schachbibliothek).
 - **Eröffnungslexikon**: 31 Eröffnungen (offene, halboffene, geschlossene, indische, Flanke) mit ECO-Code, Idee und Brett zum Nachspielen. Suche nach Name, ECO oder Zügen. Knöpfe: „Ab hier gegen den Computer“, „Analysieren“, „Zu meinem Repertoire“.
 - **Schachbegriffe**: 52 Begriffe (Regeln, Taktik, Strategie, Endspiel, Allgemein).
-- **Klassische Partien**: Seekadettenmatt 1750, Unsterbliche 1851, Immergrüne 1852, Opernpartie 1858, Réti–Tartakower 1910, Lasker–Thomas 1912. Alle gemeinfrei, jede Zugfolge wird im Test geprüft (endet matt).
+- **Klassische Partien**: Seekadettenmatt 1750, Unsterbliche 1851, Immergrüne 1852, Opernpartie 1858, Réti–Tartakower 1910, Lasker–Thomas 1912, Levitsky–Marshall 1912 (Goldmünzen), Byrne–Fischer 1956 (Partie des Jahrhunderts). Jede Zugfolge wird im Test geprüft.
 - **Mein Repertoire**: Zugfolgen als Weiß oder Schwarz, aus dem Lexikon oder selbst eingegeben (deutsche oder englische Buchstaben).
 - **Favoriten und Notizen**: Stern bei Eröffnungen, Partien, Repertoire und eigenen Partien (Partie ansehen). Notizen speichern beim Tippen.
 - Code: `lib/features/library/`. Speicher: `chessverse.library.v1`. Tests: `test/library_test.dart`.
@@ -48,7 +169,7 @@ All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
 - Code: `lib/features/coach/`. Speicher: `chessverse.coach.v1`. Tests: `test/coach_test.dart`.
 
 ## Lernplattform, Etappe 2 (Alpha 0.13.0) – Schachakademie und neue Wertung
-- **Schachakademie** (Lernen → Schachakademie oder Startseite): 3 Lernpfade (Anfänger, Aufsteiger, Fortgeschritten), 6 Kurse, 18 Lektionen zu Regeln, Mattbildern, Eröffnung, Taktik, Mittelspiel und Endspiel.
+- **Schachakademie** (Lernen → Schachakademie oder Startseite): 3 Lernpfade (Anfänger, Aufsteiger, Fortgeschritten), 9 Kurse, 27 Lektionen zu Regeln, Mattbildern, Eröffnung, Taktik, Mittelspiel und Endspiel.
 - **Lektionen** bestehen aus Erklärungen (mit Brett), Aufgaben am Brett (mit Tipp und Lösung) und Quizfragen.
 - **Einstufungstest** (8 Aufgaben) empfiehlt den passenden Lernpfad.
 - **Prüfungen** ohne Tipps, bestanden ab 80 %. Dann gibt es ein **App-Zertifikat** (deutlich gekennzeichnet: kein offizieller Schachtitel).
@@ -64,7 +185,7 @@ All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
 - **Zeit-Challenge**: 3 Minuten, 3 Leben, Rätsel werden immer schwerer, Rekord wird gespeichert.
 - **Aus deinen Fehlern**: Fehler und Patzer aus deinen analysierten Partien gegen den Computer werden zu Rätseln.
 - **Tipp** (erst die Figur, dann der Zug) und **Lösung zeigen**. Mit Hilfe gelöst zählt für die Wertung als nicht gelöst.
-- **Rätsel selbst erzeugt** mit der eigenen Engine (`tool/make_puzzles.dart`): Selbstpartien mit absichtlichen Fehlern, dann nur Stellungen mit genau einem klar besten Zug. Keine fremde Datenbank, keine Lizenzfragen. Datei: `assets/puzzles/puzzles.json`.
+- **Rätsel selbst erzeugt** mit der eigenen Engine (`tool/make_puzzles.dart`): Selbstpartien mit absichtlichen Fehlern, dann nur Stellungen mit genau einem klar besten Zug. Keine fremde Datenbank, keine Lizenzfragen. Datei: `assets/puzzles/puzzles.json` (507 Rätsel, davon u. a. 42 Gabeln, 28 Spieße, 25 Abzugsangriffe, 13 Fesselungen, 94 Grundreihenmatts).
 - Speicher: `chessverse.puzzles.v1`. Code: `lib/features/puzzles/`. Tests: `test/puzzle_test.dart`.
 
 ### Weitere Rätsel erzeugen
@@ -269,3 +390,46 @@ flutter test
 | Alpha 0.17.0 | Wettkampf | Wettkampfzentrum offline (Schweizer System, Rundenturnier, Arena, Bestenliste), 20 Erfolge, Tagesziele, Online-Vorschau mit Clan-Entwurf, Online-Konzept |
 | Alpha 0.18.0 | Design | Volle Seiten: Hintergrund-Ornamente, Kachel-Raster, Startseite mit Tagesrätsel-Brett, Tageszielen, letzten Partien und Begriff des Tages, Banner mit echten Zahlen |
 | Alpha 0.19.0 | Testrunde | Rundgang durch alle Seiten auf Handy und PC, 10 Layoutfehler behoben, Bibliothek mit Eröffnung des Tages |
+| Alpha 0.20.0 | Online | Supabase: Gast-Anmeldung, Online-Partien mit Uhr und Wertung, Freunde per Code, Clans, Weltrangliste |
+| Alpha 0.21.0 | Online | Chat mit Freunden und im Clan (Filter, Melden), Schnellsuche nach Wertung |
+| Alpha 0.22.0 | Inhalte | Taktik-Motive in Rätseln, 3 neue Akademie-Kurse, 2 Klassiker, App-Symbol |
+| Alpha 0.23.0 | Online | Server prüft jeden Zug und erkennt Matt/Patt selbst (schummelsicher) |
+| Alpha 0.24.0 | Online | Remis anbieten, Revanche, Online-Partien im Verlauf und in der Analyse |
+| Alpha 0.25.0 | Online | Arena-Turniere mit echten Spielern, automatische Paarung, Punkte-Serien |
+| Alpha 0.26.0 | Online | Freunden live zuschauen, Spielerprofile mit Partienliste und Analyse |
+| Alpha 0.26.1 | Fehlerbehebung | Frisches Spielerprofil, verlassene Partien in Live-Liste ausgeblendet |
+| Alpha 0.27.0 | Online | Fernschach mit 1–7 Tagen pro Zug, „Du bist am Zug“ in der Partieliste |
+| Alpha 0.28.0 | Online | Clan-Duelle: Clan gegen Clan mit automatischer Paarung und Clan-Punkten |
+| Alpha 0.29.0 | Online | Rote Hinweis-Zähler: am Zug, Einladungen, Anfragen, Clan-Duelle |
+| Alpha 0.30.0 | Online | Clan-Verwaltung: Offiziere, entfernen, Anführer übergeben, Clan bearbeiten |
+| Alpha 0.31.0 | Online | Beendete Online- und Fernpartien werden im Verlauf nachgeholt |
+| Alpha 0.32.0 | Online | Wochen-Rangliste und fünf Online-Abzeichen |
+| Alpha 0.33.0 | Online | Kurznachrichten (feste Sätze) in der Partie |
+| Alpha 0.34.0 | Online | Online-Statistik: Wertungsverlauf, Bilanz nach Farbe/Bedenkzeit/Gegner |
+| Alpha 0.35.0 | Online | Zug bestätigen (Nie/Fernschach/Immer) und Zug vormerken |
+| Alpha 0.36.0 | Online | Rätsel-Rangliste (Wertung/Zeit-Challenge, alle/Freunde) |
+| Alpha 0.37.0 | Online | Spielerprofil: Symbol, Farbe, Land, Über mich, Lieblingseröffnung |
+| Alpha 0.38.0 | Online | Turniere unter Freunden (jeder gegen jeden, 3–8 Spieler) |
+| Alpha 0.38.1 | Fehlerjagd | Rundgang 710 Seiten ohne Fehler, kleine Layout-Verbesserungen |
+| Alpha 0.39.0 | Design-Feinschliff | Profil-Bilanz, Lernen, Karriere, Wettkampf, Trainer, Erfolge |
+| Alpha 0.40.0 | Design: Partie-Bildschirme | Spielerbilder, Zugliste, Breitbild mit Seitenleiste |
+| Alpha 0.41.0 | Design: Rätsel und Analyse | Breitbild zweispaltig |
+| Alpha 0.42.0 | Design: helles Design | Lesbare Auswahl-Knöpfe |
+| Alpha 0.43.0 | Design: Begrüßung und Online-Listen | Neue Spieler, Spielerbilder in Listen |
+| Alpha 0.44.0 | Design: Kurse und Karriere | Kurs-Kopf, Karriere übersichtlicher |
+| Alpha 0.45.0 | Design: Bibliothek | Klassiker mit Jahres-Medaille, Repertoire-Hinweis |
+| Alpha 0.46.0 | Design: Erste Schritte | Einstiegshilfe auf der Startseite |
+| Alpha 0.47.0 | Design: Spielende und Akademie | Spielende-Fenster, Akademie-Kopf |
+| Alpha 0.48.0 | Design: Online-Partie-Ende | Ergebnis-Karte und -Fenster |
+| Alpha 0.49.0 | Design: Ergebnisse | Sterne für Lektionen, Rekord-Fenster |
+| Alpha 0.50.0 | Fehler: Online in Neue Partie | Karte öffnet die Lobby |
+| Alpha 0.51.0 | Design: Rätsel, Statistik, Verlauf | Kopf-Karte, Balken, Filter |
+| Alpha 0.52.0 | Design: Eingabefelder, Clan | Einheitliche Felder, Clan-Wappen |
+| Alpha 0.53.0 | Feinschliff: Laptop-Bildschirm | Uhr nicht mehr abgeschnitten |
+| Alpha 0.54.0 | Feinschliff: kleine Handys | 360 px geprüft |
+| Alpha 0.55.0 | Sicherheitsfragen | Clan verlassen, Freund entfernen |
+| Alpha 0.56.0 | Tagesziele klarer | Ziel-Serie + Fortschrittsbalken |
+| Alpha 0.57.0 | Sicherheitsfragen 2 | Turnier absagen/beenden |
+| Alpha 0.58.0 | Große Schrift | Lange Wörter passen |
+| Alpha 0.59.0 | Große Schrift 2 | Statistik, Freundescode |
+| Alpha 0.60.0 | Kleinigkeiten | „Player“ auf Englisch |

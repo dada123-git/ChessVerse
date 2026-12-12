@@ -12,6 +12,7 @@ import '../analysis/game_analysis.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../sound/sound_service.dart';
+import '../../core/widgets/royal_alert.dart';
 import 'puzzle.dart';
 import 'puzzle_service.dart';
 
@@ -336,15 +337,17 @@ class _PuzzlePageState extends State<PuzzlePage> {
     if (!mounted) return;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => royalAlert(
         key: const Key('rush_result'),
-        title: Text(record
+        icon: record ? Icons.emoji_events : Icons.timer_outlined,
+        highlight: record,
+        title: record
             ? tx('Neuer Rekord!', 'New record!')
-            : tx('Zeit-Challenge vorbei', 'Time challenge over')),
-        content: Text(tx(
+            : tx('Zeit-Challenge vorbei', 'Time challenge over'),
+        content: tx(
           'Du hast $_score Rätsel gelöst. Dein Rekord: ${_service.stats.rushBest}.',
           'You solved $_score puzzles. Your record: ${_service.stats.rushBest}.',
-        )),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -362,6 +365,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
             PuzzleFilter.mate1 => tx('Matt in 1', 'Mate in 1'),
             PuzzleFilter.mate2 => tx('Matt in 2', 'Mate in 2'),
             PuzzleFilter.mate3 => tx('Matt in 3', 'Mate in 3'),
+            final f when f.motif != null => f.motif!.label,
             _ => tx('Taktiktraining', 'Tactics training'),
           },
         PuzzleMode.own => tx('Aus deinen Fehlern', 'From your mistakes'),
@@ -372,6 +376,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
   Widget build(BuildContext context) {
     final run = _run;
     return RoyalScaffold(
+      maxWidth: kWideContentWidth,
       appBar: AppBar(
         title: Text(_title, style: AppText.display(22)),
         centerTitle: true,
@@ -411,12 +416,11 @@ class _PuzzlePageState extends State<PuzzlePage> {
       _Tone.info => AppColors.gold,
     };
     return LayoutBuilder(builder: (context, c) {
-      final boardSize =
-          (c.maxHeight - 290).clamp(260.0, c.maxWidth - 32).toDouble();
-      return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
-        child: Column(
-          children: [
+      final wide = c.maxWidth >= 860;
+      final boardSize = wide
+          ? (c.maxHeight - 60).clamp(320.0, 600.0).toDouble()
+          : (c.maxHeight - 290).clamp(260.0, c.maxWidth - 32).toDouble();
+      final info = <Widget>[
             if (_rush) _rushBar() else _infoBar(p),
             const SizedBox(height: 6),
             Text(
@@ -424,7 +428,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
               key: const Key('puzzle_side'),
               style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
-            const SizedBox(height: 10),
+      ];
+      final board =
             SizedBox(
               width: boardSize,
               child: ChessBoard(
@@ -442,8 +447,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
                 },
                 onDrop: _tryMove,
               ),
-            ),
-            const SizedBox(height: 12),
+            );
+      final message =
             SizedBox(
               width: boardSize,
               child: LuxuryCard(
@@ -469,7 +474,42 @@ class _PuzzlePageState extends State<PuzzlePage> {
                   ],
                 ),
               ),
-            ),
+            );
+      if (wide) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              board,
+              const SizedBox(width: 24),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      ...info,
+                      const SizedBox(height: 18),
+                      SizedBox(width: double.infinity, child: message),
+                      const SizedBox(height: 14),
+                      if (!_rush) _buttons(run),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+        child: Column(
+          children: [
+            ...info,
+            const SizedBox(height: 10),
+            board,
+            const SizedBox(height: 12),
+            message,
             const SizedBox(height: 12),
             if (!_rush) _buttons(run),
           ],

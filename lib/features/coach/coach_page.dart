@@ -10,6 +10,7 @@ import '../academy/academy_service.dart';
 import '../academy/course_page.dart';
 import '../board/game_page.dart';
 import '../engine/chess_engine.dart';
+import '../home/showcase_widgets.dart';
 import '../puzzles/puzzle_page.dart';
 import '../puzzles/puzzle_service.dart';
 import '../storage/app_data.dart';
@@ -67,15 +68,19 @@ class CoachPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
-              PageHeader(
-                overline: tx('Training', 'Training'),
+              HeroBanner(
+                key: const Key('coach_hero'),
+                leading: _CoachPortrait(coach.persona),
+                overline: tx('Dein Trainer', 'Your coach'),
                 title: coach.persona.label,
-                subtitle: coach.persona.greeting(done, plan.length),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                children: [
+                text: coach.persona.greeting(done, plan.length),
+                stats: [
+                  StatCell(Icons.task_alt, '$done/${plan.length}',
+                      tx('Heute erledigt', 'Done today')),
+                  StatCell(Icons.psychology_outlined, dna.style.label,
+                      tx('Dein Stil', 'Your style')),
+                ],
+                actions: [
                   for (final p in Persona.values)
                     ChoiceChip(
                       key: Key('persona_${p.name}'),
@@ -85,8 +90,8 @@ class CoachPage extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(tx('Stil: ${coach.persona.style}', 'Style: ${coach.persona.style}'),
+              const SizedBox(height: 8),
+              Text(tx('Trainer-Stil: ${coach.persona.style}', 'Coach style: ${coach.persona.style}'),
                   style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
               const SizedBox(height: 20),
               SectionHeader(tx('Heute', 'Today')),
@@ -118,6 +123,10 @@ class CoachPage extends StatelessWidget {
                   for (final g in week) ...[
                     Row(children: [
                       Expanded(child: Text(g.title)),
+                      if (g.value >= g.target) ...[
+                        Icon(Icons.check_circle, size: 16, color: AppColors.gold),
+                        const SizedBox(width: 6),
+                      ],
                       Text('${g.value}/${g.target}',
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                     ]),
@@ -340,4 +349,27 @@ class SecondChanceListPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Rundes Trainer-Bild: Monogramm auf Goldverlauf.
+class _CoachPortrait extends StatelessWidget {
+  const _CoachPortrait(this.persona);
+
+  final Persona persona;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 58,
+        height: 58,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: AppColors.goldGradient,
+          boxShadow: [BoxShadow(color: AppColors.softShadow(), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          persona.label.split(' ').last.substring(0, 1),
+          style: AppText.display(28, weight: 700, color: AppColors.onGold),
+        ),
+      );
 }

@@ -12,8 +12,16 @@ import 'game_review_page.dart';
 import '../../core/l10n/strings.dart';
 
 /// Liste aller beendeten Partien (neueste zuerst).
-class GameHistoryPage extends StatelessWidget {
+class GameHistoryPage extends StatefulWidget {
   const GameHistoryPage({super.key});
+
+  @override
+  State<GameHistoryPage> createState() => _GameHistoryPageState();
+}
+
+class _GameHistoryPageState extends State<GameHistoryPage> {
+  /// null = alle Partien.
+  GameMode? _filter;
 
   @override
   Widget build(BuildContext context) {
@@ -35,25 +43,64 @@ class GameHistoryPage extends StatelessWidget {
       child: ListenableBuilder(
         listenable: data,
         builder: (context, _) {
-          final games = data.history;
+          final all = data.history;
+          final modes = {for (final g in all) g.mode};
+          final filter = modes.contains(_filter) ? _filter : null;
+          final games = filter == null
+              ? all
+              : [for (final g in all) if (g.mode == filter) g];
+          String chipLabel(GameMode m) => switch (m) {
+                GameMode.computer => tx('Computer', 'Computer'),
+                GameMode.local => tx('Zu zweit', 'Two players'),
+                GameMode.online => tx('Online', 'Online'),
+              };
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
               PageHeader(
                 overline: tx('Dein Profil', 'Your profile'),
                 title: tx('Partieverlauf', 'Game history'),
-                subtitle: games.isEmpty
+                subtitle: all.isEmpty
                     ? tx(
                         'Noch keine beendeten Partien. Spiel eine Partie zu Ende, '
                             'dann erscheint sie hier.',
                         'No finished games yet. Finish a game and it will '
                             'appear here.')
                     : isEnglish
-                    ? '${games.length} finished '
-                          '${games.length == 1 ? 'game' : 'games'} on this device.'
-                    : '${games.length} beendete '
-                          '${games.length == 1 ? 'Partie' : 'Partien'} auf diesem Gerät.',
+                    ? '${all.length} finished '
+                          '${all.length == 1 ? 'game' : 'games'} on this device.'
+                    : '${all.length} beendete '
+                          '${all.length == 1 ? 'Partie' : 'Partien'} auf diesem Gerät.',
               ),
+              if (modes.length > 1) ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  key: const Key('history_filter'),
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      key: const Key('history_filter_all'),
+                      label: Text('${tx('Alle', 'All')} (${all.length})'),
+                      selected: filter == null,
+                      onSelected: (_) => setState(() {
+                        _filter = null;
+                      }),
+                    ),
+                    for (final m in GameMode.values)
+                      if (modes.contains(m))
+                        ChoiceChip(
+                          key: Key('history_filter_${m.name}'),
+                          label: Text(
+                              '${chipLabel(m)} (${all.where((g) => g.mode == m).length})'),
+                          selected: filter == m,
+                          onSelected: (_) => setState(() {
+                            _filter = m;
+                          }),
+                        ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 22),
               for (final g in games) ...[
                 _GameTile(record: g),

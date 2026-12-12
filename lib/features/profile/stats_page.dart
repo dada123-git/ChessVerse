@@ -14,6 +14,8 @@ import '../storage/models.dart';
 import 'profile_page.dart';
 import '../../core/l10n/strings.dart';
 import '../storage/rating.dart';
+import '../online/online_service.dart';
+import '../online/online_stats_page.dart';
 
 /// Statistik: je Modus und je Computer-Stufe.
 class StatsPage extends StatelessWidget {
@@ -58,10 +60,8 @@ class StatsPage extends StatelessWidget {
                             '${data.rating} Elo · ${c.games + l.games} games'),
               ),
               const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: StatCard(
+              LayoutBuilder(builder: (context, box) {
+                final computer = StatCard(
                       title: tx('Gegen Computer', 'Vs computer'),
                       icon: Icons.smart_toy_outlined,
                       lines: [
@@ -71,11 +71,8 @@ class StatsPage extends StatelessWidget {
                         (tx('Niederlagen', 'Losses'), c.losses),
                         (tx('Punkte in %', 'Score in %'), c.scorePercent),
                       ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: StatCard(
+                    );
+                final local = StatCard(
                       title: tx('Zu zweit', 'Two players'),
                       icon: Icons.people_outline,
                       lines: [
@@ -84,10 +81,23 @@ class StatsPage extends StatelessWidget {
                         (tx('Remis', 'Draws'), l.draws),
                         (tx('Schwarz gewinnt', 'Black wins'), l.losses),
                       ],
-                    ),
+                    );
+                if (box.maxWidth < 440) {
+                  return Column(children: [computer, const SizedBox(height: 12), local]);
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: computer),
+                      const SizedBox(width: 12),
+                      Expanded(child: local),
+                    ],
                   ),
-                ],
-              ),
+                );
+              }),
+              const SizedBox(height: 12),
+              _OnlineSummary(stats: data.statsFor(GameMode.online)),
               const SizedBox(height: 26),
               SectionHeader(tx('Spielstärke-Verlauf', 'Rating history')),
               const SizedBox(height: 12),
@@ -104,31 +114,30 @@ class StatsPage extends StatelessWidget {
                   tx('Noch keine Partien gegen den Computer.', 'No games against the computer yet.'),
                   style: TextStyle(color: AppColors.textMuted),
                 ),
-              for (final lvl in levels) ...[
+              if (levels.isNotEmpty)
                 LuxuryCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  child: Row(
+                  key: const Key('stats_levels'),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                  child: Column(
                     children: [
-                      Expanded(
-                        child: Text(
-                          '${tx('Stufe', 'Level')} $lvl · ${EngineLevel.all[lvl - 1].name}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+                      for (var i = 0; i < levels.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 22,
+                            color: AppColors.gold.withValues(alpha: 0.15),
+                          ),
+                        BalanceRow(
+                          title:
+                              '${tx('Stufe', 'Level')} ${levels[i]} · ${EngineLevel.all[levels[i] - 1].name}',
+                          icon: Icons.smart_toy_outlined,
+                          wins: perLevel[levels[i]]![0],
+                          draws: perLevel[levels[i]]![1],
+                          losses: perLevel[levels[i]]![2],
                         ),
-                      ),
-                      Text(
-                        '${perLevel[lvl]![0]} ${tx('S', 'W')} · '
-                        '${perLevel[lvl]![1]} ${tx('R', 'D')} · '
-                        '${perLevel[lvl]![2]} ${tx('N', 'L')}',
-                        style: AppText.display(15, weight: 700),
-                      ),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-              ],
             ],
           );
         },
@@ -326,6 +335,49 @@ class _ErrorStats extends StatelessWidget {
                   ],
                 ),
               ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Online-Partien aus dem eigenen Verlauf, mit Sprung zur Online-Statistik.
+class _OnlineSummary extends StatelessWidget {
+  const _OnlineSummary({required this.stats});
+  final GameStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = OnlineService.instance.ready;
+    if (stats.games == 0 && !ready) return const SizedBox.shrink();
+    return LuxuryCard(
+      key: const Key('stats_online'),
+      onTap: ready
+          ? () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const OnlineStatsPage()))
+          : null,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Icon(Icons.public, color: AppColors.gold),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tx('Online', 'Online'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  tx('${stats.games} Partien · ${stats.wins} S · ${stats.draws} R · ${stats.losses} N',
+                      '${stats.games} games · ${stats.wins} W · ${stats.draws} D · ${stats.losses} L'),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          if (ready) ...[
+            Text(tx('Details', 'Details'), style: TextStyle(color: AppColors.gold)),
+            Icon(Icons.chevron_right, color: AppColors.gold),
           ],
         ],
       ),

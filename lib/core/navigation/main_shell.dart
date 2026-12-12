@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../features/online/online_alerts.dart';
 
 import '../../features/play/game_setup_page.dart';
 import '../../features/career/career_page.dart';
@@ -68,8 +69,8 @@ class _MainShellState extends State<MainShell> {
                 ),
                 NavigationDestination(
                   key: const Key('nav_play'),
-                  icon: const Icon(Icons.sports_esports_outlined),
-                  selectedIcon: const Icon(Icons.sports_esports),
+                  icon: const AlertDot(child: Icon(Icons.sports_esports_outlined)),
+                  selectedIcon: const AlertDot(child: Icon(Icons.sports_esports)),
                   label: tr.navPlay,
                 ),
                 NavigationDestination(

@@ -2,6 +2,9 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../online/online_game_page.dart' show OnlineLobbyPage;
+import '../online/online_service.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/gold_button.dart';
@@ -209,15 +212,29 @@ class _GameSetupPageState extends State<GameSetupPage> {
           onTap: () => setState(() => _opponent = Opponent.local),
         ),
         const SizedBox(height: 10),
-        _OpponentCard(
-          key: Key('opp_online'),
-          icon: Icons.public,
-          title: tx('Online gegen echte Spieler', 'Online against real players'),
-          subtitle: tx('Kommt in einer späteren Version', 'Coming in a later version'),
-          selected: false,
-          badge: tx('Bald verfügbar', 'Coming soon'),
-          onTap: null,
-        ),
+        if (OnlineService.instance.configured)
+          _OpponentCard(
+            key: const Key('opp_online'),
+            icon: Icons.public,
+            title: tx('Online gegen echte Spieler', 'Online against real players'),
+            subtitle: tx('Öffnet die Lobby: Gegner suchen, herausfordern, Fernschach',
+                'Opens the lobby: find opponents, challenge, daily chess'),
+            selected: false,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const OnlineLobbyPage()),
+            ),
+          )
+        else
+          _OpponentCard(
+            key: const Key('opp_online'),
+            icon: Icons.public,
+            title: tx('Online gegen echte Spieler', 'Online against real players'),
+            subtitle: tx('In dieser Version ist kein Online-Server eingerichtet',
+                'No online server is set up in this build'),
+            selected: false,
+            badge: tx('Offline', 'Offline'),
+            onTap: null,
+          ),
       ];
 
   List<Widget> _timeStep() {
@@ -488,9 +505,12 @@ class _LevelPicker extends StatelessWidget {
                         style: AppText.overline(),
                         key: const Key('level_number')),
                     const SizedBox(height: 2),
-                    Text(level.name,
-                        textAlign: TextAlign.center,
-                        style: AppText.display(22)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(level.name,
+                          textAlign: TextAlign.center,
+                          style: AppText.display(22)),
+                    ),
                     const SizedBox(height: 2),
                     Text(level.description,
                         textAlign: TextAlign.center,

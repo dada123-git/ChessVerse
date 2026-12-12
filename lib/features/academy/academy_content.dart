@@ -913,27 +913,439 @@ Course get _courseMiddlegame => Course(
       ],
     );
 
+// ── Neu in 0.23: Sicher spielen, Mehr Taktik, Endspiel-Technik 2 ──────
+
+const _hanging = '4k3/8/8/3n4/8/8/8/3QK3 w - - 0 1';
+const _attacked = '4k3/pppp4/8/8/2p5/1B6/PPP5/4K3 w - - 0 1';
+const _checkCapture = '4k3/8/8/8/8/8/3q4/4K3 w - - 0 1';
+const _checkBlock = '4k3/4r3/8/8/8/8/3B1P2/4K2R w - - 0 1';
+const _discCheck = '4k3/8/8/7q/4B3/8/8/4R1K1 w - - 0 1';
+const _discQueen = '8/k3q3/8/8/8/4B3/8/4R1K1 w - - 0 1';
+const _doubleCheck = '3rkb2/3p1p2/8/8/4N3/8/8/4R1K1 w - - 0 1';
+const _smothered = '6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1';
+const _ladder = '6k1/8/1R6/8/8/8/8/R5K1 w - - 0 1';
+const _promote = '8/4P3/8/8/8/k7/8/4K3 w - - 0 1';
+const _queenRook = '6k1/R7/8/8/8/8/8/1Q4K1 w - - 0 1';
+
+Lesson get _hangingLesson => Lesson(
+      id: 'a3-hanging',
+      title: tx('Hängende Figuren', 'Hanging pieces'),
+      summary: tx('Ungedeckte Figuren erkennen und schlagen.', 'Spot and take undefended pieces.'),
+      topic: Topic.tactics,
+      steps: [
+        InfoStep(
+          tx('Was heißt „hängen“?', 'What does “hanging” mean?'),
+          tx('Eine Figur hängt, wenn sie angegriffen und von keiner eigenen Figur gedeckt ist. '
+                  'Dann kannst du sie einfach schlagen. Frag dich vor jedem Zug: '
+                  'Hängt bei mir etwas? Hängt beim Gegner etwas?',
+              'A piece is hanging when it is attacked and no friendly piece defends it. Then you '
+                  'can simply take it. Before every move ask yourself: is anything of mine '
+                  'hanging? Is anything of theirs hanging?'),
+          fen: _hanging,
+          show: 'd1d5',
+        ),
+        TaskStep(tx('Schlage die ungedeckte Figur.', 'Take the undefended piece.'), _hanging,
+            const [TaskMove(['d1d5'])],
+            success: tx('Gratis-Springer! Niemand konnte zurückschlagen.',
+                'A free knight! Nobody could take back.'),
+            hint: tx('Die Dame zieht gerade nach oben.', 'The queen moves straight up.'),
+            topic: Topic.tactics),
+        QuizStep(
+          tx('Wann darfst du eine Figur ohne Sorge schlagen?',
+              'When can you take a piece without worry?'),
+          [
+            tx('Wenn sie niemand deckt', 'When nobody defends it'),
+            tx('Immer, wenn es geht', 'Whenever you can'),
+            tx('Nur mit dem König', 'Only with the king'),
+          ],
+          0,
+          explanation: tx('Ist die Figur gedeckt, wird zurückgeschlagen. Rechne den Tausch nach.',
+              'If the piece is defended, it will be taken back. Count the trade.'),
+          topic: Topic.tactics,
+        ),
+      ],
+    );
+
+Lesson get _attackedLesson => Lesson(
+      id: 'a3-attacked',
+      title: tx('Angegriffene Figur retten', 'Saving an attacked piece'),
+      summary: tx('Wegziehen, decken oder den Angreifer schlagen.',
+          'Move away, defend it or take the attacker.'),
+      topic: Topic.tactics,
+      steps: [
+        InfoStep(
+          tx('Drei Möglichkeiten', 'Three options'),
+          tx('Wird deine Figur angegriffen, kannst du sie wegziehen, sie decken oder – am '
+                  'besten – den Angreifer schlagen. Hier greift der Bauer c4 deinen Läufer an.',
+              'If your piece is attacked, you can move it away, defend it or – best of all – '
+                  'take the attacker. Here the pawn on c4 attacks your bishop.'),
+          fen: _attacked,
+        ),
+        TaskStep(tx('Rette den Läufer und gewinne dabei etwas.',
+                'Save the bishop and win something too.'),
+            _attacked, const [TaskMove(['b3c4'])],
+            success: tx('Der Angreifer ist weg und du hast einen Bauern mehr.',
+                'The attacker is gone and you are a pawn up.'),
+            hint: tx('Wer greift an? Kannst du ihn schlagen?', 'Who is attacking? Can you take it?'),
+            topic: Topic.tactics),
+        QuizStep(
+          tx('Was ist meist die beste Antwort auf einen Angriff?',
+              'What is usually the best answer to an attack?'),
+          [
+            tx('Den Angreifer schlagen, wenn es sicher geht', 'Take the attacker if it is safe'),
+            tx('Die Figur stehen lassen', 'Leave the piece where it is'),
+            tx('Den König bewegen', 'Move the king'),
+          ],
+          0,
+          explanation: tx('Wer den Angreifer schlägt, verteidigt und gewinnt zugleich.',
+              'Taking the attacker defends and wins material at the same time.'),
+          topic: Topic.tactics,
+        ),
+      ],
+    );
+
+Lesson get _checkAnswersLesson => Lesson(
+      id: 'a3-check',
+      title: tx('Drei Antworten auf Schach', 'Three answers to check'),
+      summary: tx('Schlagen, dazwischenziehen oder ausweichen.', 'Capture, block or move away.'),
+      topic: Topic.rules,
+      steps: [
+        InfoStep(
+          tx('S – D – A', 'C – B – M'),
+          tx('Gegen ein Schach gibt es genau drei Antworten: den Angreifer Schlagen, eine Figur '
+                  'Dazwischenziehen oder mit dem König Ausweichen. Prüfe sie in dieser '
+                  'Reihenfolge.',
+              'There are exactly three answers to a check: Capture the attacker, Block with a '
+                  'piece, or Move the king. Check them in this order.'),
+          fen: _checkCapture,
+          show: 'e1d2',
+        ),
+        TaskStep(tx('Die Dame gibt Schach. Schlag sie!', 'The queen gives check. Take it!'),
+            _checkCapture, const [TaskMove(['e1d2'])],
+            success: tx('Der König darf schlagen, weil die Dame ungedeckt war.',
+                'The king may capture because the queen was undefended.'),
+            topic: Topic.rules),
+        TaskStep(tx('Der Turm gibt Schach. Zieh eine Figur dazwischen.',
+                'The rook gives check. Block it with a piece.'),
+            _checkBlock, const [TaskMove(['d2e3'])],
+            success: tx('Geblockt – und der Bauer f2 deckt deinen Läufer.',
+                'Blocked – and the pawn on f2 defends your bishop.'),
+            hint: tx('Der Läufer kann auf die e-Linie.', 'The bishop can step onto the e-file.'),
+            topic: Topic.rules),
+      ],
+    );
+
+Course get _courseSafety => Course(
+      id: 'safety',
+      title: tx('Sicher spielen', 'Playing safely'),
+      subtitle: tx('Nichts mehr einstellen', 'Stop losing pieces'),
+      lessons: [_hangingLesson, _attackedLesson, _checkAnswersLesson],
+      exam: [
+        TaskStep(_bestMove, _hanging, const [TaskMove(['d1d5'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.tactics),
+        TaskStep(_bestMove, _attacked, const [TaskMove(['b3c4'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.tactics),
+        TaskStep(_bestMove, _checkCapture, const [TaskMove(['e1d2'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.rules),
+        TaskStep(_bestMove, _checkBlock, const [TaskMove(['d2e3'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.rules),
+        QuizStep(
+          tx('Welche Antwort auf Schach gibt es NICHT?', 'Which is NOT an answer to check?'),
+          [
+            tx('Den Angreifer schlagen', 'Capture the attacker'),
+            tx('Selbst Schach geben', 'Give check yourself'),
+            tx('Mit dem König ausweichen', 'Move the king'),
+          ],
+          1,
+          explanation: tx('Ein eigenes Schach hebt das Schach nicht auf.',
+              'Giving check yourself does not end the check.'),
+          topic: Topic.rules,
+        ),
+      ],
+    );
+
+Lesson get _discoveredLesson => Lesson(
+      id: 'b3-discovered',
+      title: tx('Der Abzugsangriff', 'The discovered attack'),
+      summary: tx('Eine Figur zieht weg und gibt eine andere frei.',
+          'One piece moves away and unleashes another.'),
+      topic: Topic.tactics,
+      steps: [
+        InfoStep(
+          tx('Der Vorhang geht auf', 'The curtain opens'),
+          tx('Steht deine Figur vor deinem eigenen Turm, Läufer oder deiner Dame, kann sie '
+                  'wegziehen und dabei selbst etwas angreifen. Dann gibt es zwei Drohungen '
+                  'auf einmal. Gibt die hintere Figur Schach, heißt das Abzugsschach.',
+              'If your piece stands in front of your own rook, bishop or queen, it can move '
+                  'away and attack something itself. That makes two threats at once. If the '
+                  'piece behind gives check, it is called a discovered check.'),
+          fen: _discCheck,
+          show: 'e4f3',
+        ),
+        TaskStep(
+            tx('Zieh den Läufer mit Abzugsschach weg und greif dabei die Dame an.',
+                'Move the bishop with discovered check and attack the queen.'),
+            _discCheck, const [TaskMove(['e4f3', 'e4g6'])],
+            success: tx('Schwarz muss das Schach abwehren – danach holst du die Dame.',
+                'Black must deal with the check – then you take the queen.'),
+            hint: tx('Der Turm e1 zielt auf den König.', 'The rook on e1 is aiming at the king.'),
+            topic: Topic.tactics),
+        TaskStep(
+            tx('Gib mit dem Läufer Schach. Der Turm dahinter trifft die Dame.',
+                'Give check with the bishop. The rook behind it hits the queen.'),
+            _discQueen, const [TaskMove(['e3d4', 'e3f2', 'e3b6'])],
+            success: tx('Der König muss reagieren, und Txe7 gewinnt die Dame.',
+                'The king must respond, and Rxe7 wins the queen.'),
+            topic: Topic.tactics),
+      ],
+    );
+
+Lesson get _doubleCheckLesson => Lesson(
+      id: 'b3-doublecheck',
+      title: tx('Das Doppelschach', 'The double check'),
+      summary: tx('Zwei Figuren geben gleichzeitig Schach.', 'Two pieces give check at once.'),
+      topic: Topic.mate,
+      steps: [
+        InfoStep(
+          tx('Nur der König darf ziehen', 'Only the king may move'),
+          tx('Beim Doppelschach greifen zwei Figuren den König gleichzeitig an. Schlagen oder '
+                  'Dazwischenziehen hilft nicht – der König muss weg. Kann er nicht, ist es matt.',
+              'In a double check two pieces attack the king at the same time. Capturing or '
+                  'blocking does not help – the king must move. If it cannot, it is mate.'),
+          fen: _doubleCheck,
+          show: 'e4f6',
+        ),
+        TaskStep(tx('Setze mit einem Doppelschach matt.', 'Checkmate with a double check.'),
+            _doubleCheck, const [TaskMove.mate()],
+            success: tx('Springer und Turm geben zugleich Schach – matt!',
+                'Knight and rook give check together – mate!'),
+            hint: tx('Der Springer zieht weg und gibt selbst Schach.',
+                'The knight moves away and gives check itself.'),
+            topic: Topic.mate),
+        QuizStep(
+          tx('Wie verteidigt man sich gegen Doppelschach?', 'How do you defend against a double check?'),
+          [
+            tx('Nur mit einem Königszug', 'Only with a king move'),
+            tx('Durch Dazwischenziehen', 'By blocking'),
+            tx('Durch Schlagen einer Figur', 'By capturing one piece'),
+          ],
+          0,
+          explanation: tx('Zwei Angreifer kann man nicht gleichzeitig schlagen oder blocken.',
+              'You cannot capture or block two attackers at once.'),
+          topic: Topic.mate,
+        ),
+      ],
+    );
+
+Lesson get _smotheredLesson => Lesson(
+      id: 'b3-smothered',
+      title: tx('Das erstickte Matt', 'The smothered mate'),
+      summary: tx('Der König wird von den eigenen Figuren eingesperrt.',
+          'The king is trapped by its own pieces.'),
+      topic: Topic.mate,
+      steps: [
+        InfoStep(
+          tx('Kein Platz zum Atmen', 'No room to breathe'),
+          tx('Steht der König in der Ecke und ist von eigenen Figuren umzingelt, reicht ein '
+                  'einziger Springer zum Matt. Springer kann man nicht blockieren.',
+              'If the king sits in the corner surrounded by its own pieces, a single knight is '
+                  'enough to mate. Knights cannot be blocked.'),
+          fen: _smothered,
+          show: 'g5f7',
+        ),
+        TaskStep(tx('Setze mit dem Springer matt.', 'Checkmate with the knight.'), _smothered,
+            const [TaskMove.mate()],
+            success: tx('Ersticktes Matt! Der König kann nirgendwohin.',
+                'Smothered mate! The king has nowhere to go.'),
+            topic: Topic.mate),
+      ],
+    );
+
+Course get _courseTactics2 => Course(
+      id: 'tactics2',
+      title: tx('Mehr Taktik', 'More tactics'),
+      subtitle: tx('Abzug, Doppelschach, ersticktes Matt',
+          'Discovered attack, double check, smothered mate'),
+      lessons: [_discoveredLesson, _doubleCheckLesson, _smotheredLesson],
+      exam: [
+        TaskStep(_bestMove, _discCheck, const [TaskMove(['e4f3', 'e4g6'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.tactics),
+        TaskStep(_bestMove, _discQueen, const [TaskMove(['e3d4', 'e3f2', 'e3b6'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.tactics),
+        TaskStep(tx('Setze matt.', 'Checkmate.'), _doubleCheck, const [TaskMove.mate()],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.mate),
+        TaskStep(tx('Setze matt.', 'Checkmate.'), _smothered, const [TaskMove.mate()],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.mate),
+        QuizStep(
+          tx('Was ist ein Abzugsschach?', 'What is a discovered check?'),
+          [
+            tx('Eine Figur zieht weg und eine andere gibt Schach', 'One piece moves and another gives check'),
+            tx('Ein Schach durch den König', 'A check by the king'),
+            tx('Ein Schach, das man nicht abwehren kann', 'A check that cannot be stopped'),
+          ],
+          0,
+          explanation: tx('Die wegziehende Figur ist frei für eine zweite Drohung.',
+              'The moving piece is free to make a second threat.'),
+          topic: Topic.tactics,
+        ),
+      ],
+    );
+
+Lesson get _ladderLesson => Lesson(
+      id: 'c3-ladder',
+      title: tx('Das Treppenmatt', 'The ladder mate'),
+      summary: tx('Zwei Türme schieben den König zum Rand.', 'Two rooks push the king to the edge.'),
+      topic: Topic.endgame,
+      steps: [
+        InfoStep(
+          tx('Abwechselnd absperren', 'Take turns cutting off'),
+          tx('Ein Turm sperrt eine Reihe ab, der andere gibt auf der nächsten Reihe Schach. '
+                  'So geht es Stufe für Stufe bis zum Rand – wie eine Treppe.',
+              'One rook cuts off a rank, the other gives check on the next rank. Step by step '
+                  'the king goes to the edge – like a ladder.'),
+          fen: _ladder,
+          show: 'a1a7',
+        ),
+        TaskStep(
+          tx('Sperr die 7. Reihe ab und setze dann matt.', 'Cut off the 7th rank, then mate.'),
+          _ladder,
+          const [TaskMove(['a1a7', 'b6b7'], reply: 'g8f8'), TaskMove.mate()],
+          success: tx('Treppenmatt! Ein Turm sperrt, der andere setzt matt.',
+              'Ladder mate! One rook cuts off, the other mates.'),
+          topic: Topic.endgame,
+        ),
+        TaskStep(tx('Dame und Turm: Setze matt.', 'Queen and rook: checkmate.'), _queenRook,
+            const [TaskMove.mate()],
+            success: tx('Der Turm sperrt die 7. Reihe, die Dame setzt matt.',
+                'The rook cuts off the 7th rank, the queen mates.'),
+            topic: Topic.endgame),
+      ],
+    );
+
+Lesson get _promoteLesson => Lesson(
+      id: 'c3-promote',
+      title: tx('Bauern umwandeln', 'Promoting pawns'),
+      summary: tx('Aus einem Bauern wird eine Dame.', 'A pawn becomes a queen.'),
+      topic: Topic.endgame,
+      steps: [
+        InfoStep(
+          tx('Die letzte Reihe', 'The last rank'),
+          tx('Erreicht ein Bauer die letzte Reihe, wird er in eine Dame, einen Turm, Läufer '
+                  'oder Springer umgewandelt. Fast immer nimmst du die Dame.',
+              'When a pawn reaches the last rank, it turns into a queen, rook, bishop or knight. '
+                  'You almost always pick the queen.'),
+          fen: _promote,
+          show: 'e7e8q',
+        ),
+        TaskStep(tx('Mach aus dem Bauern eine Dame.', 'Turn the pawn into a queen.'), _promote,
+            const [TaskMove(['e7e8q'])],
+            success: tx('Neue Dame! Jetzt gewinnst du leicht.', 'A new queen! Now you win easily.'),
+            topic: Topic.endgame),
+        QuizStep(
+          tx('Wo gehört der Turm bei einem Freibauern hin?', 'Where does the rook belong with a passed pawn?'),
+          [
+            tx('Hinter den Freibauern', 'Behind the passed pawn'),
+            tx('Vor den Freibauern', 'In front of the passed pawn'),
+            tx('In die Ecke', 'In the corner'),
+          ],
+          0,
+          explanation: tx('Hinter dem Bauern wird der Turm mit jedem Bauernzug stärker – '
+                  'egal ob eigener oder gegnerischer Bauer.',
+              'Behind the pawn the rook gets stronger with every pawn move – whether it is your '
+                  'pawn or the opponent’s.'),
+          topic: Topic.endgame,
+        ),
+      ],
+    );
+
+Lesson get _keySquaresLesson => Lesson(
+      id: 'c3-keysquares',
+      title: tx('König vor den Bauern', 'King in front of the pawn'),
+      summary: tx('Mit König und Bauer gegen König gewinnen.', 'Winning with king and pawn against king.'),
+      topic: Topic.endgame,
+      steps: [
+        InfoStep(
+          tx('Der König führt', 'The king leads'),
+          tx('Mit König und Bauer gegen König gilt: Der König geht vor dem Bauern her. Erreicht '
+                  'er die Felder zwei Reihen vor dem Bauern (die Schlüsselfelder), gewinnt er '
+                  'fast immer.',
+              'With king and pawn against king: the king walks in front of the pawn. If it '
+                  'reaches the squares two ranks in front of the pawn (the key squares), it '
+                  'almost always wins.'),
+          fen: '8/8/8/3k4/8/3K4/3P4/8 w - - 0 1',
+        ),
+        QuizStep(
+          tx('Was solltest du mit König und Bauer zuerst tun?', 'What should you do first with king and pawn?'),
+          [
+            tx('Den König vor den Bauern bringen', 'Bring the king in front of the pawn'),
+            tx('Den Bauern sofort losschicken', 'Push the pawn right away'),
+            tx('Den König in der Ecke lassen', 'Leave the king in the corner'),
+          ],
+          0,
+          explanation: tx('Der Bauer allein wird abgefangen. Der König bahnt ihm den Weg.',
+              'The pawn on its own gets caught. The king clears its path.'),
+          topic: Topic.endgame,
+        ),
+        QuizStep(
+          tx('Ein Randbauer (a- oder h-Linie) gegen einen König in der Ecke ist oft …',
+              'A rook’s pawn (a- or h-file) against a king in the corner is often …'),
+          [tx('Remis', 'a draw'), tx('leicht gewonnen', 'an easy win')],
+          0,
+          explanation: tx('Der Verteidiger bleibt in der Ecke und wird patt gesetzt oder hält.',
+              'The defender stays in the corner and either holds or gets stalemated.'),
+          topic: Topic.endgame,
+        ),
+      ],
+    );
+
+Course get _courseEndgame2 => Course(
+      id: 'endgame2',
+      title: tx('Endspiel-Technik 2', 'Endgame technique 2'),
+      subtitle: tx('Treppenmatt, Umwandlung, König vor Bauer',
+          'Ladder mate, promotion, king in front'),
+      lessons: [_ladderLesson, _promoteLesson, _keySquaresLesson],
+      exam: [
+        TaskStep(tx('Setze in zwei Zügen matt.', 'Mate in two.'), _ladder,
+            const [TaskMove(['a1a7', 'b6b7'], reply: 'g8f8'), TaskMove.mate()],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.endgame),
+        TaskStep(tx('Setze matt.', 'Checkmate.'), _queenRook, const [TaskMove.mate()],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.endgame),
+        TaskStep(_bestMove, _promote, const [TaskMove(['e7e8q'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.endgame),
+        TaskStep(tx('Halte den Bauern auf.', 'Stop the pawn.'), _square,
+            const [TaskMove(['d4e3', 'd4e4', 'd4e5'])],
+            success: tx('Richtig.', 'Correct.'), topic: Topic.endgame),
+        QuizStep(
+          tx('Wo steht der Turm beim Freibauern am besten?', 'Where is the rook best placed with a passed pawn?'),
+          [tx('Dahinter', 'Behind it'), tx('Davor', 'In front of it')],
+          0,
+          explanation: tx('Türme gehören hinter Freibauern.', 'Rooks belong behind passed pawns.'),
+          topic: Topic.endgame,
+        ),
+      ],
+    );
+
 /// Alle Lernpfade in der Reihenfolge Anfänger → Fortgeschritten.
 List<LearningPath> get learningPaths => [
       LearningPath(
         id: 'beginner',
         title: tx('Anfänger', 'Beginner'),
-        description: tx('Regeln, Züge und erste Mattbilder.', 'Rules, moves and first mating patterns.'),
-        courses: [_courseBasics, _courseMates],
+        description: tx('Regeln, erste Mattbilder und sicheres Spielen.', 'Rules, first mating patterns and safe play.'),
+        courses: [_courseBasics, _courseMates, _courseSafety],
       ),
       LearningPath(
         id: 'improver',
         title: tx('Aufsteiger', 'Improver'),
         description: tx('Gute Eröffnungen und die wichtigsten Taktiken.',
             'Good openings and the most important tactics.'),
-        courses: [_courseOpening, _courseTactics],
+        courses: [_courseOpening, _courseTactics, _courseTactics2],
       ),
       LearningPath(
         id: 'advanced',
         title: tx('Fortgeschritten', 'Advanced'),
         description: tx('Endspiel-Technik und Pläne im Mittelspiel.',
             'Endgame technique and middlegame plans.'),
-        courses: [_courseEndgame, _courseMiddlegame],
+        courses: [_courseEndgame, _courseMiddlegame, _courseEndgame2],
       ),
     ];
 

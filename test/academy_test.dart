@@ -50,10 +50,10 @@ void main() {
   });
 
   group('Inhalte', () {
-    test('Drei Lernpfade, sechs Kurse, eindeutige IDs', () {
+    test('Drei Lernpfade, neun Kurse, eindeutige IDs', () {
       expect(learningPaths, hasLength(3));
       final courses = [for (final p in learningPaths) ...p.courses];
-      expect(courses, hasLength(6));
+      expect(courses, hasLength(9));
       final ids = [
         for (final c in courses) ...[c.id, for (final l in c.lessons) l.id],
       ];
@@ -110,8 +110,12 @@ void main() {
         final tm = s.moves.last;
         if (!tm.mate || tm.accept.isNotEmpty) continue;
         final run = TaskRun(s);
-        final m = run.expected!;
-        expect(run.tryMove(m), TaskResult.done, reason: where);
+        var result = TaskResult.correct;
+        for (var i = 0; i < s.moves.length && result != TaskResult.done; i++) {
+          result = run.tryMove(run.expected!);
+          run.playReply();
+        }
+        expect(result, TaskResult.done, reason: where);
         expect(run.position.isCheckmate, isTrue, reason: where);
       }
     });
@@ -243,6 +247,11 @@ void main() {
       expect(find.text('Lektion abgeschlossen'), findsOneWidget);
       expect(find.text('1 von 2 Aufgaben ohne Hilfe gelöst.'), findsOneWidget);
       expect(AcademyService.instance.lessons['demo'], 50);
+      // 50 % = 1 von 3 Sternen.
+      expect(
+        find.descendant(of: find.byKey(const Key('result_stars')), matching: find.byIcon(Icons.star_rounded)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Prüfung bestanden: Zertifikat mit Hinweis', (t) async {

@@ -24,10 +24,14 @@ class ChessBoard extends StatefulWidget {
     this.interactive = true,
     this.hint,
     this.moveCount,
+    this.premove = const [],
   });
 
   /// Vorschlag (z. B. bester Zug in der Analyse): Felder grün markiert.
   final ChessMove? hint;
+
+  /// Vorgemerkter Zug (Von- und Zielfeld), rötlich markiert.
+  final List<int> premove;
 
   final ChessPosition position;
   final int? selected;
@@ -86,6 +90,7 @@ class _ChessBoardState extends State<ChessBoard>
   ChessMove? get hint => widget.hint;
   bool get flipped => widget.flipped;
   bool get interactive => widget.interactive;
+  List<int> get premove => widget.premove;
 
   @override
   void didUpdateWidget(ChessBoard old) {
@@ -355,6 +360,17 @@ class _ChessBoardState extends State<ChessBoard>
                 border: Border.all(
                     color: const Color(0xFF2E7D4F).withValues(alpha: 0.9),
                     width: 2),
+              ),
+            ),
+          ),
+        // Vorgemerkter Zug
+        if (premove.contains(sq))
+          Positioned.fill(
+            child: DecoratedBox(
+              key: Key('premove_${squareName(sq)}'),
+              decoration: BoxDecoration(
+                color: const Color(0xFFC0604A).withValues(alpha: 0.5),
+                border: Border.all(color: const Color(0xFF8E3B2C), width: 2),
               ),
             ),
           ),

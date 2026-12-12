@@ -12,6 +12,7 @@ import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../sound/sound_service.dart';
 import 'academy_content.dart';
+import '../../core/widgets/royal_alert.dart';
 import 'academy_model.dart';
 import 'academy_service.dart';
 import 'certificate_page.dart';
@@ -516,13 +517,35 @@ class _LessonPageState extends State<LessonPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 40, 22, 28),
       children: [
-        Icon(
-          widget.mode == StepMode.exam && _passed != true
-              ? Icons.refresh
-              : Icons.emoji_events_outlined,
-          size: 64,
-          color: AppColors.gold,
+        Center(
+          child: MedalIcon(
+            widget.mode == StepMode.exam && _passed != true
+                ? Icons.refresh
+                : Icons.emoji_events,
+            highlight: !(widget.mode == StepMode.exam && _passed != true),
+            size: 84,
+          ),
         ),
+        if (widget.mode == StepMode.lesson && _scored > 0) ...[
+          const SizedBox(height: 12),
+          Row(
+            key: const Key('result_stars'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < 3; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: Icon(
+                    i < (p >= 90 ? 3 : p >= 60 ? 2 : 1)
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    size: 34,
+                    color: AppColors.gold,
+                  ),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         Text(title,
             key: const Key('result_title'),

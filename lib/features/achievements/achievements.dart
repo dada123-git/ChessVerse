@@ -18,7 +18,8 @@ enum BadgeGroup {
   games('Partien', 'Games'),
   puzzles('Rätsel', 'Puzzles'),
   learning('Lernen', 'Learning'),
-  competition('Wettkampf', 'Competition');
+  competition('Wettkampf', 'Competition'),
+  online('Online', 'Online');
 
   const BadgeGroup(this._de, this._en);
   final String _de;
@@ -77,6 +78,8 @@ List<Achievement> computeBadges() {
   final career = CareerService.instance;
   final comp = CompetitionService.instance;
   final lib = LibraryService.instance;
+  final online = games.where((r) => r.settings.mode == GameMode.online).toList();
+  final onlineWins = online.where((r) => r.playerScore == 1).length;
   final w960 = _computerGames.where((r) => r.settings.chess960 && r.playerScore == 1).length;
   return [
     Achievement('first_game', BadgeGroup.games, Icons.flag_outlined, tx('Erster Zug', 'First move'),
@@ -124,6 +127,18 @@ List<Achievement> computeBadges() {
     Achievement('career_title', BadgeGroup.competition, Icons.stars_outlined, tx('Titelträger', 'Title holder'),
         tx('Erreiche den Titel CV-Nationalmeister (virtuell).', 'Reach the CV National Master title (virtual).'),
         career.started ? career.peakRating : 0, 1600),
+    Achievement('online_first', BadgeGroup.online, Icons.public, tx('Weltbürger', 'Citizen of the world'),
+        tx('Beende eine Online-Partie.', 'Finish an online game.'), online.length, 1),
+    Achievement('online_win', BadgeGroup.online, Icons.handshake_outlined, tx('Erster Online-Sieg', 'First online win'),
+        tx('Gewinne eine Online-Partie gegen einen echten Gegner.', 'Win an online game against a real opponent.'),
+        onlineWins, 1),
+    Achievement('online_wins_10', BadgeGroup.online, Icons.public_outlined, tx('Weltklasse', 'World class'),
+        tx('Gewinne 10 Online-Partien.', 'Win 10 online games.'), onlineWins, 10),
+    Achievement('online_games_25', BadgeGroup.online, Icons.groups_outlined, tx('Stammspieler', 'Regular player'),
+        tx('Spiele 25 Online-Partien.', 'Play 25 online games.'), online.length, 25),
+    Achievement('daily_game', BadgeGroup.online, Icons.mail_outline, tx('Fernschachspieler', 'Correspondence player'),
+        tx('Beende eine Fernpartie (Tage pro Zug).', 'Finish a daily game (days per move).'),
+        online.where((r) => (r.settings.timeBase ?? 0) >= 86400).length, 1),
   ];
 }
 

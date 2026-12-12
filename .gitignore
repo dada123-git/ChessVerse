@@ -50,3 +50,6 @@ web/engine_worker.js.map
 key.properties
 **/google-services.json
 **/GoogleService-Info.plist
+
+# Online-Zugang (Server-Adresse und Schlüssel) – nie hochladen
+online.json

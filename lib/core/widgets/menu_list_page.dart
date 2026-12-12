@@ -7,9 +7,12 @@ import 'royal_scaffold.dart';
 
 /// Ein Menüeintrag in einem Hauptbereich.
 class MenuEntry {
-  const MenuEntry(this.title, this.icon, {this.subtitle, this.page});
+  const MenuEntry(this.title, this.icon, {this.subtitle, this.page, this.trailing});
 
   final String title;
+
+  /// Statt des Pfeils (z. B. Hinweis-Zahl).
+  final Widget? trailing;
   final IconData icon;
   final String? subtitle;
 
@@ -65,6 +68,7 @@ class MenuListPage extends StatelessWidget {
                   subtitle: e.subtitle,
                   icon: e.icon,
                   tall: true,
+                  trailing: e.trailing,
                   onTap: () => e.page == null
                       ? openPlaceholder(context, e.title, e.icon)
                       : Navigator.of(context).push(MaterialPageRoute<void>(builder: e.page!)),

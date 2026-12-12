@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/royal_alert.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -10,11 +11,14 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../achievements/achievements_page.dart';
 import '../career/career_page.dart';
+import '../online/online_hub_page.dart';
 import '../online/online_page.dart';
+import '../online/online_service.dart';
 import '../profile/game_labels.dart';
 import '../storage/app_data.dart';
 import '../tournament/tournament_core.dart';
 import '../tournament/tournament_view.dart';
+import '../home/showcase_widgets.dart';
 import 'competition_service.dart';
 
 /// Wettkampfzentrum: Turniere, Bestenliste, Erfolge, Tagesziele, Online-Vorschau.
@@ -30,7 +34,6 @@ class CompetitionPage extends StatelessWidget {
       listenable: CompetitionService.instance,
       builder: (context, _) {
         final s = CompetitionService.instance;
-        final t = s.active;
         return RoyalScaffold(
           appBar: AppBar(
             title: Text(
@@ -51,32 +54,15 @@ class CompetitionPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 16),
-              if (t != null)
-                FeatureTile(
-                  key: const Key('comp_active'),
-                  title: t.name,
-                  subtitle: tx(
-                    'Läuft · Platz ${t.myPlace} von ${t.entrants.length}',
-                    'Running · place ${t.myPlace} of ${t.entrants.length}',
-                  ),
-                  icon: Icons.flag,
-                  onTap: () =>
-                      _open(context, const CompetitionTournamentPage()),
-                )
-              else
-                FeatureTile(
-                  key: const Key('comp_new'),
-                  title: tx('Turnier starten', 'Start a tournament'),
-                  subtitle: tx(
-                    'Schweizer System, Rundenturnier oder Arena',
-                    'Swiss, round robin or arena',
-                  ),
-                  icon: Icons.add_circle_outline,
-                  onTap: () => _open(context, const TournamentSetupPage()),
-                ),
+              _CompetitionHero(
+                service: s,
+                onNew: () => _open(context, const TournamentSetupPage()),
+                onContinue: () =>
+                    _open(context, const CompetitionTournamentPage()),
+              ),
               const SizedBox(height: 12),
               TileGrid(
-                minTileWidth: 260,
+                minTileWidth: 210,
                 children: [
                   FeatureTile(
                     key: const Key('comp_leaderboard'),
@@ -116,7 +102,7 @@ class CompetitionPage extends StatelessWidget {
               const SizedBox(height: 8),
               LuxuryCard(
                 key: const Key('comp_online'),
-                onTap: () => _open(context, const OnlinePreviewPage()),
+                onTap: () => _open(context, const OnlineHubPage()),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
                   vertical: 12,
@@ -133,7 +119,10 @@ class CompetitionPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SoonBadge(),
+                    if (!OnlineService.instance.configured)
+                      const SoonBadge()
+                    else
+                      Icon(Icons.chevron_right, color: AppColors.gold),
                   ],
                 ),
               ),
@@ -141,6 +130,95 @@ class CompetitionPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Kopf des Wettkampfzentrums: eigene Turnierbilanz und Start-Knopf.
+class _CompetitionHero extends StatelessWidget {
+  const _CompetitionHero({
+    required this.service,
+    required this.onNew,
+    required this.onContinue,
+  });
+
+  final CompetitionService service;
+  final VoidCallback onNew;
+  final VoidCallback onContinue;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = service.active;
+    final results = service.results;
+    final wins = results.where((r) => r.place == 1).length;
+    final best = results.isEmpty
+        ? '–'
+        : '${results.map((r) => r.place).reduce((a, b) => a < b ? a : b)}.';
+    final String title;
+    final String text;
+    if (t != null) {
+      title = t.name;
+      text = tx(
+        'Läuft · Platz ${t.myPlace} von ${t.entrants.length}',
+        'Running · place ${t.myPlace} of ${t.entrants.length}',
+      );
+    } else if (results.isEmpty) {
+      title = tx('Dein erstes Turnier', 'Your first tournament');
+      text = tx(
+        'Schweizer System, Rundenturnier oder Arena – gegen Computerspieler mit Namen.',
+        'Swiss, round robin or arena – against named computer players.',
+      );
+    } else {
+      title = tx(
+        '${results.length} Turniere gespielt',
+        '${results.length} tournaments played',
+      );
+      text = tx(
+        'Schweizer System, Rundenturnier oder Arena',
+        'Swiss, round robin or arena',
+      );
+    }
+    return HeroBanner(
+      overline: t != null
+          ? tx('Aktuelles Turnier', 'Current tournament')
+          : tx('Deine Turniere', 'Your tournaments'),
+      title: title,
+      text: text,
+      stats: [
+        StatCell(
+          Icons.flag_outlined,
+          '${results.length}',
+          tx('Turniere', 'Events'),
+        ),
+        StatCell(
+          Icons.emoji_events_outlined,
+          '$wins',
+          tx('Turniersiege', 'Wins'),
+        ),
+        StatCell(
+          Icons.military_tech_outlined,
+          best,
+          tx('Bester Platz', 'Best place'),
+        ),
+      ],
+      actions: [
+        if (t != null)
+          GoldButton(
+            key: const Key('comp_active'),
+            label: tx('Weiterspielen', 'Continue'),
+            icon: Icons.play_arrow,
+            onPressed: onContinue,
+          )
+        else
+          GoldButton(
+            key: const Key('comp_new'),
+            label: tx('Turnier starten', 'Start a tournament'),
+            icon: Icons.add,
+            onPressed: onNew,
+          ),
+      ],
+      side: const GoldIconBadge(Icons.emoji_events, size: 92),
+      compactSide: true,
     );
   }
 }
@@ -407,7 +485,21 @@ class CompetitionTournamentPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     TextButton(
                       key: const Key('comp_withdraw'),
-                      onPressed: () => s.withdraw(),
+                      onPressed: () async {
+                        final ok = await confirmRoyal(
+                          context,
+                          icon: Icons.flag_outlined,
+                          title: tx('Turnier beenden?', 'End tournament?'),
+                          content: tx(
+                            'Alle noch offenen Partien zählen als verloren.',
+                            'All remaining games count as lost.',
+                          ),
+                          yesLabel: tx('Beenden', 'End'),
+                          noLabel: tx('Weiterspielen', 'Keep playing'),
+                          yesKey: const Key('comp_withdraw_ok'),
+                        );
+                        if (ok) await s.withdraw();
+                      },
                       child: Text(
                         tx(
                           'Turnier beenden (Rest verloren)',

@@ -306,7 +306,7 @@ class AppData extends ChangeNotifier {
     for (final r in _history) {
       if (r.mode != mode) continue;
       s.games++;
-      if (mode == GameMode.computer) {
+      if (mode != GameMode.local) {
         switch (r.playerScore) {
           case 1:
             s.wins++;

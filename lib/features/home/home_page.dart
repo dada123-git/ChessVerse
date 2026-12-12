@@ -18,6 +18,7 @@ import '../../core/l10n/strings.dart';
 import '../puzzles/puzzle_page.dart';
 import '../puzzles/puzzle_service.dart';
 import '../academy/academy_page.dart';
+import '../academy/academy_service.dart';
 import '../coach/dna_page.dart';
 import '../library/library_page.dart';
 import '../career/career_page.dart';
@@ -94,6 +95,7 @@ class HomePage extends StatelessWidget {
                   rating: data.points,
                   level: data.level,
                   streak: data.streakDays(),
+                  newcomer: data.history.isEmpty,
                 ),
                 const SizedBox(height: 18),
                 if (saved != null) ...[
@@ -106,6 +108,10 @@ class HomePage extends StatelessWidget {
                   icon: Icons.play_arrow_rounded,
                   onPressed: onPlayNow,
                 ),
+                if (data.history.isEmpty) ...[
+                  const SizedBox(height: 14),
+                  _FirstSteps(onPlayNow: onPlayNow),
+                ],
               ],
             );
             final today = Column(
@@ -261,8 +267,11 @@ class _Hero extends StatelessWidget {
     required this.rating,
     required this.level,
     required this.streak,
+    this.newcomer = false,
   });
 
+  /// Noch keine Partie gespielt: „Willkommen bei ChessVerse“ statt „zurück“.
+  final bool newcomer;
   final String greeting;
   final String name;
   final int rating;
@@ -292,7 +301,9 @@ class _Hero extends StatelessWidget {
                   Text(greeting.toUpperCase(), style: AppText.overline()),
                   const SizedBox(height: 10),
                   Text(
-                    name == 'Spieler'
+                    newcomer
+                        ? tx('Willkommen bei ChessVerse!', 'Welcome to ChessVerse!')
+                        : name == 'Spieler'
                         ? tx('Willkommen zurück!', 'Welcome back!')
                         : tx('Willkommen zurück, $name!', 'Welcome back, $name!'),
                     key: const Key('home_welcome'),
@@ -300,7 +311,12 @@ class _Hero extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    tx('Bereit für deine nächste Partie?', 'Ready for your next game?'),
+                    newcomer
+                        ? tx(
+                            'Spiel deine erste Partie – oder lerne zuerst die Regeln in der Schachakademie.',
+                            'Play your first game – or learn the rules in the chess academy first.',
+                          )
+                        : tx('Bereit für deine nächste Partie?', 'Ready for your next game?'),
                     style: TextStyle(color: AppColors.textMuted, fontSize: 15),
                   ),
                   const SizedBox(height: 24),
@@ -351,7 +367,9 @@ class _Stat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Expanded(
-      child: Column(
+      child: Padding(
+       padding: const EdgeInsets.symmetric(horizontal: 6),
+       child: Column(
         children: [
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -375,6 +393,7 @@ class _Stat extends StatelessWidget {
             ),
           ),
         ],
+       ),
       ),
     );
   }
@@ -403,3 +422,99 @@ class _StatDivider extends StatelessWidget {
 }
 
 /// Einfaches Raster ohne feste Kachelhöhe (Kacheln so hoch wie ihr Inhalt).
+
+/// Drei erste Schritte für neue Spieler (verschwindet nach der ersten Partie).
+class _FirstSteps extends StatelessWidget {
+  const _FirstSteps({required this.onPlayNow});
+
+  final VoidCallback? onPlayNow;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([AcademyService.instance, PuzzleService.instance]),
+      builder: (context, _) {
+        final steps = [
+          (
+            Icons.school_outlined,
+            tx('Regeln lernen', 'Learn the rules'),
+            tx('Schachakademie: Figuren, Züge, Schach und Matt', 'Chess academy: pieces, moves, check and mate'),
+            AcademyService.instance.lessons.isNotEmpty,
+            () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AcademyPage())),
+          ),
+          (
+            Icons.smart_toy_outlined,
+            tx('Erste Partie spielen', 'Play your first game'),
+            tx('Gegen den Computer – fang mit Stufe 1 an', 'Against the computer – start with level 1'),
+            false,
+            onPlayNow ?? () {},
+          ),
+          (
+            Icons.extension_outlined,
+            tx('Tagesrätsel lösen', 'Solve the daily puzzle'),
+            tx('Jeden Tag ein neues, mit Tipp', 'A new one every day, with hints'),
+            PuzzleService.instance.dailyResult() != null,
+            () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PuzzlePage(mode: PuzzleMode.daily))),
+          ),
+        ];
+        return LuxuryCard(
+          key: const Key('first_steps'),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tx('ERSTE SCHRITTE', 'FIRST STEPS'), style: AppText.overline()),
+              const SizedBox(height: 8),
+              for (var i = 0; i < steps.length; i++)
+                InkWell(
+                  key: Key('first_step_$i'),
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: steps[i].$5,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: steps[i].$4 ? AppColors.goldGradient : null,
+                            border: steps[i].$4
+                                ? null
+                                : Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
+                          ),
+                          alignment: Alignment.center,
+                          child: steps[i].$4
+                              ? Icon(Icons.check, size: 18, color: AppColors.onGold)
+                              : Text('${i + 1}',
+                                  style: AppText.display(15, weight: 700, color: AppColors.gold)),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(steps[i].$2,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    decoration: steps[i].$4 ? TextDecoration.lineThrough : null,
+                                  )),
+                              Text(steps[i].$3,
+                                  style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+                            ],
+                          ),
+                        ),
+                        Icon(steps[i].$1, size: 20, color: AppColors.gold.withValues(alpha: 0.8)),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

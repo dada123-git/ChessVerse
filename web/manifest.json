@@ -1,12 +1,19 @@
 {
+    "id": "/",
     "name": "ChessVerse",
     "short_name": "ChessVerse",
     "start_url": ".",
+    "scope": ".",
+    "lang": "de",
     "display": "standalone",
     "background_color": "#101114",
     "theme_color": "#101114",
     "description": "ChessVerse – Schach spielen, lernen und besser werden.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
+    "categories": [
+        "games",
+        "education"
+    ],
     "prefer_related_applications": false,
     "icons": [
         {

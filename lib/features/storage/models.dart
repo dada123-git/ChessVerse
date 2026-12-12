@@ -26,7 +26,8 @@ String _iso(DateTime t) => t.toUtc().toIso8601String();
 
 enum GameMode {
   computer('Gegen den Computer', 'Against the computer'),
-  local('Zu zweit am Gerät', 'Two players, one device');
+  local('Zu zweit am Gerät', 'Two players, one device'),
+  online('Online', 'Online');
 
   const GameMode(this._de, this._en);
   final String _de;
@@ -58,13 +59,16 @@ class PlayerProfile {
   final String id;
   final String name;
 
+  /// Anzeigename: der Standardname „Spieler“ erscheint auf Englisch als „Player“.
+  String get displayName => name == 'Spieler' ? tx('Spieler', 'Player') : name;
+
   /// Index in [kAvatarColors].
   final int avatarColor;
   final DateTime createdAt;
   final DateTime updatedAt;
 
   String get initial =>
-      name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+      displayName.trim().isEmpty ? '?' : displayName.trim()[0].toUpperCase();
 
   PlayerProfile copyWith({String? name, int? avatarColor, DateTime? now}) =>
       PlayerProfile(
@@ -112,6 +116,7 @@ class GameSettings {
     this.timeBase,
     this.timeIncrement,
     this.chess960Number,
+    this.opponentName,
   });
 
   final GameMode mode;
@@ -130,6 +135,9 @@ class GameSettings {
   /// Startstellungs-Nummer bei Chess960; null = normales Schach.
   final int? chess960Number;
 
+  /// Name des Gegners (nur online).
+  final String? opponentName;
+
   bool get chess960 => chess960Number != null;
   bool get hasClock => timeBase != null;
 
@@ -141,6 +149,7 @@ class GameSettings {
     'timeBase': timeBase,
     'timeIncrement': timeIncrement,
     'chess960Number': chess960Number,
+    if (opponentName != null) 'opponentName': opponentName,
   };
 
   factory GameSettings.fromJson(Map<String, Object?> j) => GameSettings(
@@ -151,6 +160,7 @@ class GameSettings {
     timeBase: j['timeBase'] as int?,
     timeIncrement: j['timeIncrement'] as int?,
     chess960Number: j['chess960Number'] as int?,
+    opponentName: j['opponentName'] as String?,
   );
 }
 
@@ -282,7 +292,7 @@ class GameRecord {
   /// Ergebnis aus Sicht des Spielers (nur gegen den Computer):
   /// 1 Sieg, 0.5 Remis, 0 Niederlage. Bei lokalen Partien null.
   double? get playerScore {
-    if (mode != GameMode.computer) return null;
+    if (mode == GameMode.local) return null;
     if (result == '1/2-1/2') return 0.5;
     final whiteWon = result == '1-0';
     return whiteWon == (settings.humanColor == PieceColor.white) ? 1 : 0;

@@ -52,6 +52,16 @@ void main() {
     );
   });
 
+  test('Standardname „Spieler“ heißt auf Englisch „Player“', () {
+    final p = AppData.instance.profile;
+    expect(p.name, 'Spieler');
+    expect(p.displayName, 'Player');
+    expect(p.initial, 'P');
+    AppStrings.current = const StringsDe();
+    expect(p.displayName, 'Spieler');
+    expect(p.copyWith(name: 'Anna').displayName, 'Anna');
+  });
+
   testWidgets('App startet auf Englisch, alle Tabs ohne Fehler', (
     tester,
   ) async {

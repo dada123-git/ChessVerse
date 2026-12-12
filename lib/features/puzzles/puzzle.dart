@@ -27,6 +27,27 @@ enum PuzzleTheme {
   promotion('Umwandlung', 'Promotion',
       'Ein Bauer kann zur Dame werden.',
       'A pawn can become a queen.'),
+  fork('Gabel', 'Fork',
+      'Eine Figur greift zwei gegnerische Figuren gleichzeitig an. Nur eine kann gerettet werden.',
+      'One piece attacks two enemy pieces at once. Only one can be saved.'),
+  pin('Fesselung', 'Pin',
+      'Eine Figur darf nicht wegziehen, weil dahinter etwas Wertvolleres steht.',
+      'A piece cannot move away because something more valuable stands behind it.'),
+  skewer('Spieß', 'Skewer',
+      'Eine wertvolle Figur wird angegriffen. Weicht sie aus, fällt die Figur dahinter.',
+      'A valuable piece is attacked. When it moves away, the piece behind it falls.'),
+  discoveredAttack('Abzugsangriff', 'Discovered attack',
+      'Eine Figur zieht weg und gibt die Linie für eine andere frei, die nun angreift.',
+      'One piece moves away and opens the line for another piece to attack.'),
+  doubleCheck('Doppelschach', 'Double check',
+      'Zwei Figuren geben gleichzeitig Schach. Der König muss ziehen.',
+      'Two pieces give check at once. The king has to move.'),
+  backRankMate('Grundreihenmatt', 'Back-rank mate',
+      'Der König steht hinter seinen eigenen Bauern gefangen. Ein Turm oder die Dame setzt auf der Grundreihe matt.',
+      'The king is trapped behind its own pawns. A rook or queen mates on the back rank.'),
+  smotheredMate('Ersticktes Matt', 'Smothered mate',
+      'Der König ist von eigenen Figuren eingesperrt. Ein Springer setzt matt.',
+      'The king is boxed in by its own pieces. A knight delivers mate.'),
   own('Aus deiner Partie', 'From your game',
       'Diese Stellung stammt aus deiner Partie. Dort hast du einen schwächeren Zug gespielt. Finde den besseren.',
       'This position is from one of your games. You played a weaker move there. Find the better one.');
@@ -40,7 +61,12 @@ enum PuzzleTheme {
   String get label => tx(_de, _en);
   String get explanation => tx(_hintDe, _hintEn);
 
-  bool get isMate => this == mate1 || this == mate2 || this == mate3;
+  bool get isMate =>
+      this == mate1 || this == mate2 || this == mate3 || this == backRankMate || this == smotheredMate;
+
+  /// Taktisches Motiv (für eigene Filter und Erklärungen).
+  bool get isMotif => motifs.contains(this);
+  static const motifs = [fork, pin, skewer, discoveredAttack, doubleCheck, backRankMate, smotheredMate];
 
   static PuzzleTheme parse(String name) => PuzzleTheme.values.firstWhere(
         (t) => t.name == name,

@@ -70,6 +70,36 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
               SettingsSection(
+                title: tx('Online-Partien', 'Online games'),
+                icon: Icons.public,
+                children: [
+                  ChoiceRow<ConfirmMoves>(
+                    title: tx('Zug bestätigen (erst nach „Senden“ abschicken)',
+                        'Confirm moves (send only after “Send”)'),
+                    keyPrefix: 'confirm',
+                    values: ConfirmMoves.values,
+                    selected: s.confirmMoves,
+                    label: (c) => switch (c) {
+                      ConfirmMoves.never => tx('Nie', 'Never'),
+                      ConfirmMoves.daily => tx('Nur Fernschach', 'Daily games only'),
+                      ConfirmMoves.always => tx('Immer', 'Always'),
+                    },
+                    onSelected: (c) => set((x) => x.copyWith(confirmMoves: c)),
+                  ),
+                  SwitchRow(
+                    key: const Key('set_premoves'),
+                    title: tx('Zug vormerken', 'Premoves'),
+                    subtitle: tx(
+                        'Während der Gegner nachdenkt, schon den nächsten Zug wählen. '
+                            'Er wird sofort gespielt, wenn er erlaubt ist.',
+                        'Pick your next move while the opponent is thinking. '
+                            'It is played at once if it is legal.'),
+                    value: s.premoves,
+                    onChanged: (v) => set((x) => x.copyWith(premoves: v)),
+                  ),
+                ],
+              ),
+              SettingsSection(
                 title: tr.sound,
                 icon: Icons.volume_up_outlined,
                 children: [

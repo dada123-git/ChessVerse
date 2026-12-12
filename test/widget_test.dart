@@ -12,6 +12,7 @@ import 'package:chessverse/features/storage/app_data.dart';
 import 'package:chessverse/features/storage/key_value_store.dart';
 import 'package:chessverse/features/storage/models.dart';
 import 'package:chessverse/features/storage/pgn.dart';
+import 'package:chessverse/features/profile/game_history_page.dart';
 import 'package:chessverse/features/board/chess_board.dart';
 import 'package:chessverse/features/board/chess_position.dart';
 
@@ -34,8 +35,10 @@ void main() {
   ) async {
     await tester.pumpWidget(const ChessVerseApp());
 
-    // Startseite
-    expect(find.text('Willkommen zurück!'), findsOneWidget);
+    // Startseite (neuer Nutzer ohne Partien)
+    expect(find.text('Willkommen bei ChessVerse!'), findsOneWidget);
+    expect(find.byKey(const Key('first_steps')), findsOneWidget);
+    expect(find.byKey(const Key('first_step_2')), findsOneWidget);
     expect(find.byKey(const Key('play_now_button')), findsOneWidget);
 
     // Spielen
@@ -51,6 +54,11 @@ void main() {
     // Karriere
     await tester.tap(find.byKey(const Key('nav_career')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('career_start')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('career_start')), findsOneWidget);
 
     // Profil
@@ -80,6 +88,37 @@ void main() {
     await tester.tap(find.text('Turniere'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('comp_new')), findsOneWidget);
+  });
+
+  testWidgets('Breitbild: Partie mit Zugliste in der Seitenleiste', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1366, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const ChessVerseApp());
+    await tester.tap(find.byKey(const Key('nav_play')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lokales Spiel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('start_game')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('move_table')), findsOneWidget);
+    expect(find.text('Noch keine Züge'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('square_e2')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('square_e4')));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('move_table')),
+        matching: find.text('e4'),
+      ),
+      findsOneWidget,
+    );
+    // Brett links, Zugliste rechts daneben.
+    expect(
+      tester.getCenter(find.byKey(const Key('move_table'))).dx,
+      greaterThan(tester.getCenter(find.byKey(const Key('chess_board'))).dx),
+    );
   });
 
   testWidgets('Lokales Spiel: Tippen, Ziehen, Zurück', (tester) async {
@@ -309,7 +348,7 @@ void main() {
     await tester.pumpWidget(const ChessVerseApp());
     await tester.tap(find.byKey(const Key('play_now_button')));
     await tester.pumpAndSettle();
-    expect(find.text('Bald verfügbar'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     await tester.tap(find.byKey(const Key('opp_online')));
     await tester.pump();
     // Online bleibt deaktiviert: weiterhin Computer gewählt
@@ -409,7 +448,7 @@ void main() {
     await tester.pumpWidget(const ChessVerseApp());
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
-    expect(find.text('Niederlagen'), findsOneWidget);
+    expect(find.text('Niederl.'), findsWidgets);
 
     // Name ändern
     await tester.tap(find.byKey(const Key('edit_profile')));
@@ -444,7 +483,47 @@ void main() {
     await tester.tap(find.byKey(const Key('nav_home')));
     await tester.pumpAndSettle();
     expect(find.text('Willkommen zurück, M!'), findsOneWidget);
+    // Nach der ersten Partie verschwinden die „Ersten Schritte“.
+    expect(find.byKey(const Key('first_steps')), findsNothing);
     expect(find.text('${AppData.instance.points}'), findsOneWidget);
+  });
+
+  testWidgets('Partieverlauf: Filter nach Spielart', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final game = ChessGame();
+    for (final (f, t) in [('f2', 'f3'), ('e7', 'e5'), ('g2', 'g4'), ('d8', 'h4')]) {
+      game.play(parseSquare(f), parseSquare(t));
+    }
+    for (final (id, mode) in [('f-c', GameMode.computer), ('f-l', GameMode.local)]) {
+      await AppData.instance.recordFinished(
+        id: id,
+        settings: GameSettings(mode: mode, computerLevel: 3),
+        startFen: ChessPosition.initialFen,
+        moves: [for (final m in game.moves) m.move.uci],
+        pgn: buildPgn(
+          game: game,
+          white: 'A',
+          black: 'B',
+          date: DateTime(2026, 12, 11),
+          outcome: game.outcome,
+        ),
+        result: '0-1',
+        reason: 'checkmate',
+        startedAt: DateTime(2026, 12, 11),
+      );
+    }
+    await tester.pumpWidget(const MaterialApp(home: GameHistoryPage()));
+    await tester.pump();
+    expect(find.byKey(const Key('history_f-c')), findsOneWidget);
+    expect(find.byKey(const Key('history_f-l')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history_filter_local')));
+    await tester.pump();
+    expect(find.byKey(const Key('history_f-c')), findsNothing);
+    expect(find.byKey(const Key('history_f-l')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('history_filter_all')));
+    await tester.pump();
+    expect(find.byKey(const Key('history_f-c')), findsOneWidget);
   });
 
   Future<void> waitForAnalysis(WidgetTester tester) async {

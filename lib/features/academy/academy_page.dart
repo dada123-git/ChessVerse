@@ -8,6 +8,7 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../puzzles/puzzle_page.dart';
 import '../puzzles/puzzle_service.dart';
+import '../home/showcase_widgets.dart';
 import 'academy_content.dart';
 import 'academy_model.dart';
 import 'academy_service.dart';
@@ -36,12 +37,27 @@ class AcademyPage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
-              PageHeader(
-                overline: tx('Lernen', 'Learn'),
-                title: tx('Schachakademie', 'Chess academy'),
-                subtitle: tx('Vom ersten Zug bis zum Endspiel – Schritt für Schritt.',
-                    'From the first move to the endgame – step by step.'),
-              ),
+              Builder(builder: (context) {
+                final total = paths.fold<int>(
+                    0, (n, p) => n + p.courses.fold<int>(0, (m, c) => m + c.lessons.length));
+                final done = s.lessons.length;
+                final courses = paths.fold<int>(0, (n, p) => n + p.courses.length);
+                return HeroBanner(
+                  key: const Key('academy_hero'),
+                  overline: tx('Lernen', 'Learn'),
+                  title: tx('Schachakademie', 'Chess academy'),
+                  text: tx('Vom ersten Zug bis zum Endspiel – Schritt für Schritt.',
+                      'From the first move to the endgame – step by step.'),
+                  stats: [
+                    StatCell(Icons.menu_book_outlined, '$done/$total', tx('Lektionen', 'Lessons')),
+                    StatCell(Icons.school_outlined, '$courses', tx('Kurse', 'Courses')),
+                    StatCell(Icons.verified_outlined, '${s.certificates.length}',
+                        tx('Zertifikate', 'Certificates')),
+                  ],
+                  side: ProgressRing(value: total == 0 ? 0 : done / total),
+                  compactSide: true,
+                );
+              }),
               const SizedBox(height: 18),
               _PlacementCard(score: s.placementScore, path: s.placementPath),
               if (weak.isNotEmpty) ...[

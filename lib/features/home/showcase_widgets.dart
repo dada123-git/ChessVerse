@@ -66,7 +66,16 @@ class HeroBanner extends StatelessWidget {
     this.stats = const [],
     this.actions = const [],
     this.side,
+    this.leading,
+    this.compactSide = false,
   });
+
+  /// Auf schmalen Bildschirmen [side] verkleinert neben den Titel setzen
+  /// (statt groß darunter).
+  final bool compactSide;
+
+  /// Kleines Bild links neben Überschrift und Titel (z. B. Spieler-Symbol).
+  final Widget? leading;
 
   final String overline;
   final String title;
@@ -95,20 +104,75 @@ class HeroBanner extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(20),
             child: LayoutBuilder(builder: (context, c) {
-              final showSide = side != null && c.maxWidth >= 430;
+              final wide = c.maxWidth >= 430;
+              final showSide = side != null && wide;
+              final besideTitle = side != null && !wide && compactSide;
               final body = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(overline.toUpperCase(), style: AppText.overline()),
-                  const SizedBox(height: 6),
-                  Text(title, style: AppText.display(26)),
+                  if (leading == null && besideTitle)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(overline.toUpperCase(), style: AppText.overline()),
+                              const SizedBox(height: 6),
+                              FitWordsText(title, style: AppText.display(24)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 76,
+                          height: 76,
+                          child: FittedBox(child: side!),
+                        ),
+                      ],
+                    )
+                  else if (leading == null) ...[
+                    Text(overline.toUpperCase(), style: AppText.overline()),
+                    const SizedBox(height: 6),
+                    FitWordsText(title, style: AppText.display(26)),
+                  ] else
+                    Row(
+                      children: [
+                        leading!,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(overline.toUpperCase(), style: AppText.overline()),
+                              const SizedBox(height: 4),
+                              FitWordsText(title, style: AppText.display(26), maxLines: 2),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   if (text != null) ...[
                     const SizedBox(height: 6),
                     Text(text!, style: TextStyle(color: AppColors.textMuted, fontSize: 14)),
                   ],
                   if (stats.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    Wrap(spacing: 22, runSpacing: 10, children: stats),
+                    if (!wide && stats.length <= 3)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final st in stats)
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 10),
+                                child: st,
+                              ),
+                            ),
+                        ],
+                      )
+                    else
+                      Wrap(spacing: 22, runSpacing: 10, children: stats),
                   ],
                   if (actions.isNotEmpty) ...[
                     const SizedBox(height: 16),
@@ -119,7 +183,7 @@ class HeroBanner extends StatelessWidget {
               if (!showSide) {
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   body,
-                  if (side != null) ...[const SizedBox(height: 16), Center(child: side!)],
+                  if (side != null && !besideTitle) ...[const SizedBox(height: 16), Center(child: side!)],
                 ]);
               }
               return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -149,9 +213,19 @@ class StatCell extends StatelessWidget {
       Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, size: 16, color: AppColors.gold),
         const SizedBox(width: 6),
-        Text(value, style: AppText.display(20, weight: 700)),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: AppText.display(20, weight: 700)),
+          ),
+        ),
       ]),
-      Text(label.toUpperCase(), style: AppText.overline(color: AppColors.textMuted)),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(label.toUpperCase(), style: AppText.overline(color: AppColors.textMuted)),
+      ),
     ]);
   }
 }
@@ -312,5 +386,71 @@ class _ResultDot extends StatelessWidget {
           border: Border.all(color: color.withValues(alpha: 0.7))),
       child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
     );
+  }
+}
+
+/// Goldener Fortschrittsring mit Prozentzahl.
+class ProgressRing extends StatelessWidget {
+  const ProgressRing({super.key, required this.value});
+  final double value;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 120,
+        height: 120,
+        child: Stack(alignment: Alignment.center, children: [
+          SizedBox(
+            width: 120,
+            height: 120,
+            child: CircularProgressIndicator(
+              value: value,
+              strokeWidth: 9,
+              color: AppColors.gold,
+              backgroundColor: AppColors.track,
+            ),
+          ),
+          Text('${(value * 100).round()} %', style: AppText.display(22, weight: 700)),
+        ]),
+      );
+}
+
+/// Text, der lange Einzelwörter nicht mitten im Wort trennt: Passt das
+/// längste Wort nicht in die Breite, wird die Schrift so weit verkleinert,
+/// dass es passt (wichtig bei großer Schrift und schmalen Handys).
+class FitWordsText extends StatelessWidget {
+  const FitWordsText(this.text, {super.key, required this.style, this.maxLines});
+
+  final String text;
+  final TextStyle style;
+  final int? maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(builder: (context, c) {
+      var st = style;
+      if (c.maxWidth.isFinite && c.maxWidth > 0) {
+        var widest = 0.0;
+        for (final w in text.split(RegExp(r'\s+'))) {
+          if (w.isEmpty) continue;
+          final tp = TextPainter(
+            text: TextSpan(text: w, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          if (tp.width > widest) widest = tp.width;
+        }
+        if (widest > c.maxWidth && style.fontSize != null) {
+          st = style.copyWith(fontSize: style.fontSize! * c.maxWidth / widest * 0.98);
+        }
+      }
+      return Text(
+        text,
+        style: st,
+        maxLines: maxLines,
+        overflow: maxLines == null ? null : TextOverflow.ellipsis,
+      );
+    });
   }
 }

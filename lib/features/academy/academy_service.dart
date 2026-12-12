@@ -203,18 +203,28 @@ class AcademyService extends ChangeNotifier {
 
   /// Lektionen zum Wiederholen: zu den schwachen Themen, nicht perfekt gelöst.
   List<Lesson> reviewLessons() {
-    final weak = weakTopics();
+    // Abwechselnd je Schwäche eine Lektion, damit jedes Thema vorkommt.
+    final perTopic = [
+      for (final t in weakTopics())
+        [
+          for (final p in learningPaths)
+            for (final c in p.courses)
+              for (final l in c.lessons)
+                if (l.topic == t && (lessons[l.id] ?? 0) < 100) l,
+        ],
+    ];
     final out = <Lesson>[];
-    for (final t in weak) {
-      for (final p in learningPaths) {
-        for (final c in p.courses) {
-          for (final l in c.lessons) {
-            if (l.topic == t && (lessons[l.id] ?? 0) < 100) out.add(l);
-          }
+    for (var i = 0; out.length < 4; i++) {
+      var any = false;
+      for (final list in perTopic) {
+        if (i < list.length && out.length < 4) {
+          out.add(list[i]);
+          any = true;
         }
       }
+      if (!any) break;
     }
-    return out.take(4).toList();
+    return out;
   }
 
   Future<void> reset() async {

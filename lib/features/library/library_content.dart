@@ -338,6 +338,18 @@ const glossary = <GlossaryTerm>[
   GlossaryTerm('square_rule', TermCategory.endgame, 'Quadratregel', 'Rule of the square',
       'Schnelltest: Passt der gegnerische König in das Quadrat vom Freibauern bis zur Umwandlungsreihe, holt er ihn ein.',
       'Quick test: if the enemy king can step into the square from the passed pawn to the promotion rank, it catches the pawn.'),
+  GlossaryTerm('ladder', TermCategory.endgame, 'Treppenmatt', 'Ladder mate',
+      'Zwei Türme (oder Dame und Turm) setzen abwechselnd Schach und sperren Reihe für Reihe ab, bis der König am Rand matt ist.',
+      'Two rooks (or queen and rook) take turns giving check and cutting off rank after rank until the king is mated on the edge.'),
+  GlossaryTerm('key_squares', TermCategory.endgame, 'Schlüsselfelder', 'Key squares',
+      'Felder vor einem Bauern: Erreicht der eigene König eines davon, gewinnt der Bauer im Endspiel König und Bauer gegen König.',
+      'Squares in front of a pawn: if your king reaches one of them, the pawn wins in a king and pawn versus king ending.'),
+  GlossaryTerm('tarrasch_rule', TermCategory.endgame, 'Turm hinter den Freibauern', 'Rook behind the passed pawn',
+      'Faustregel von Siegbert Tarrasch: Türme gehören hinter Freibauern – hinter die eigenen, um sie zu schieben, und hinter die gegnerischen, um sie zu bremsen.',
+      'Rule of thumb by Siegbert Tarrasch: rooks belong behind passed pawns – behind your own to push them and behind the opponent\'s to stop them.'),
+  GlossaryTerm('blunder', TermCategory.general, 'Patzer', 'Blunder',
+      'Ein schwerer Fehler, der viel Material oder die Partie kostet, zum Beispiel eine Figur einstellen.',
+      'A serious mistake that costs a lot of material or the game, for example leaving a piece hanging.'),
   GlossaryTerm('king_activity', TermCategory.endgame, 'Aktiver König', 'Active king',
       'Im Endspiel ist der König eine starke Figur und gehört in die Mitte.',
       'In the endgame the king is a strong piece and belongs in the centre.'),
@@ -441,6 +453,25 @@ const classicGames = <ClassicGame>[
       '1. d4 e6 2. Nf3 f5 3. Nc3 Nf6 4. Bg5 Be7 5. Bxf6 Bxf6 6. e4 fxe4 7. Nxe4 b6 '
           '8. Ne5 O-O 9. Bd3 Bb7 10. Qh5 Qe7 11. Qxh7+ Kxh7 12. Nxf6+ Kh6 13. Neg4+ Kg5 '
           '14. h4+ Kf4 15. g3+ Kf3 16. Be2+ Kg2 17. Rh2+ Kg1 18. Kd2#'),
+  ClassicGame('gold_coins', 'Stefan Levitsky', 'Frank Marshall', 'Breslau', 1912, '0-1',
+      'Der Goldmünzen-Zug', 'The Gold Coins Game',
+      'Marshall stellt seine Dame auf g3 – dreifach angreifbar, aber jedes Schlagen verliert. Die Zuschauer sollen begeistert Goldmünzen aufs Brett geworfen haben. Weiß gab sofort auf.',
+      'Marshall puts his queen on g3 where it can be taken three ways, yet every capture loses. Legend says the spectators showered the board with gold coins. White resigned at once.',
+      '1. d4 e6 2. e4 d5 3. Nc3 c5 4. Nf3 Nc6 5. exd5 exd5 6. Be2 Nf6 7. O-O Be7 '
+          '8. Bg5 O-O 9. dxc5 Be6 10. Nd4 Bxc5 11. Nxe6 fxe6 12. Bg4 Qd6 13. Bh3 Rae8 '
+          '14. Qd2 Bb4 15. Bxf6 Rxf6 16. Rad1 Qc5 17. Qe2 Bxc3 18. bxc3 Qxc3 19. Rxd5 Nd4 '
+          '20. Qh5 Ref8 21. Re5 Rh6 22. Qg5 Rxh3 23. Rc5 Qg3'),
+  ClassicGame('century', 'Donald Byrne', 'Robert James Fischer', 'New York', 1956, '0-1',
+      'Die Partie des Jahrhunderts', 'The Game of the Century',
+      'Der 13-jährige Fischer opfert seine Dame und jagt danach mit Läufern, Turm und Springer den weißen König bis zum Matt. Lehre: Aktive Figuren sind mehr wert als Material.',
+      'Thirteen-year-old Fischer sacrifices his queen and then hunts the white king with bishops, rook and knight until mate. Lesson: active pieces are worth more than material.',
+      '1. Nf3 Nf6 2. c4 g6 3. Nc3 Bg7 4. d4 O-O 5. Bf4 d5 6. Qb3 dxc4 7. Qxc4 c6 '
+          '8. e4 Nbd7 9. Rd1 Nb6 10. Qc5 Bg4 11. Bg5 Na4 12. Qa3 Nxc3 13. bxc3 Nxe4 '
+          '14. Bxe7 Qb6 15. Bc4 Nxc3 16. Bc5 Rfe8+ 17. Kf1 Be6 18. Bxb6 Bxc4+ 19. Kg1 Ne2+ '
+          '20. Kf1 Nxd4+ 21. Kg1 Ne2+ 22. Kf1 Nc3+ 23. Kg1 axb6 24. Qb4 Ra4 25. Qxb6 Nxd1 '
+          '26. h3 Rxa2 27. Kh2 Nxf2 28. Re1 Rxe1 29. Qd8+ Bf8 30. Nxe1 Bd5 31. Nf3 Ne4 '
+          '32. Qb8 b5 33. h4 h5 34. Ne5 Kg7 35. Kg1 Bc5+ 36. Kf1 Ng3+ 37. Ke1 Bb4+ '
+          '38. Kd1 Bb3+ 39. Kc1 Ne2+ 40. Kb1 Nc3+ 41. Kc1 Rc2#'),
 ];
 
 Opening? openingById(String id) => openings.where((o) => o.id == id).firstOrNull;

@@ -207,6 +207,13 @@ Future<void> generate(int seconds, int seed, String out) async {
               -prevScore <= 120) {
             pz = await buildTactic(p, last);
           }
+          // Einfache „Figur schlagen“-Rätsel gibt es schon genug.
+          if (pz != null &&
+              Platform.environment['SKIP_HANGING'] == '1' &&
+              pz.themes.first == 'hanging' &&
+              rnd.nextDouble() < 0.85) {
+            pz = null;
+          }
           if (pz != null) {
             found[key] = pz;
             // Zwischenstand sichern (falls der Lauf abgebrochen wird).
@@ -254,10 +261,21 @@ void merge(String out, List<String> inputs) {
       if (seen.add(key)) all.add(m);
     }
   }
-  all.sort((a, b) => (a['rating']! as int).compareTo(b['rating']! as int));
-  for (var i = 0; i < all.length; i++) {
-    all[i] = {'id': 'cv${(i + 1).toString().padLeft(4, '0')}', ...all[i]};
+  // Vorhandene IDs bleiben (Statistik hängt daran), neue bekommen die nächste Nummer.
+  var next = 0;
+  for (final m in all) {
+    final n = int.tryParse(((m['id'] as String?) ?? '').replaceFirst('cv', '')) ?? 0;
+    if (n > next) next = n;
   }
+  final ids = <String>{};
+  for (var i = 0; i < all.length; i++) {
+    final id = all[i]['id'] as String?;
+    if (id != null && ids.add(id)) continue;
+    final fresh = 'cv${(++next).toString().padLeft(4, '0')}';
+    ids.add(fresh);
+    all[i] = {'id': fresh, ...all[i]..remove('id')};
+  }
+  all.sort((a, b) => (a['rating']! as int).compareTo(b['rating']! as int));
   File(out)
     ..createSync(recursive: true)
     ..writeAsStringSync('${const JsonEncoder.withIndent(null).convert(all)}\n');

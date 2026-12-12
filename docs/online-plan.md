@@ -1,6 +1,6 @@
 # ChessVerse Online – Konzept (Stand 11.12.2026)
 
-**Status:** Nur Plan. Es gibt noch **kein Konto, keinen Server, keine Kosten** und **keine Zugangsdaten im Code**.
+**Status (12.12.2026, Alpha 0.20.0):** Supabase-Projekt (Free, EU Irland) ist angelegt, Datenbank `supabase/001_online.sql` eingespielt, Gast-Anmeldung an. Online-Partien, Freunde, Clans und Rangliste sind eingebaut. Kosten: 0 €. Zugangsdaten nur in `online.json` (nicht im Repo).
 In der App (ab Alpha 0.17.0) sind die Online-Teile als Oberfläche und Datenmodell vorbereitet und mit „Bald online“ markiert.
 
 ## 1. Was online kommen soll

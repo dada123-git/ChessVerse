@@ -8,18 +8,21 @@ import '../../core/l10n/strings.dart';
 
 String opponentLabel(GameSettings s) {
   if (s.mode == GameMode.local) return tx('Zu zweit am Gerät', 'Two players, one device');
+  if (s.mode == GameMode.online) return 'Online · ${s.opponentName ?? '?'}';
   final n = s.computerLevel ?? 1;
   final name = EngineLevel.all[(n - 1).clamp(0, 8)].name;
   return tx('Computer · Stufe $n ($name)', 'Computer · level $n ($name)');
 }
 
 String settingsDetails(GameSettings s) => [
-  if (s.mode == GameMode.computer)
+  if (s.mode != GameMode.local)
     s.humanColor == PieceColor.white
         ? tx('Du: Weiß', 'You: White')
         : tx('Du: Schwarz', 'You: Black'),
   s.timeBase == null
       ? tx('Ohne Uhr', 'No clock')
+      : s.timeBase! >= 86400
+      ? tx('${s.timeBase! ~/ 86400} T/Zug', '${s.timeBase! ~/ 86400} d/move')
       : '${_minutes(s.timeBase!)}+${s.timeIncrement ?? 0}',
   if (s.chess960) 'Chess960 ${tx('Nr.', 'no.')} ${s.chess960Number}',
 ].join(' · ');

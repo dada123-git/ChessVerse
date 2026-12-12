@@ -16,6 +16,9 @@ import 'features/library/library_service.dart';
 import 'features/career/career_service.dart';
 import 'features/competition/competition_service.dart';
 import 'features/online/online_models.dart';
+import 'features/online/online_alerts.dart';
+import 'features/online/online_service.dart';
+import 'features/online/supabase_api.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +45,16 @@ Future<void> main() async {
   await CompetitionService.instance.load();
   ClanDraftService.instance = ClanDraftService(DeviceStore());
   await ClanDraftService.instance.load();
+  // Online nur, wenn online.json beim Start mitgegeben wurde.
+  OnlineService.instance = OnlineService(onlineConfigured
+      ? () => SupabaseOnlineApi(supabaseUrl, supabaseKey, DeviceStore())
+      : null);
+  // Wer online schon angemeldet war, bekommt Hinweise (am Zug, Anfragen)
+  // gleich beim Start, ohne erst den Online-Bereich zu öffnen.
+  if (onlineConfigured &&
+      await DeviceStore().read(SupabaseOnlineApi.keySession) != null) {
+    OnlineService.instance.connect().then((_) => OnlineAlerts.instance.start());
+  }
   runApp(const ChessVerseApp());
 }
 

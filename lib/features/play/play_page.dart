@@ -4,7 +4,10 @@ import '../../core/widgets/menu_list_page.dart';
 import '../board/local_game_page.dart';
 import '../engine/computer_setup_page.dart';
 import '../../core/l10n/strings.dart';
-import '../online/online_page.dart';
+import '../online/online_hub_page.dart';
+import '../online/online_alerts.dart';
+import '../online/online_service.dart';
+import '../../core/theme/app_colors.dart';
 import '../competition/competition_page.dart';
 import '../home/showcase_widgets.dart';
 import '../storage/app_data.dart';
@@ -15,8 +18,14 @@ class PlayPage extends StatelessWidget {
   const PlayPage({super.key});
 
   static List<MenuEntry> get entries => [
-    MenuEntry(tx('Online spielen', 'Play online'), Icons.public, subtitle: tx('Gegen echte Spieler (bald online)', 'Against real players (coming soon)'),
-        page: (_) => const OnlinePreviewPage()),
+    MenuEntry(tx('Online spielen', 'Play online'), Icons.public, subtitle: OnlineService.instance.configured
+            ? tx('Gegen echte Spieler, mit Freunden und Clans', 'Against real players, with friends and clans')
+            : tx('Gegen echte Spieler (bald online)', 'Against real players (coming soon)'),
+        trailing: AlertBadge(
+          AlertKind.total,
+          fallback: Icon(Icons.chevron_right, color: AppColors.gold.withValues(alpha: 0.7)),
+        ),
+        page: (_) => const OnlineHubPage()),
     MenuEntry(tx('Computergegner', 'Computer opponent'), Icons.smart_toy_outlined,
         subtitle: tx('Offline, 9 Schwierigkeitsstufen', 'Offline, 9 difficulty levels'), page: _computer),
     MenuEntry(tx('Lokales Spiel', 'Local game'), Icons.people_outline,

@@ -50,7 +50,7 @@ class CertificatePage extends StatelessWidget {
                 Text(tx('Hiermit wird bestätigt, dass', 'This certifies that'),
                     style: TextStyle(color: AppColors.textMuted)),
                 const SizedBox(height: 6),
-                Text(AppData.instance.profile.name,
+                Text(AppData.instance.profile.displayName,
                     key: const Key('certificate_name'),
                     textAlign: TextAlign.center,
                     style: AppText.display(26, color: AppColors.gold)),

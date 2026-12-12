@@ -43,12 +43,14 @@ String buildPgn({
   GameOutcome? outcome,
   int? timeBase,
   int? timeIncrement,
+  String? result,
+  String? site,
 }) {
   final start = game.positions.first;
-  final result = pgnResult(outcome);
+  result ??= pgnResult(outcome);
   final tags = <String, String>{
     'Event': 'ChessVerse',
-    'Site': 'ChessVerse App',
+    'Site': site ?? 'ChessVerse App',
     'Date': _date(date),
     'Round': '-',
     'White': white,

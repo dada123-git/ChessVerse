@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/royal_alert.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -91,6 +92,7 @@ class LibraryPage extends StatelessWidget {
       ),
       hero: HeroBanner(
         key: const Key('library_hero'),
+        compactSide: true,
         overline: tx('Eröffnung des Tages', 'Opening of the day'),
         title: o.name,
         text: '${o.eco} · ${lineMovesLabel(o.moves)}',
@@ -286,17 +288,41 @@ class ClassicGamesPage extends StatelessWidget {
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text(g.title, style: AppText.display(17, weight: 700)),
-                  Text(
-                    '${g.white} – ${g.black} · ${g.event} ${g.year} · ${g.result}',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
+                  Container(
+                    width: 52,
+                    height: 52,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppColors.gold.withValues(alpha: 0.10),
+                      border: Border.all(
+                        color: AppColors.gold.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '${g.year}',
+                      style: AppText.display(14, weight: 700, color: AppColors.gold),
                     ),
                   ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(g.title, style: AppText.display(17, weight: 700)),
+                        Text(
+                          '${g.white} – ${g.black} · ${g.event} · ${g.result}',
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: AppColors.textMuted),
                 ],
               ),
             ),
@@ -404,10 +430,31 @@ class _RepertoirePageState extends State<RepertoirePage> {
               ),
               const SizedBox(height: 14),
               if (lines.isEmpty)
-                Text(
-                  tx('Noch keine Zugfolgen.', 'No lines yet.'),
-                  key: const Key('rep_empty'),
-                  style: TextStyle(color: AppColors.textMuted),
+                LuxuryCard(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+                  child: Column(
+                    children: [
+                      Icon(Icons.auto_stories_outlined,
+                          size: 40, color: AppColors.gold.withValues(alpha: 0.8)),
+                      const SizedBox(height: 8),
+                      Text(
+                        tx('Noch keine Zugfolgen.', 'No lines yet.'),
+                        key: const Key('rep_empty'),
+                        style: AppText.display(17, weight: 700),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tx(
+                          'Dein Repertoire sind die Eröffnungen, die du immer spielst. '
+                              'Leg sie hier ab und übe sie gegen den Computer.',
+                          'Your repertoire is the openings you always play. '
+                              'Save them here and practise them against the computer.',
+                        ),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                      ),
+                    ],
+                  ),
                 ),
               for (final l in lines) ...[
                 LuxuryCard(
@@ -596,23 +643,14 @@ class RepertoireLinePage extends StatelessWidget {
   final RepertoireLine line;
 
   Future<void> _delete(BuildContext context) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tx('Zugfolge löschen?', 'Delete this line?')),
-        content: Text(line.name),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(tx('Abbrechen', 'Cancel')),
-          ),
-          TextButton(
-            key: const Key('line_delete_ok'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(tx('Löschen', 'Delete')),
-          ),
-        ],
-      ),
+    final ok = await confirmRoyal(
+      context,
+      icon: Icons.delete_outline,
+      title: tx('Zugfolge löschen?', 'Delete this line?'),
+      content: line.name,
+      yesLabel: tx('Löschen', 'Delete'),
+      noLabel: tx('Abbrechen', 'Cancel'),
+      yesKey: const Key('line_delete_ok'),
     );
     if (ok != true) return;
     await LibraryService.instance.removeLine(line.id);

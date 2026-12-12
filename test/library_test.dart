@@ -41,14 +41,20 @@ void main() {
       expect(openings.length, greaterThanOrEqualTo(25));
     });
 
-    test('Klassische Partien sind gültig und enden matt', () {
+    test('Klassische Partien sind gültig', () {
       for (final c in classicGames) {
         final imported = importGame(c.pgn);
         final g = imported.game;
         expect(imported.white, c.white);
-        expect(g.outcome?.reason, GameEndReason.checkmate, reason: c.id);
-        expect(g.outcome?.winner, c.result == '1-0' ? PieceColor.white : PieceColor.black,
-            reason: c.id);
+        // Matt am Brett oder (wie bei Marshall) Aufgabe nach dem letzten Zug.
+        if (g.outcome != null) {
+          expect(g.outcome?.reason, GameEndReason.checkmate, reason: c.id);
+          expect(g.outcome?.winner,
+              c.result == '1-0' ? PieceColor.white : PieceColor.black,
+              reason: c.id);
+        } else {
+          expect(c.pgn.split(' ').length, greaterThan(20), reason: c.id);
+        }
       }
     });
 

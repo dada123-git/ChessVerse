@@ -34,6 +34,9 @@ enum TextSize {
   final double factor;
 }
 
+/// Online-Züge erst nach „Senden“ abschicken: nie, nur Fernschach, immer.
+enum ConfirmMoves { never, daily, always }
+
 T _enumByName<T extends Enum>(List<T> values, Object? name, T fallback) {
   for (final v in values) {
     if (v.name == name) return v;
@@ -57,6 +60,8 @@ class AppSettings {
     this.language = AppLanguage.de,
     this.textSize = TextSize.normal,
     this.highContrast = false,
+    this.confirmMoves = ConfirmMoves.daily,
+    this.premoves = true,
   });
 
   final AppThemeMode themeMode;
@@ -87,6 +92,12 @@ class AppSettings {
   final TextSize textSize;
   final bool highContrast;
 
+  /// Online: Zug erst nach Bestätigung senden.
+  final ConfirmMoves confirmMoves;
+
+  /// Online: Zug vormerken, während der Gegner nachdenkt.
+  final bool premoves;
+
   /// Dauer einer Zug-Animation (0 = aus).
   Duration get moveDuration =>
       Duration(milliseconds: animations ? animationSpeed.ms : 0);
@@ -106,6 +117,8 @@ class AppSettings {
     AppLanguage? language,
     TextSize? textSize,
     bool? highContrast,
+    ConfirmMoves? confirmMoves,
+    bool? premoves,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -122,6 +135,8 @@ class AppSettings {
         language: language ?? this.language,
         textSize: textSize ?? this.textSize,
         highContrast: highContrast ?? this.highContrast,
+        confirmMoves: confirmMoves ?? this.confirmMoves,
+        premoves: premoves ?? this.premoves,
       );
 
   Map<String, Object?> toJson() => {
@@ -139,6 +154,8 @@ class AppSettings {
         'language': language.name,
         'textSize': textSize.name,
         'highContrast': highContrast,
+        'confirmMoves': confirmMoves.name,
+        'premoves': premoves,
       };
 
   /// Liest gespeicherte Einstellungen. Fehlende oder unbekannte Werte
@@ -164,6 +181,8 @@ class AppSettings {
       language: _enumByName(AppLanguage.values, j['language'], d.language),
       textSize: _enumByName(TextSize.values, j['textSize'], d.textSize),
       highContrast: b('highContrast', d.highContrast),
+      confirmMoves: _enumByName(ConfirmMoves.values, j['confirmMoves'], d.confirmMoves),
+      premoves: b('premoves', d.premoves),
     );
   }
 

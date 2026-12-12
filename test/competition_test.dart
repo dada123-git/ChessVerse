@@ -160,6 +160,10 @@ void main() {
       expect(CompetitionService.instance.active!.format, TournamentFormat.arena);
       await t.tap(find.byKey(const Key('comp_withdraw')));
       await t.pumpAndSettle();
+      // Erst nachfragen …
+      expect(find.text('Turnier beenden?'), findsOneWidget);
+      await t.tap(find.byKey(const Key('comp_withdraw_ok')));
+      await t.pumpAndSettle();
       expect(find.byKey(const Key('comp_done')), findsOneWidget);
     });
 

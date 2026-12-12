@@ -19,6 +19,8 @@ import '../storage/pgn.dart';
 import 'chess_board.dart';
 import 'chess_clock.dart';
 import 'chess_position.dart';
+import 'move_strip.dart';
+import '../../core/widgets/royal_alert.dart';
 import '../../core/l10n/strings.dart';
 
 /// Eine Partie: lokal zu zweit oder gegen den Computer.
@@ -204,8 +206,10 @@ class _GamePageState extends State<GamePage> {
           ? null
           : widget.event != null
           ? '${widget.event!.opponent} (${tx('Computer, Stufe', 'computer, level')} ${level.number})'
-          : tx('ChessVerse Computer (Stufe ${level.number})',
-                'ChessVerse Computer (level ${level.number})');
+          : tx(
+              'ChessVerse Computer (Stufe ${level.number})',
+              'ChessVerse Computer (level ${level.number})',
+            );
       final white = _vsComputer
           ? (widget.humanColor == PieceColor.white ? name : computer!)
           : tx('Weiß', 'White');
@@ -236,7 +240,8 @@ class _GamePageState extends State<GamePage> {
       widget.event?.onFinished(record.playerScore ?? 0.5, record);
       return record;
     }
-    if (widget.event != null) return null; // Turnierpartien nicht zwischenspeichern
+    if (widget.event != null)
+      return null; // Turnierpartien nicht zwischenspeichern
     if (_game.moves.isEmpty) {
       await _data.clearCurrent(id: _gameId);
       return null;
@@ -481,7 +486,9 @@ class _GamePageState extends State<GamePage> {
 
   void _showGameOver(GameOutcome outcome, [GameRecord? record]) {
     final delta = record?.pointsDelta;
-    final after = record == null ? null : AppData.instance.pointsAfter(record.id);
+    final after = record == null
+        ? null
+        : AppData.instance.pointsAfter(record.id);
     final before = delta == null || after == null ? null : after - delta;
     showDialog<void>(
       context: context,
@@ -492,24 +499,60 @@ class _GamePageState extends State<GamePage> {
             ? tx('Du gewinnst!', 'You win!')
             : tx('Der Computer gewinnt', 'The computer wins'),
         subtitle: outcome.reason.label,
+        icon: outcome.winner == null
+            ? Icons.handshake_outlined
+            : (!_vsComputer || outcome.winner == widget.humanColor)
+            ? Icons.emoji_events
+            : Icons.flag_outlined,
+        highlight: outcome.winner != null &&
+            (!_vsComputer || outcome.winner == widget.humanColor),
         children: [
           Text(
             outcome.result,
             key: const Key('game_result_text'),
             style: AppText.display(34, color: AppColors.gold),
           ),
+          Text(
+            tx(
+              '${(_game.moves.length + 1) ~/ 2} Züge',
+              '${(_game.moves.length + 1) ~/ 2} moves',
+            ),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+          ),
           if (before != null && after != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '${tx('Wertung', 'Rating')} ${before < 0 ? 0 : before} → $after '
-              '(${delta! >= 0 ? '+' : ''}$delta)',
-              key: const Key('rating_change_text'),
-              style: TextStyle(color: AppColors.text, fontSize: 15),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                color: (delta! >= 0
+                        ? const Color(0xFF6FBF73)
+                        : const Color(0xFFE07A6A))
+                    .withValues(alpha: 0.14),
+                border: Border.all(
+                  color: (delta >= 0
+                          ? const Color(0xFF6FBF73)
+                          : const Color(0xFFE07A6A))
+                      .withValues(alpha: 0.5),
+                ),
+              ),
+              child: Text(
+                '${tx('Wertung', 'Rating')} ${before < 0 ? 0 : before} → $after '
+                '(${delta >= 0 ? '+' : ''}$delta)',
+                key: const Key('rating_change_text'),
+                style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             const SizedBox(height: 4),
             Text(
-              tx('Nach der Analyse gibt es einen Bonus für starke Züge.',
-                  'After the analysis you get a bonus for strong moves.'),
+              tx(
+                'Nach der Analyse gibt es einen Bonus für starke Züge.',
+                'After the analysis you get a bonus for strong moves.',
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
             ),
@@ -627,6 +670,7 @@ class _GamePageState extends State<GamePage> {
     ];
 
     return RoyalScaffold(
+      maxWidth: kWideContentWidth,
       appBar: AppBar(
         title: Text(
           widget.event != null
@@ -640,136 +684,173 @@ class _GamePageState extends State<GamePage> {
       ),
       child: LayoutBuilder(
         builder: (context, c) {
+          final wide = c.maxWidth >= 860;
           // Brett so groß wie möglich, aber Platz für Status und Buttons lassen.
-          final boardSize = (c.maxHeight - 300)
-              .clamp(260.0, c.maxWidth - 32)
-              .toDouble();
+          final boardSize = wide
+              ? (c.maxHeight - 158).clamp(320.0, 640.0).toDouble()
+              : (c.maxHeight - 300).clamp(260.0, c.maxWidth - 32).toDouble();
+          final statusBlock = <Widget>[
+            _StatusBar(
+              side: _position.sideToMove,
+              inCheck: _position.isInCheck(_position.sideToMove),
+              moveNumber: _position.fullmoveNumber,
+              outcome: outcome,
+              thinking: _thinking,
+              vsComputer: _vsComputer,
+              humanColor: widget.humanColor,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              modeParts.join(' · '),
+              key: const Key('mode_text'),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
+          ];
+          final boardBlock = <Widget>[
+            SizedBox(width: boardSize, child: strip(topColor)),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: boardSize,
+              child: Stack(
+                children: [
+                  ChessBoard(
+                    key: const Key('chess_board'),
+                    position: _position,
+                    selected: _selected,
+                    lastMove: _game.lastMove?.move,
+                    moveCount: _game.moves.length,
+                    flipped: _flipped,
+                    interactive: _canInteract,
+                    onSquareTap: _onSquareTap,
+                    onDragStart: _onDragStart,
+                    onDrop: _tryMove,
+                  ),
+                  if (_paused)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        onTap: _togglePause,
+                        child: Container(
+                          key: const Key('pause_overlay'),
+                          decoration: BoxDecoration(
+                            color: AppColors.background.withValues(alpha: 0.82),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.pause_circle_outline,
+                                color: AppColors.gold,
+                                size: 56,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                tx('Pausiert', 'Paused'),
+                                style: AppText.display(28),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                tx('Tippen zum Fortsetzen', 'Tap to continue'),
+                                style: TextStyle(color: AppColors.textMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(width: boardSize, child: strip(bottomColor)),
+          ];
+          final actions = Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              if (widget.event == null)
+                _ActionChip(
+                  key: const Key('undo_button'),
+                  icon: Icons.undo,
+                  label: tx('Zurück', 'Undo'),
+                  onTap: _game.canUndo ? _undo : null,
+                ),
+              if (_clock != null && !_vsComputer)
+                _ActionChip(
+                  key: const Key('pause_button'),
+                  icon: _paused ? Icons.play_arrow : Icons.pause,
+                  label: _paused
+                      ? tx('Weiter', 'Resume')
+                      : tx('Pause', 'Pause'),
+                  onTap: outcome == null && (_clock!.running != null)
+                      ? _togglePause
+                      : null,
+                ),
+              _ActionChip(
+                key: const Key('flip_button'),
+                icon: Icons.swap_vert,
+                label: tx('Brett drehen', 'Flip board'),
+                onTap: () => setState(() => _flipped = !_flipped),
+              ),
+              if (widget.event == null)
+                _ActionChip(
+                  key: const Key('new_game_button'),
+                  icon: Icons.refresh,
+                  label: tx('Neue Partie', 'New game'),
+                  onTap: _newGame,
+                ),
+            ],
+          );
+          if (wide) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: boardSize,
+                    child: Column(children: boardBlock),
+                  ),
+                  const SizedBox(width: 24),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          ...statusBlock,
+                          const SizedBox(height: 16),
+                          MoveTable(
+                            key: const Key('move_table'),
+                            moves: _game.moves,
+                            height: (boardSize * 0.55)
+                                .clamp(180.0, 340.0)
+                                .toDouble(),
+                          ),
+                          const SizedBox(height: 16),
+                          actions,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
             child: Column(
               children: [
-                _StatusBar(
-                  side: _position.sideToMove,
-                  inCheck: _position.isInCheck(_position.sideToMove),
-                  moveNumber: _position.fullmoveNumber,
-                  outcome: outcome,
-                  thinking: _thinking,
-                  vsComputer: _vsComputer,
-                  humanColor: widget.humanColor,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  modeParts.join(' · '),
-                  key: const Key('mode_text'),
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 13,
-                  ),
-                ),
+                ...statusBlock,
                 const SizedBox(height: 10),
-                SizedBox(width: boardSize, child: strip(topColor)),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: boardSize,
-                  child: Stack(
-                    children: [
-                      ChessBoard(
-                        key: const Key('chess_board'),
-                        position: _position,
-                        selected: _selected,
-                        lastMove: _game.lastMove?.move,
-                        moveCount: _game.moves.length,
-                        flipped: _flipped,
-                        interactive: _canInteract,
-                        onSquareTap: _onSquareTap,
-                        onDragStart: _onDragStart,
-                        onDrop: _tryMove,
-                      ),
-                      if (_paused)
-                        Positioned.fill(
-                          child: GestureDetector(
-                            onTap: _togglePause,
-                            child: Container(
-                              key: const Key('pause_overlay'),
-                              decoration: BoxDecoration(
-                                color: AppColors.background.withValues(
-                                  alpha: 0.82,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              alignment: Alignment.center,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.pause_circle_outline,
-                                    color: AppColors.gold,
-                                    size: 56,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(tx('Pausiert', 'Paused'),
-                                      style: AppText.display(28)),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    tx('Tippen zum Fortsetzen', 'Tap to continue'),
-                                    style: TextStyle(
-                                      color: AppColors.textMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SizedBox(width: boardSize, child: strip(bottomColor)),
+                ...boardBlock,
                 const SizedBox(height: 10),
                 SizedBox(
                   width: boardSize,
-                  child: _MoveList(moves: _game.moves, controller: _moveScroll),
+                  child: MoveStrip(moves: _game.moves, controller: _moveScroll),
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  alignment: WrapAlignment.center,
-                  children: [
-                    if (widget.event == null)
-                      _ActionChip(
-                        key: const Key('undo_button'),
-                        icon: Icons.undo,
-                        label: tx('Zurück', 'Undo'),
-                        onTap: _game.canUndo ? _undo : null,
-                      ),
-                    if (_clock != null && !_vsComputer)
-                      _ActionChip(
-                        key: const Key('pause_button'),
-                        icon: _paused ? Icons.play_arrow : Icons.pause,
-                        label: _paused
-                            ? tx('Weiter', 'Resume')
-                            : tx('Pause', 'Pause'),
-                        onTap: outcome == null && (_clock!.running != null)
-                            ? _togglePause
-                            : null,
-                      ),
-                    _ActionChip(
-                      key: const Key('flip_button'),
-                      icon: Icons.swap_vert,
-                      label: tx('Brett drehen', 'Flip board'),
-                      onTap: () => setState(() => _flipped = !_flipped),
-                    ),
-                    if (widget.event == null)
-                      _ActionChip(
-                        key: const Key('new_game_button'),
-                        icon: Icons.refresh,
-                        label: tx('Neue Partie', 'New game'),
-                        onTap: _newGame,
-                      ),
-                  ],
-                ),
+                actions,
               ],
             ),
           );
@@ -945,70 +1026,6 @@ class _ClockFace extends StatelessWidget {
   }
 }
 
-/// Zugliste in Notation, z. B. „1. e4 e5 2. Sf3“.
-class _MoveList extends StatelessWidget {
-  const _MoveList({required this.moves, required this.controller});
-
-  final List<PlayedMove> moves;
-  final ScrollController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 42,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.25)),
-      ),
-      alignment: Alignment.centerLeft,
-      child: moves.isEmpty
-          ? Text(
-              tx('Tippe eine Figur an oder ziehe sie.',
-                  'Tap a piece or drag it.'),
-              style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-            )
-          : SingleChildScrollView(
-              controller: controller,
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (var i = 0; i < moves.length; i++) ...[
-                    if (i.isEven)
-                      Padding(
-                        padding: EdgeInsets.only(left: i == 0 ? 0 : 10),
-                        child: Text(
-                          '${i ~/ 2 + 1}.',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 6),
-                      child: Text(
-                        san(moves[i].notation),
-                        style: TextStyle(
-                          color: i == moves.length - 1
-                              ? AppColors.gold
-                              : AppColors.text,
-                          fontSize: 15,
-                          fontWeight: i == moves.length - 1
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-    );
-  }
-}
-
 class _StatusBar extends StatelessWidget {
   const _StatusBar({
     required this.side,
@@ -1042,42 +1059,42 @@ class _StatusBar extends StatelessWidget {
     return FittedBox(
       fit: BoxFit.scaleDown,
       child: Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: white ? const Color(0xFFFBF7EE) : const Color(0xFF1B1A1F),
-            border: Border.all(color: AppColors.gold, width: 1.5),
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: white ? const Color(0xFFFBF7EE) : const Color(0xFF1B1A1F),
+              border: Border.all(color: AppColors.gold, width: 1.5),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          !vsComputer
-              ? tx('${side.label} am Zug', '${side.label} to move')
-              : side == humanColor
-              ? tx('Du bist am Zug', 'Your move')
-              : tx('Computer denkt nach …', 'Computer is thinking …'),
-          key: const Key('turn_text'),
-          style: AppText.display(20),
-        ),
-        if (inCheck) ...[
           const SizedBox(width: 10),
           Text(
-            tx('Schach!', 'Check!'),
-            style: AppText.display(20, color: const Color(0xFFE8705C)),
+            !vsComputer
+                ? tx('${side.label} am Zug', '${side.label} to move')
+                : side == humanColor
+                ? tx('Du bist am Zug', 'Your move')
+                : tx('Computer denkt nach …', 'Computer is thinking …'),
+            key: const Key('turn_text'),
+            style: AppText.display(20),
+          ),
+          if (inCheck) ...[
+            const SizedBox(width: 10),
+            Text(
+              tx('Schach!', 'Check!'),
+              style: AppText.display(20, color: const Color(0xFFE8705C)),
+            ),
+          ],
+          const SizedBox(width: 14),
+          Text(
+            tx('Zug $moveNumber', 'Move $moveNumber'),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
           ),
         ],
-        const SizedBox(width: 14),
-        Text(
-          tx('Zug $moveNumber', 'Move $moveNumber'),
-          style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-        ),
-      ],
-    ),
+      ),
     );
   }
 }
@@ -1088,8 +1105,15 @@ class _RoyalDialog extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.children,
+    this.icon,
+    this.highlight = false,
   });
 
+  /// Großes Symbol oben (statt der Krone), z. B. Pokal bei Sieg.
+  final IconData? icon;
+
+  /// Gold-Verlauf hinter dem Symbol (Sieg).
+  final bool highlight;
   final String title;
   final String subtitle;
   final List<Widget> children;
@@ -1107,7 +1131,10 @@ class _RoyalDialog extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CrownMark(size: 26),
+            if (icon == null)
+              const CrownMark(size: 26)
+            else
+              MedalIcon(icon!, highlight: highlight),
             const SizedBox(height: 12),
             Text(
               title,

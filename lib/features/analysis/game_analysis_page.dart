@@ -68,6 +68,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
   @override
   Widget build(BuildContext context) {
     return RoyalScaffold(
+      maxWidth: kWideContentWidth,
       appBar: AppBar(title: Text(tx('Analyse', 'Analysis')), centerTitle: true),
       child: ListenableBuilder(
         listenable: _service,
@@ -84,74 +85,96 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
           }
           return LayoutBuilder(
             builder: (context, c) {
-              final boardSize = (c.maxHeight - 330)
-                  .clamp(260.0, c.maxWidth - 32)
-                  .toDouble();
+              final wide = c.maxWidth >= 860;
+              final boardSize = wide
+                  ? (c.maxHeight - 110).clamp(320.0, 600.0).toDouble()
+                  : (c.maxHeight - 330)
+                        .clamp(260.0, c.maxWidth - 32)
+                        .toDouble();
+              final header = <Widget>[
+                Text(
+                  '${widget.white ?? tx('Weiß', 'White')} – ${widget.black ?? tx('Schwarz', 'Black')}',
+                  textAlign: TextAlign.center,
+                  style: AppText.display(22),
+                ),
+                if (widget.subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    widget.subtitle!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                if (analysis == null)
+                  _Progress(value: progress)
+                else ...[
+                  if (_game.moves.isNotEmpty) ...[
+                    _Summary(
+                      analysis: analysis,
+                      white: widget.white ?? tx('Weiß', 'White'),
+                      black: widget.black ?? tx('Schwarz', 'Black'),
+                    ),
+                    const SizedBox(height: 12),
+                    EvalGraph(
+                      evals: analysis.evals,
+                      moves: analysis.moves,
+                      selectedPly: _ply,
+                      onSelect: _go,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              ];
+              final boardNav = <Widget>[
+                _board(analysis),
+                const SizedBox(height: 8),
+                _nav(),
+                const SizedBox(height: 8),
+              ];
+              final rest = <Widget>[
+                if (analysis != null)
+                  _MoveCard(
+                    analysis: analysis,
+                    ply: _ply,
+                    showBest: _showBest,
+                    onToggleBest: () => setState(() => _showBest = !_showBest),
+                  ),
+                const SizedBox(height: 12),
+                if (_game.moves.isNotEmpty)
+                  _MoveList(
+                    game: _game,
+                    analysis: analysis,
+                    ply: _ply,
+                    onSelect: _go,
+                  ),
+              ];
+              if (wide) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: boardSize,
+                        child: Column(children: boardNav),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: Column(children: [...header, ...rest]),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
               return SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                 child: Center(
                   child: SizedBox(
                     width: boardSize,
-                    child: Column(
-                      children: [
-                        Text(
-                          '${widget.white ?? tx('Weiß', 'White')} – ${widget.black ?? tx('Schwarz', 'Black')}',
-                          textAlign: TextAlign.center,
-                          style: AppText.display(22),
-                        ),
-                        if (widget.subtitle != null) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            widget.subtitle!,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 12),
-                        if (analysis == null)
-                          _Progress(value: progress)
-                        else ...[
-                          if (_game.moves.isNotEmpty) ...[
-                            _Summary(
-                              analysis: analysis,
-                              white: widget.white ?? tx('Weiß', 'White'),
-                              black: widget.black ?? tx('Schwarz', 'Black'),
-                            ),
-                            const SizedBox(height: 12),
-                            EvalGraph(
-                              evals: analysis.evals,
-                              moves: analysis.moves,
-                              selectedPly: _ply,
-                              onSelect: _go,
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                        ],
-                        _board(analysis),
-                        const SizedBox(height: 8),
-                        _nav(),
-                        const SizedBox(height: 8),
-                        if (analysis != null)
-                          _MoveCard(
-                            analysis: analysis,
-                            ply: _ply,
-                            showBest: _showBest,
-                            onToggleBest: () =>
-                                setState(() => _showBest = !_showBest),
-                          ),
-                        const SizedBox(height: 12),
-                        if (_game.moves.isNotEmpty)
-                          _MoveList(
-                            game: _game,
-                            analysis: analysis,
-                            ply: _ply,
-                            onSelect: _go,
-                          ),
-                      ],
-                    ),
+                    child: Column(children: [...header, ...boardNav, ...rest]),
                   ),
                 ),
               );
@@ -299,7 +322,9 @@ class _Summary extends StatelessWidget {
     Widget column(PieceColor c, String name) {
       final s = analysis.summary(c);
       return Expanded(
-        child: Column(
+        child: Padding(
+         padding: const EdgeInsets.symmetric(horizontal: 6),
+         child: Column(
           children: [
             Text(
               name,
@@ -340,6 +365,7 @@ class _Summary extends StatelessWidget {
             ),
           ],
         ),
+       ),
       );
     }
 

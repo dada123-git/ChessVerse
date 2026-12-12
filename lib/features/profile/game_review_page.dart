@@ -31,7 +31,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
   );
   late int _ply = _game.moves.length;
   late bool _flipped =
-      widget.record.settings.mode == GameMode.computer &&
+      widget.record.settings.mode != GameMode.local &&
       widget.record.settings.humanColor == PieceColor.black;
 
   void _go(int ply) =>
