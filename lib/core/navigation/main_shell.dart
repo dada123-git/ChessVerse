@@ -7,14 +7,15 @@ import '../../features/home/home_page.dart';
 import '../../features/learn/learn_page.dart';
 import '../../features/play/play_page.dart';
 import '../../features/profile/profile_page.dart';
+import '../../features/shop/shop_page.dart';
 import '../l10n/strings.dart';
 import '../theme/app_colors.dart';
 
-/// Grundgerüst mit unterer Navigationsleiste (5 Hauptbereiche).
+/// Grundgerüst mit unterer Navigationsleiste (6 Hauptbereiche).
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialIndex = 0});
 
-  /// Bereich beim Start (0 = Start … 4 = Profil).
+  /// Bereich beim Start (0 = Start … 4 = Profil, 5 = Shop).
   final int initialIndex;
 
   @override
@@ -39,6 +40,7 @@ class _MainShellState extends State<MainShell> {
       const LearnPage(),
       const CareerPage(),
       const ProfilePage(),
+      const ShopPage(),
     ];
 
     return Scaffold(
@@ -90,6 +92,12 @@ class _MainShellState extends State<MainShell> {
                   icon: const Icon(Icons.person_outline),
                   selectedIcon: const Icon(Icons.person),
                   label: tr.navProfile,
+                ),
+                const NavigationDestination(
+                  key: Key('nav_shop'),
+                  icon: Icon(Icons.storefront_outlined),
+                  selectedIcon: Icon(Icons.storefront),
+                  label: 'Shop',
                 ),
               ],
             ),

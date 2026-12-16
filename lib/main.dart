@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'features/analysis/analysis_service.dart';
 import 'features/settings/settings_service.dart';
+import 'features/shop/shop_service.dart';
 import 'features/sound/audio_backend.dart';
 import 'features/sound/sound_service.dart';
 import 'features/storage/app_data.dart';
@@ -26,6 +27,8 @@ Future<void> main() async {
   _registerLicenses();
   // Gespeicherte Daten (Einstellungen, Profil, Partien) vom Gerät laden.
   SettingsService.instance = SettingsService(DeviceStore());
+  ShopService.instance = ShopService(DeviceStore());
+  await ShopService.instance.load();
   await SettingsService.instance.load();
   SoundService.instance = SoundService(AudioPlayersBackend());
   backupStore = DeviceStore();

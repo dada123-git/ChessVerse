@@ -1,3 +1,5 @@
+import '../shop/shop_page.dart';
+import '../shop/shop_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/strings.dart';
@@ -24,7 +26,7 @@ class PersonalizationPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = SettingsService.instance;
     return ListenableBuilder(
-      listenable: service,
+      listenable: Listenable.merge([service, ShopService.instance]),
       builder: (context, _) {
         final s = service.value;
         void set(AppSettings Function(AppSettings) f) => service.update(f);
@@ -87,9 +89,18 @@ class PersonalizationPage extends StatelessWidget {
                         for (final t in BoardTheme.all)
                           _BoardSwatch(
                             theme: t,
-                            selected: t.id == s.boardTheme,
-                            onTap: () =>
-                                set((x) => x.copyWith(boardTheme: t.id)),
+                            selected: t.id == s.boardTheme &&
+                                ShopService.instance.owns(t.product),
+                            locked: !ShopService.instance.owns(t.product),
+                            onTap: () {
+                              if (ShopService.instance.owns(t.product)) {
+                                set((x) => x.copyWith(boardTheme: t.id));
+                              } else {
+                                Navigator.of(context).push(MaterialPageRoute<void>(
+                                  builder: (_) => const ShopPage(),
+                                ));
+                              }
+                            },
                           ),
                       ],
                     ),
@@ -158,10 +169,14 @@ class _BoardSwatch extends StatelessWidget {
     required this.theme,
     required this.selected,
     required this.onTap,
+    this.locked = false,
   });
 
   final BoardTheme theme;
   final bool selected;
+
+  /// Shop-Design, noch nicht freigeschaltet.
+  final bool locked;
   final VoidCallback onTap;
 
   @override
@@ -219,11 +234,26 @@ class _BoardSwatch extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                name,
+              Text.rich(
+                TextSpan(children: [
+                  if (locked)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 3),
+                        child: Icon(Icons.lock_outline, size: 13, color: AppColors.gold),
+                      ),
+                    ),
+                  TextSpan(text: name),
+                ]),
+                key: locked ? Key('board_locked_${theme.id}') : null,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: selected ? AppColors.gold : AppColors.text,
+                  color: selected
+                      ? AppColors.gold
+                      : locked
+                          ? AppColors.textMuted
+                          : AppColors.text,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   fontSize: 13,
                 ),

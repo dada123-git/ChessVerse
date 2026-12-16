@@ -12,7 +12,11 @@ class BoardTheme {
     required this.light,
     required this.dark,
     required this.lastMove,
+    this.product,
   });
+
+  /// Shop-Freischaltung (z. B. 'pack_gala'); null = gratis.
+  final String? product;
 
   final String id;
   final String nameDe;
@@ -31,6 +35,7 @@ class BoardTheme {
         light: Color.lerp(light, const Color(0xFFFFFFFF), 0.35)!,
         dark: Color.lerp(dark, const Color(0xFF000000), 0.25)!,
         lastMove: lastMove,
+        product: product,
       );
 
   static const royal = BoardTheme(
@@ -83,6 +88,43 @@ class BoardTheme {
       light: Color(0xFFEDEBE6),
       dark: Color(0xFF8D8983),
       lastMove: Color(0xFFD9B979),
+    ),
+    // Shop-Designs (nur Optik).
+    BoardTheme(
+      id: 'gala',
+      nameDe: 'Gala-Nacht',
+      nameEn: 'Gala night',
+      light: Color(0xFFE8DDC4),
+      dark: Color(0xFF26231F),
+      lastMove: Color(0xFFE6C46B),
+      product: 'pack_gala',
+    ),
+    BoardTheme(
+      id: 'champagne',
+      nameDe: 'Champagner',
+      nameEn: 'Champagne',
+      light: Color(0xFFF6EBD3),
+      dark: Color(0xFFC2A36B),
+      lastMove: Color(0xFFE9CF8A),
+      product: 'pack_gala',
+    ),
+    BoardTheme(
+      id: 'amethyst',
+      nameDe: 'Amethyst',
+      nameEn: 'Amethyst',
+      light: Color(0xFFE7E0EC),
+      dark: Color(0xFF6A4E86),
+      lastMove: Color(0xFFE0C27A),
+      product: 'pack_jewel',
+    ),
+    BoardTheme(
+      id: 'obsidian',
+      nameDe: 'Obsidian',
+      nameEn: 'Obsidian',
+      light: Color(0xFFBFC3C7),
+      dark: Color(0xFF2E3136),
+      lastMove: Color(0xFFD4B477),
+      product: 'pack_jewel',
     ),
   ];
 

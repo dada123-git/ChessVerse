@@ -2,6 +2,17 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Alpha 0.80.1 – 16.12.2026
+- Shop ist jetzt ein eigener Bereich in der unteren Hauptleiste (statt im Profil-Menü).
+
+## Alpha 0.80.0 – 16.12.2026 (Shop)
+- Neuer Shop (Profil → Shop): Premium Monat 3,99 € / Jahr 29,99 €, Designpakete Gala und Juwelen (je 1,99 €, zusammen 2,99 €), freiwillige Unterstützung 0,99 € / 4,99 €.
+- Fair: nur Optik, Unterstützer-Abzeichen und künftige Premium-Extras. Was gratis war, bleibt gratis. Keine Zufallsboxen.
+- Vier neue Shop-Bretter (Gala-Nacht, Champagner, Amethyst, Obsidian), in der Personalisierung mit Schloss. Läuft ein Abo ab, gilt wieder das Standardbrett.
+- Testmodus: Käufe werden nur simuliert, nichts wird abgebucht. Echte Zahlung (Google Play / Web) folgt vor dem Store-Start.
+- supabase/017_shop.sql: Tabelle purchases, App darf nur eigene Käufe lesen, eintragen nur der Server (Schutz vor gefälschten Käufen).
+- Käufe sind absichtlich NICHT in der Datensicherung (sonst fälschbar).
+
 ## Alpha 0.79.0 – 16.12.2026 (Abschluss „Nächstes Update“)
 - Gesamttest: 328 automatische Tests grün, Klick-Rundgang über alle Bereiche auf Deutsch und Englisch ohne Fehler.
 - Dokumentation: docs/naechstes-update.md (behobene Fehler, neue Funktionen, was geprüft wurde, Grenzen).

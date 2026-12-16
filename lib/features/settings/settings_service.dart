@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../shop/shop_service.dart';
 import '../storage/key_value_store.dart';
 import 'app_settings.dart';
 import 'board_themes.dart';
@@ -27,7 +28,9 @@ class SettingsService extends ChangeNotifier {
 
   /// Brett-Farben inkl. hohem Kontrast.
   BoardTheme get board {
-    final t = BoardTheme.byId(_settings.boardTheme);
+    var t = BoardTheme.byId(_settings.boardTheme);
+    // Gesperrtes Shop-Design (z. B. Abo abgelaufen): Standardbrett.
+    if (!ShopService.instance.owns(t.product)) t = BoardTheme.royal;
     return _settings.highContrast ? t.contrasted() : t;
   }
 
