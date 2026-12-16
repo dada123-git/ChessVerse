@@ -16,6 +16,7 @@ import '../puzzles/puzzle_service.dart';
 import '../storage/app_data.dart';
 import 'chess_dna.dart';
 import 'coach_service.dart';
+import 'coaches.dart';
 import 'dna_page.dart';
 import 'practice_page.dart';
 
@@ -70,7 +71,7 @@ class CoachPage extends StatelessWidget {
             children: [
               HeroBanner(
                 key: const Key('coach_hero'),
-                leading: _CoachPortrait(coach.persona),
+                leading: CoachAvatar(coach.persona, size: 64),
                 overline: tx('Dein Trainer', 'Your coach'),
                 title: coach.persona.label,
                 text: coach.persona.greeting(done, plan.length),
@@ -93,6 +94,8 @@ class CoachPage extends StatelessWidget {
               const SizedBox(height: 8),
               Text(tx('Trainer-Stil: ${coach.persona.style}', 'Coach style: ${coach.persona.style}'),
                   style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+              const SizedBox(height: 12),
+              _CoachProfileCard(persona: coach.persona, beaten: coach.beaten.contains(coach.persona.name)),
               const SizedBox(height: 20),
               SectionHeader(tx('Heute', 'Today')),
               const SizedBox(height: 10),
@@ -352,24 +355,71 @@ class SecondChanceListPage extends StatelessWidget {
 }
 
 /// Rundes Trainer-Bild: Monogramm auf Goldverlauf.
-class _CoachPortrait extends StatelessWidget {
-  const _CoachPortrait(this.persona);
-
+class _CoachProfileCard extends StatelessWidget {
+  const _CoachProfileCard({required this.persona, required this.beaten});
   final Persona persona;
+  final bool beaten;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: 58,
-        height: 58,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: AppColors.goldGradient,
-          boxShadow: [BoxShadow(color: AppColors.softShadow(), blurRadius: 12, offset: const Offset(0, 4))],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          persona.label.split(' ').last.substring(0, 1),
-          style: AppText.display(28, weight: 700, color: AppColors.onGold),
-        ),
-      );
+  Widget build(BuildContext context) {
+    final p = persona.profile;
+    Widget row(IconData icon, String label, String value) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 17, color: AppColors.gold),
+            const SizedBox(width: 8),
+            SizedBox(width: 110, child: Text(label, style: TextStyle(color: AppColors.textMuted, fontSize: 13))),
+            Expanded(child: Text(value, style: const TextStyle(fontSize: 13.5))),
+          ]),
+        );
+    return LuxuryCard(
+      key: const Key('coach_profile'),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          CoachAvatar(persona, size: 72),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(p.name, style: AppText.display(20, weight: 700)),
+              Text('${p.elo} Elo · ${p.specialty.label}',
+                  key: const Key('coach_profile_elo'),
+                  style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w600)),
+              Text(tx('Dein Lieblingstrainer', 'Your favourite coach'),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        row(Icons.mood, tx('Charakter', 'Personality'), p.personality),
+        row(Icons.sports_esports_outlined, tx('Spielstil', 'Play style'), p.playStyle),
+        row(p.specialty.icon, tx('Spezialgebiet', 'Specialty'), p.specialty.label),
+        row(Icons.chat_bubble_outline, tx('Spricht', 'Speaks'), p.speech),
+        row(beaten ? Icons.emoji_events : Icons.flag_outlined, tx('Herausforderung', 'Challenge'),
+            beaten ? tx('Geschafft! Du hast ${p.name} besiegt.', 'Done! You beat ${p.name}.') : p.challenge),
+        const SizedBox(height: 10),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          FilledButton.icon(
+            key: const Key('coach_play'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => GamePage(
+                computerLevel: EngineLevel.all[p.level - 1],
+                coach: persona,
+              ),
+            )),
+            icon: const Icon(Icons.play_arrow),
+            label: Text(tx('Gegen ${p.name} spielen', 'Play ${p.name}')),
+          ),
+          OutlinedButton.icon(
+            key: const Key('coach_train'),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => PuzzlePage(mode: PuzzleMode.training, filter: p.specialty.puzzleFilter),
+            )),
+            icon: Icon(p.specialty.icon, size: 18),
+            label: Text(tx('Training: ${p.specialty.label}', 'Training: ${p.specialty.label}')),
+          ),
+        ]),
+      ]),
+    );
+  }
 }

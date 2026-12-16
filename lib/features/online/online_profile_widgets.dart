@@ -14,6 +14,7 @@ import '../storage/models.dart' show kAvatarColors;
 import 'chat_filter.dart';
 import 'online_api.dart';
 import 'online_service.dart';
+import '../storage/app_data.dart';
 
 /// Länder zur Auswahl (ISO-Code, Name). Andere Codes werden trotzdem angezeigt.
 const kOnlineCountries = <(String, String, String)>[
@@ -160,6 +161,8 @@ class _EditOnlineProfilePageState extends State<EditOnlineProfilePage> {
         country: _country,
         favoriteOpening: _opening,
       );
+      // Ein Name für die ganze App: auch lokal übernehmen.
+      await AppData.instance.updateProfile(name: _name.text);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;

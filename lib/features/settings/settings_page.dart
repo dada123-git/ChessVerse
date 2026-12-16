@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../coach/coach_service.dart';
+import '../coach/coach_voice.dart';
+import '../coach/coaches.dart';
+
+import '../../core/widgets/brand_mark.dart';
 import '../../core/app_info.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
@@ -9,6 +14,7 @@ import '../sound/sound_service.dart';
 import 'app_settings.dart';
 import 'settings_service.dart';
 import 'settings_widgets.dart';
+import 'backup_section.dart';
 
 /// Einstellungen: Spiel, Sound, Sprache, Barrierefreiheit, Lizenzen.
 /// Jede Änderung wird sofort gespeichert.
@@ -153,6 +159,44 @@ class SettingsPage extends StatelessWidget {
                       ),
                     ),
                   ),
+                  SwitchRow(
+                    key: const Key('set_coach_voice'),
+                    title: tx('Trainerstimme', 'Coach voice'),
+                    subtitle: tx('Trainer sprechen ihre Kommentare vor. Der Text steht immer auch da.',
+                        'Coaches read their comments aloud. The text is always shown too.'),
+                    value: s.coachVoice,
+                    onChanged: (v) => set((x) => x.copyWith(coachVoice: v)),
+                  ),
+                  Opacity(
+                    opacity: s.coachVoice ? 1 : 0.45,
+                    child: Row(children: [
+                      Icon(Icons.record_voice_over_outlined, color: AppColors.textMuted, size: 20),
+                      Expanded(
+                        child: Slider(
+                          key: const Key('set_coach_volume'),
+                          value: s.coachVolume,
+                          divisions: 10,
+                          label: '${(s.coachVolume * 100).round()} %',
+                          activeColor: AppColors.gold,
+                          inactiveColor: AppColors.gold.withValues(alpha: 0.2),
+                          onChanged: s.coachVoice ? (v) => set((x) => x.copyWith(coachVolume: v)) : null,
+                        ),
+                      ),
+                      Text('${(s.coachVolume * 100).round()} %',
+                          style: TextStyle(color: AppColors.textMuted, fontWeight: FontWeight.w600)),
+                      const SizedBox(width: 4),
+                      IconButton(
+                        key: const Key('test_coach_voice'),
+                        tooltip: tx('Probe hören', 'Test'),
+                        icon: Icon(Icons.play_circle_outline, color: AppColors.gold),
+                        onPressed: s.coachVoice
+                            ? () => CoachVoice.instance.say(
+                                coachComment(CoachService.instance.persona, CoachMoment.start),
+                                CoachService.instance.persona)
+                            : null,
+                      ),
+                    ]),
+                  ),
                 ],
               ),
               SettingsSection(
@@ -194,6 +238,7 @@ class SettingsPage extends StatelessWidget {
                   ),
                 ],
               ),
+              const BackupSection(),
               SettingsSection(
                 title: tr.about,
                 icon: Icons.info_outline,
@@ -212,6 +257,7 @@ class SettingsPage extends StatelessWidget {
                       context: context,
                       applicationName: AppInfo.name,
                       applicationVersion: AppInfo.version,
+                      applicationIcon: const BrandMark(size: 56),
                     ),
                   ),
                 ],

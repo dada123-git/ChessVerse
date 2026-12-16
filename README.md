@@ -1,6 +1,44 @@
-# ChessVerse – Alpha 0.60.0
+# ChessVerse – Alpha 0.79.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -433,3 +471,22 @@ flutter test
 | Alpha 0.58.0 | Große Schrift | Lange Wörter passen |
 | Alpha 0.59.0 | Große Schrift 2 | Statistik, Freundescode |
 | Alpha 0.60.0 | Kleinigkeiten | „Player“ auf Englisch |
+| Alpha 0.61.0 | Mobile Board Update | Größeres Brett auf dem Handy, Hoch- und Querformat |
+| Alpha 0.62.0 | Local Multiplayer Update | Zu zweit: Namen, Auto-Drehung, Remis, Aufgeben, Revanche |
+| Alpha 0.63.0 | Glicko Rating Update | Glicko-Wertung Bullet/Blitz/Rapid/Computer |
+| Alpha 0.64.0 | Statistics Update | Elo-Verlauf, Spielzeit, Serien |
+| Alpha 0.65.0 | Achievement Update | 20 Royal Achievements |
+| Alpha 0.66.0 | Royal Rank Update | Zehn Ränge von Royal Bronze bis ChessVerse Legend |
+| Alpha 0.67.0 | Royal Banner Update | Profil-Banner mit 10 Kollektionen, Rang-Rahmen und Editor |
+| Alpha 0.68.0 | Branding & App Icon Update | Eigenes Logo „Kronen-Turm“, neue App-Symbole und Store-Grafiken |
+| Alpha 0.69.0 | Quality & Performance Update | Kalibrierte Computer-Stufen, Datensicherung, kompakte Erfolge |
+| Alpha 0.70.0 | Royal Progression Update | Abschluss: Progression-Karte auf Home, Dokumentation |
+| Alpha 0.71.0 | Nächstes Update | Namen-Fehler behoben, klare Elo-Anzeige im Profil |
+| Alpha 0.72.0 | Nächstes Update | Gewertete Partien ohne Hilfen, Remis-Regeln nach FIDE |
+| Alpha 0.73.0 | Nächstes Update | Einstufungstest mit Brett-Aufgaben, nur einmal |
+| Alpha 0.74.0 | Nächstes Update | Analyse zweistufig, Stellungs-Speicher, Fortschritt mit Restzeit |
+| Alpha 0.75.0 | Nächstes Update | Analyse: 10 Einstufungen, einfache Sprache, Pfeile, Bericht, Fehlertraining |
+| Alpha 0.76.0 | Nächstes Update | Tagesrätsel nach Elo, jedes Matt zählt |
+| Alpha 0.77.0 | Nächstes Update | 9 Gegner mit Namen und Charakter, gleichmäßigere Schwäche |
+| Alpha 0.78.0 | Nächstes Update | 7 Trainer mit Porträt, als Gegner und Begleiter, Trainerstimme |
+| Alpha 0.79.0 | Nächstes Update | Abschluss: Gesamttest und Dokumentation |

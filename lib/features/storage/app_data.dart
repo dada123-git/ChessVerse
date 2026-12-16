@@ -9,7 +9,12 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/l10n/strings.dart';
+import '../achievements/royal_achievements.dart';
+import '../banner/banner_model.dart';
+import '../rating/rating_book.dart';
 import 'key_value_store.dart';
+import 'lifetime_stats.dart';
 import 'models.dart';
 import 'rating.dart';
 
@@ -22,6 +27,10 @@ class AppData extends ChangeNotifier {
   static const keyProfile = 'chessverse.profile.v1';
   static const keyHistory = 'chessverse.history.v1';
   static const keyCurrent = 'chessverse.current.v1';
+  static const keyRatings = 'chessverse.ratings.v1';
+  static const keyLifetime = 'chessverse.lifetime.v1';
+  static const keyAchievements = 'chessverse.achievements.v1';
+  static const keyBanner = 'chessverse.banner.v1';
 
   /// So viele beendete Partien werden höchstens aufbewahrt.
   static const maxHistory = 500;
@@ -31,7 +40,60 @@ class AppData extends ChangeNotifier {
   PlayerProfile _profile = PlayerProfile.create();
   List<GameRecord> _history = []; // neueste zuerst
   SavedGame? _current;
+  RatingBook _ratings = RatingBook();
+  LifetimeStats _lifetime = LifetimeStats();
+
+  /// Dauerhafte Zähler (Partien, Siege, Spielzeit, Tage).
+  LifetimeStats get lifetime => _lifetime;
+
+  BannerConfig _banner = const BannerConfig();
+
+  /// Gespeicherte Banner-Auswahl (roh, kann Gesperrtes enthalten).
+  BannerConfig get banner => _banner;
+
+  /// Stand für Banner-Freischaltungen.
+  BannerProgress get bannerProgress => BannerProgress.from(
+    unlocked: _unlocked,
+    lifetime: _lifetime,
+    ratings: _ratings,
+  );
+
+  /// Banner, wie er gezeigt wird (nur Freigeschaltetes).
+  ResolvedBanner get resolvedBanner =>
+      _banner.resolve(bannerProgress, _unlocked.keys.toSet());
+
+  Future<void> saveBanner(BannerConfig c) async {
+    _banner = c;
+    notifyListeners();
+    await _write(keyBanner, c.toJson());
+  }
+
+  Map<String, DateTime> _unlocked = {};
+  List<RoyalAchievement> _recent = const [];
+
+  /// Freigeschaltete Royal Achievements (ID -> Zeitpunkt). Bleiben für immer.
+  Map<String, DateTime> get unlocked => Map.unmodifiable(_unlocked);
+
+  /// Bei der letzten Partie bzw. Aktualisierung neu freigeschaltet.
+  List<RoyalAchievement> get recentlyUnlocked => _recent;
+
+  /// Prüft alle Erfolge und speichert neue. Liefert die neuen.
+  Future<List<RoyalAchievement>> checkAchievements({DateTime? now}) async {
+    final fresh = newlyReached(_unlocked, _lifetime, _ratings);
+    _recent = fresh;
+    if (fresh.isEmpty) return fresh;
+    final t = now ?? DateTime.now();
+    _unlocked = {..._unlocked, for (final a in fresh) a.id: t};
+    notifyListeners();
+    await _write(keyAchievements, {
+      for (final e in _unlocked.entries) e.key: e.value.toUtc().toIso8601String(),
+    });
+    return fresh;
+  }
   bool _loaded = false;
+
+  /// Glicko-Wertungen (Bullet, Blitz, Rapid, Computer) und Elo-Verlauf.
+  RatingBook get ratings => _ratings;
 
   PlayerProfile get profile => _profile;
   List<GameRecord> get history => List.unmodifiable(_history);
@@ -63,6 +125,49 @@ class AppData extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Partieverlauf nicht lesbar: $e');
+    }
+    try {
+      final r = await _store.read(keyRatings);
+      if (r != null) {
+        _ratings = RatingBook.fromJson(_map(jsonDecode(r)));
+      } else {
+        // Erster Start mit Glicko: alte Computer-Partien nachrechnen.
+        _ratings = ratingsFromHistory(_history);
+        await _write(keyRatings, _ratings.toJson());
+      }
+    } catch (e) {
+      debugPrint('Wertungen nicht lesbar: $e');
+    }
+    try {
+      final l = await _store.read(keyLifetime);
+      if (l != null) {
+        _lifetime = LifetimeStats.fromJson(_map(jsonDecode(l)));
+      } else {
+        _lifetime = LifetimeStats.fromHistory(_history);
+        await _write(keyLifetime, _lifetime.toJson());
+      }
+    } catch (e) {
+      debugPrint('Zähler nicht lesbar: $e');
+    }
+    try {
+      final b = await _store.read(keyBanner);
+      if (b != null) _banner = BannerConfig.fromJson(_map(jsonDecode(b)));
+    } catch (e) {
+      debugPrint('Banner nicht lesbar: $e');
+    }
+    try {
+      final a = await _store.read(keyAchievements);
+      if (a != null) {
+        _unlocked = {
+          for (final e in _map(jsonDecode(a)).entries)
+            if (DateTime.tryParse('${e.value}') case final t?) e.key: t,
+        };
+      }
+      // Erreichtes aus älteren Versionen gleich freischalten (ohne Hinweis).
+      await checkAchievements();
+      _recent = const [];
+    } catch (e) {
+      debugPrint('Erfolge nicht lesbar: $e');
     }
     try {
       final c = await _store.read(keyCurrent);
@@ -175,31 +280,26 @@ class AppData extends ChangeNotifier {
   }
 
   /// Geschätzte Spielstärke (Elo-ähnlich, gegen den Computer). Intern.
-  int get rating =>
-      _history.isEmpty ? kStartRating : _history.first.ratingAfter;
+  /// Computer-Elo (Glicko). Ersetzt seit 0.63 die alte Schätzung.
+  int get rating => _ratings[RatingCategory.computer].rating;
+
+  /// Hauptwertung fürs Profil: höchste bestätigte Online-Wertung, sonst
+  /// die Computer-Wertung.
+  (RatingCategory, CategoryRating) get mainRating {
+    final best = _ratings.bestConfirmedOnline();
+    final c = best?.$1 ?? RatingCategory.computer;
+    return (c, _ratings[c]);
+  }
 
   int get xp => _history.isEmpty ? 0 : _history.first.xpAfter;
   int get level => levelForXp(xp);
 
   /// Tage in Folge mit mindestens einer beendeten Partie (bis heute oder
   /// gestern; wer heute noch nicht gespielt hat, verliert die Serie nicht).
-  int streakDays({DateTime? now}) {
-    if (_history.isEmpty) return 0;
-    DateTime day(DateTime t) {
-      final l = t.toLocal();
-      return DateTime(l.year, l.month, l.day);
-    }
+  int streakDays({DateTime? now}) => _lifetime.currentStreak(now);
 
-    final days = {for (final r in _history) day(r.endedAt)};
-    var d = day(now ?? DateTime.now());
-    if (!days.contains(d)) d = DateTime(d.year, d.month, d.day - 1);
-    var streak = 0;
-    while (days.contains(d)) {
-      streak++;
-      d = DateTime(d.year, d.month, d.day - 1);
-    }
-    return streak;
-  }
+  /// Längste Serie (Tage in Folge mit mindestens einer gültigen Partie).
+  int get bestStreakDays => _lifetime.bestStreak;
 
   // ── Laufende Partie ───────────────────────────────────────────────────
 
@@ -223,6 +323,38 @@ class AppData extends ChangeNotifier {
 
   // ── Partieverlauf ─────────────────────────────────────────────────────
 
+  /// Glicko-Wertungen aus dem Partieverlauf neu aufbauen (älteste zuerst).
+  /// Nur Computer-Partien; Online-Werte kommen vom Server.
+  static RatingBook ratingsFromHistory(List<GameRecord> history) {
+    final book = RatingBook();
+    for (final r in history.reversed) {
+      _rateComputer(book, r);
+    }
+    return book;
+  }
+
+  static RatingEntry? _rateComputer(RatingBook book, GameRecord r) {
+    final level = r.settings.computerLevel;
+    final score = r.playerScore;
+    if (level == null || score == null || !r.settings.rated) return null;
+    if (r.mode != GameMode.computer) return null;
+    return book.rate(
+      gameId: r.id,
+      category: RatingCategory.computer,
+      date: r.endedAt,
+      opponent: computerOpponent(level),
+      opponentName: tx('Computer Stufe $level', 'Computer level $level'),
+      score: score,
+    );
+  }
+
+  /// Online-Wertungen vom Server übernehmen und speichern.
+  Future<void> saveRatings() async {
+    notifyListeners();
+    await _write(keyRatings, _ratings.toJson());
+    await checkAchievements();
+  }
+
   /// Trägt eine beendete Partie ein und berechnet Spielstärke und XP.
   /// Gibt es schon einen Eintrag mit derselben [id] (Partie nach
   /// „Zurück“ neu beendet), wird er ersetzt statt doppelt gezählt.
@@ -236,6 +368,7 @@ class AppData extends ChangeNotifier {
     required String reason,
     required DateTime startedAt,
     DateTime? endedAt,
+    int? playMs,
   }) async {
     final old = _history.where((r) => r.id != id).toList();
     final previous = old.isEmpty ? null : old.first;
@@ -290,13 +423,19 @@ class AppData extends ChangeNotifier {
       ratingAfter: ratingAfter,
       xpAfter: xpBefore + xpFor(score ?? 0.5),
       pointsDelta: pointsDelta,
+      playMs: playMs,
     );
     _history = [record, ...old];
     if (_history.length > maxHistory) {
       _history = _history.sublist(0, maxHistory);
     }
+    final rated = _rateComputer(_ratings, record) != null;
+    final counted = _lifetime.add(record);
     notifyListeners();
     await _write(keyHistory, [for (final r in _history) r.toJson()]);
+    if (rated) await _write(keyRatings, _ratings.toJson());
+    if (counted) await _write(keyLifetime, _lifetime.toJson());
+    await checkAchievements();
     return record;
   }
 

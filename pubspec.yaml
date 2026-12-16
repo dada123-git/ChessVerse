@@ -1,7 +1,7 @@
 name: chessverse
 description: "ChessVerse – All-in-One-Schach-App (Alpha)."
 publish_to: 'none'
-version: 0.60.0+64
+version: 0.79.0+83
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

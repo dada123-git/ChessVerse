@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/brand_mark.dart';
 import '../../core/app_info.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -24,6 +25,7 @@ import '../library/library_page.dart';
 import '../career/career_page.dart';
 import '../competition/competition_page.dart';
 import '../achievements/achievements_page.dart';
+import 'progression_card.dart';
 import 'showcase_widgets.dart';
 
 /// Startseite: Hero mit Begrüßung und Kennzahlen, „Jetzt spielen“, Schnellzugriffe.
@@ -91,8 +93,8 @@ class HomePage extends StatelessWidget {
               children: [
                 _Hero(
                   greeting: _greeting(DateTime.now()),
-                  name: data.profile.name,
-                  rating: data.points,
+                  name: data.profile.displayName,
+                  rating: data.rating,
                   level: data.level,
                   streak: data.streakDays(),
                   newcomer: data.history.isEmpty,
@@ -117,6 +119,8 @@ class HomePage extends StatelessWidget {
             final today = Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: const [
+                RoyalProgressionCard(),
+                SizedBox(height: 12),
                 DailyPuzzleCard(),
                 SizedBox(height: 12),
                 DailyGoalsCard(),
@@ -239,12 +243,16 @@ class _TopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const CrownMark(size: 30),
+        const BrandMark(size: 36),
         const SizedBox(width: 12),
-        Text(
-          AppInfo.name,
-          style: AppText.display(24, weight: 700, color: AppColors.gold),
+        const Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: BrandWordmark(key: Key('home_wordmark'), size: 19),
+          ),
         ),
+        const SizedBox(width: 12),
         const Spacer(),
         Tooltip(
           message: tx('Profil', 'Profile'),
@@ -332,7 +340,7 @@ class _Hero extends StatelessWidget {
                     child: IntrinsicHeight(
                       child: Row(
                         children: [
-                          _Stat('$rating', tx('Wertung', 'Rating'), Icons.trending_up),
+                          _Stat('$rating', tx('Computer-Elo', 'Computer Elo'), Icons.trending_up),
                           const _StatDivider(),
                           _Stat('$level', 'Level', Icons.star_outline),
                           const _StatDivider(),

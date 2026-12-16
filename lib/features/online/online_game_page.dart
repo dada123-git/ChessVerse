@@ -10,6 +10,7 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_alert.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../board/board_layout.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../board/move_strip.dart';
@@ -617,6 +618,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         ConfirmMoves.always => true,
       };
 
+  /// Zeit am Brett, seit die Seite offen ist (für die Spielzeit-Statistik).
+  final _playWatch = Stopwatch()..start();
+
   @override
   void initState() {
     super.initState();
@@ -1076,7 +1080,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   /// Beendete Online-Partie in den eigenen Verlauf (für Analyse und Statistik).
   Future<void> _saveToHistory() async {
     try {
-      await saveOnlineGame(_g, myId: _me, opponentName: _opponentName);
+      await saveOnlineGame(_g, myId: _me, opponentName: _opponentName,
+          playMs: _g.isDaily ? null : _playWatch.elapsedMilliseconds);
+      await syncOnlineRatings();
     } catch (_) {}
   }
 
@@ -1123,8 +1129,10 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               ),
               child: Text(
                 tx(
-                  'Online-Wertung ${change >= 0 ? '▲' : '▼'} ${change.abs()}',
-                  'Online rating ${change >= 0 ? '▲' : '▼'} ${change.abs()}',
+                  '${_g.category.label}-Elo ${_g.ratingAfterFor(_me) ?? ''} '
+                      '(${change >= 0 ? '▲' : '▼'} ${change.abs()})',
+                  '${_g.category.label} Elo ${_g.ratingAfterFor(_me) ?? ''} '
+                      '(${change >= 0 ? '▲' : '▼'} ${change.abs()})',
                 ),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
@@ -1351,7 +1359,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           final wide = c.maxWidth >= 900;
           final size = wide
               ? (c.maxHeight - 150).clamp(320.0, 600.0).toDouble()
-              : (c.maxWidth - 32).clamp(200.0, 560.0).toDouble();
+              : narrowBoardSize(c, reserve: 200);
           final board = Center(
             child: SizedBox(
               width: size,
@@ -1573,7 +1581,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           ];
           if (!wide) {
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 24),
               children: [
                 _playerBar(flipped),
                 const SizedBox(height: 8),

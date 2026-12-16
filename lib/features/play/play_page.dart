@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../rating/rating_book.dart';
+import '../rating/rating_widgets.dart';
 
 import '../../core/widgets/menu_list_page.dart';
 import '../board/local_game_page.dart';
@@ -60,9 +62,10 @@ class PlayPage extends StatelessWidget {
             return HeroBanner(
               key: const Key('play_hero'),
               overline: tx('Deine Spielstärke', 'Your strength'),
-              title: tx('ChessVerse-Wertung ${d.points}', 'ChessVerse rating ${d.points}'),
-              text: tx('Jede Partie gegen den Computer zählt. Starke Züge bringen Bonuspunkte.',
-                  'Every game against the computer counts. Strong moves earn bonus points.'),
+              title: tx('Computer-Elo ${eloText(d.ratings[RatingCategory.computer])}',
+                  'Computer Elo ${eloText(d.ratings[RatingCategory.computer])}'),
+              text: tx('Gewertet nach dem Glicko-System. Ohne Zurücknehmen zählt jede Partie gegen den Computer.',
+                  'Rated with the Glicko system. Every computer game without take-backs counts.'),
               stats: [
                 StatCell(Icons.sports_esports_outlined, '${d.history.length}', tx('Partien', 'Games')),
                 StatCell(Icons.emoji_events_outlined, '$wins', tx('Siege', 'Wins')),

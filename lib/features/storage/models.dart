@@ -117,9 +117,18 @@ class GameSettings {
     this.timeIncrement,
     this.chess960Number,
     this.opponentName,
+    this.whiteName,
+    this.blackName,
+    this.autoRotate = false,
+    this.allowUndo = true,
+    this.rated = true,
+    this.coach,
   });
 
   final GameMode mode;
+
+  /// Gegen einen Trainer (Persona-Name), sonst null.
+  final String? coach;
 
   /// Stufe 1–9 (nur gegen den Computer).
   final int? computerLevel;
@@ -138,6 +147,20 @@ class GameSettings {
   /// Name des Gegners (nur online).
   final String? opponentName;
 
+  /// Zu zweit am Gerät: eigene Spielernamen (null = „Weiß“/„Schwarz“).
+  final String? whiteName;
+  final String? blackName;
+
+  /// Zu zweit am Gerät: Brett dreht sich nach jedem Zug.
+  final bool autoRotate;
+
+  /// Zurücknehmen erlaubt.
+  final bool allowUndo;
+
+  /// Zählt für die Wertung. Gegen den Computer false, sobald ein Zug
+  /// zurückgenommen oder eine Hilfe benutzt wurde.
+  final bool rated;
+
   bool get chess960 => chess960Number != null;
   bool get hasClock => timeBase != null;
 
@@ -150,6 +173,12 @@ class GameSettings {
     'timeIncrement': timeIncrement,
     'chess960Number': chess960Number,
     if (opponentName != null) 'opponentName': opponentName,
+    if (whiteName != null) 'whiteName': whiteName,
+    if (blackName != null) 'blackName': blackName,
+    if (autoRotate) 'autoRotate': true,
+    if (!allowUndo) 'allowUndo': false,
+    if (!rated) 'rated': false,
+    if (coach != null) 'coach': coach,
   };
 
   factory GameSettings.fromJson(Map<String, Object?> j) => GameSettings(
@@ -161,6 +190,12 @@ class GameSettings {
     timeIncrement: j['timeIncrement'] as int?,
     chess960Number: j['chess960Number'] as int?,
     opponentName: j['opponentName'] as String?,
+    whiteName: j['whiteName'] as String?,
+    blackName: j['blackName'] as String?,
+    autoRotate: j['autoRotate'] == true,
+    allowUndo: j['allowUndo'] != false,
+    rated: j['rated'] != false,
+    coach: j['coach'] as String?,
   );
 }
 
@@ -175,11 +210,15 @@ class SavedGame {
     required this.updatedAt,
     this.whiteMs,
     this.blackMs,
+    this.playMs = 0,
   });
 
   final String id;
   final GameSettings settings;
   final String startFen;
+
+  /// Bisher aktiv gespielte Zeit (ohne Pausen) in Millisekunden.
+  final int playMs;
 
   /// Züge in Koordinaten-Schreibweise (z. B. "e2e4", "e7e8q").
   final List<String> moves;
@@ -199,6 +238,7 @@ class SavedGame {
     'updatedAt': _iso(updatedAt),
     'whiteMs': whiteMs,
     'blackMs': blackMs,
+    if (playMs > 0) 'playMs': playMs,
   };
 
   factory SavedGame.fromJson(Map<String, Object?> j) => SavedGame(
@@ -212,6 +252,7 @@ class SavedGame {
     updatedAt: _time(j['updatedAt']),
     whiteMs: j['whiteMs'] as int?,
     blackMs: j['blackMs'] as int?,
+    playMs: j['playMs'] as int? ?? 0,
   );
 }
 
@@ -233,12 +274,31 @@ class GameRecord {
     this.ratingBefore,
     this.pointsDelta,
     this.bonus = 0,
+    this.playMs,
   });
 
   final String id;
   final GameSettings settings;
   final String startFen;
   final List<String> moves;
+
+  /// Aktiv gespielte Zeit in Millisekunden (ab 0.64; ältere Partien null).
+  final int? playMs;
+
+  /// Geschätzte Spielzeit: gemessene Zeit, sonst Start bis Ende, höchstens
+  /// 45 Minuten (ältere Partien ohne Messung).
+  int get playTimeMs {
+    final p = playMs;
+    if (p != null) return p;
+    final d = endedAt.difference(startedAt).inMilliseconds;
+    return d.clamp(0, 45 * 60 * 1000);
+  }
+
+  /// Gültige Partie (für Serien und Erfolge): mindestens ein Zug je Seite.
+  bool get isValid => moves.length >= 2;
+
+  /// Partie aus Sicht des Spielers gewonnen (nicht zu zweit).
+  bool get isWin => playerScore == 1;
 
   /// Partie im Standardformat PGN (englische Notation), z. B. für Export.
   final String pgn;
@@ -285,6 +345,7 @@ class GameRecord {
     xpAfter: xpAfter,
     pointsDelta: pointsDelta ?? this.pointsDelta,
     bonus: bonus ?? this.bonus,
+    playMs: playMs,
   );
 
   GameMode get mode => settings.mode;
@@ -314,6 +375,7 @@ class GameRecord {
     'xpAfter': xpAfter,
     if (pointsDelta != null) 'pointsDelta': pointsDelta,
     if (bonus != 0) 'bonus': bonus,
+    if (playMs != null) 'playMs': playMs,
   };
 
   factory GameRecord.fromJson(Map<String, Object?> j) => GameRecord(
@@ -334,6 +396,7 @@ class GameRecord {
     xpAfter: j['xpAfter'] as int,
     pointsDelta: j['pointsDelta'] as int?,
     bonus: j['bonus'] as int? ?? 0,
+    playMs: j['playMs'] as int?,
   );
 }
 

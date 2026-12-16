@@ -24,7 +24,11 @@ import 'chess_dna.dart';
 enum Persona {
   leo('Coach Leo', 'Coach Leo', 'freundlich und geduldig', 'friendly and patient'),
   vera('Meisterin Vera', 'Master Vera', 'streng und direkt', 'strict and direct'),
-  bruno('Professor Bruno', 'Professor Bruno', 'witzig und neugierig', 'funny and curious');
+  bruno('Professor Bruno', 'Professor Bruno', 'witzig und neugierig', 'funny and curious'),
+  nika('Nika', 'Nika', 'energiegeladen und mutig', 'energetic and bold'),
+  ole('Ole', 'Ole', 'gelassen und aufmerksam', 'relaxed and attentive'),
+  amara('Dr. Amara', 'Dr. Amara', 'analytisch und genau', 'analytical and precise'),
+  henrik('Großmeister Henrik', 'Grandmaster Henrik', 'weise und geduldig', 'wise and patient');
 
   const Persona(this._de, this._en, this._sDe, this._sEn);
   final String _de;
@@ -37,7 +41,7 @@ enum Persona {
   String greeting(int done, int total) {
     final all = total > 0 && done >= total;
     return switch (this) {
-      leo => all
+      leo || ole => all
           ? tx('Super, alles für heute geschafft! Ich bin stolz auf dich.',
               'Great, everything done for today! I am proud of you.')
           : done == 0
@@ -45,11 +49,11 @@ enum Persona {
                   'Nice to see you! Let\'s start nice and easy.')
               : tx('Du bist auf einem guten Weg – $done von $total erledigt.',
                   'You are on a good path – $done of $total done.'),
-      vera => all
+      vera || amara => all
           ? tx('Plan erfüllt. Morgen geht es weiter.', 'Plan complete. We continue tomorrow.')
           : tx('$done von $total. Keine Ausreden – der Plan wartet.',
               '$done of $total. No excuses – the plan is waiting.'),
-      bruno => all
+      bruno || nika || henrik => all
           ? tx('Alles erledigt! Selbst meine Bauern sind beeindruckt.',
               'All done! Even my pawns are impressed.')
           : tx('$done von $total erledigt. Ein Springer springt auch nicht von allein!',
@@ -81,14 +85,18 @@ enum Persona {
       leo => base,
       vera => '${tx('Klare Ansage: ', 'Straight talk: ')}$base',
       bruno => '$base ${tx('Mein Großvater sagte immer: Erst denken, dann ziehen!', 'My grandfather always said: think first, then move!')}',
+      nika => '${tx('Volle Kraft voraus – aber: ', 'Full speed ahead – but: ')}$base',
+      ole => '${tx('Ganz ruhig. ', 'Stay calm. ')}$base',
+      amara => '${tx('Meine Auswertung zeigt: ', 'My data shows: ')}$base',
+      henrik => '$base ${tx('Ein alter Rat: Im Endspiel ist der König eine starke Figur.', 'Old advice: in the endgame the king is a strong piece.')}',
     };
   }
 }
 
 /// Persönliches Trainingsziel.
 enum CoachGoal {
-  rating500('Wertung 500 erreichen', 'Reach a rating of 500'),
-  rating1000('Wertung 1000 erreichen', 'Reach a rating of 1000'),
+  rating500('Computer-Elo 1300 erreichen', 'Reach 1300 computer Elo'),
+  rating1000('Computer-Elo 1500 erreichen', 'Reach 1500 computer Elo'),
   beginnerPath('Anfänger-Pfad abschließen', 'Complete the beginner path'),
   puzzles100('100 Rätsel lösen', 'Solve 100 puzzles');
 
@@ -101,9 +109,9 @@ enum CoachGoal {
   double get progress {
     switch (this) {
       case rating500:
-        return (AppData.instance.points / 500).clamp(0, 1);
+        return ((AppData.instance.rating - 1000) / 300).clamp(0, 1);
       case rating1000:
-        return (AppData.instance.points / 1000).clamp(0, 1);
+        return ((AppData.instance.rating - 1000) / 500).clamp(0, 1);
       case beginnerPath:
         final courses = learningPaths.first.courses;
         return courses
@@ -171,6 +179,15 @@ class CoachService extends ChangeNotifier {
 
   final KeyValueStore _store;
   Persona persona = Persona.leo;
+
+  /// Trainer, die du schon in einer gewerteten Partie besiegt hast.
+  final Set<String> beaten = {};
+
+  Future<void> recordBeaten(Persona p) async {
+    if (!beaten.add(p.name)) return;
+    notifyListeners();
+    await _save();
+  }
   CoachGoal goal = CoachGoal.rating500;
 
   /// Gespielte Second-Chance-Momente (ID → Datum).
@@ -182,6 +199,7 @@ class CoachService extends ChangeNotifier {
       if (raw != null) {
         final j = (jsonDecode(raw) as Map).cast<String, Object?>();
         persona = Persona.values.where((p) => p.name == j['persona']).firstOrNull ?? persona;
+        beaten.addAll([for (final b in j['beaten'] as List? ?? const []) b as String]);
         goal = CoachGoal.values.where((g) => g.name == j['goal']).firstOrNull ?? goal;
         chancesPlayed.addAll((j['chances'] as Map? ?? const {})
             .map((k, v) => MapEntry(k as String, v as String)));
@@ -196,6 +214,7 @@ class CoachService extends ChangeNotifier {
     try {
       await _store.write(keyCoach, jsonEncode({
         'persona': persona.name,
+        'beaten': beaten.toList(),
         'goal': goal.name,
         'chances': chancesPlayed,
       }));

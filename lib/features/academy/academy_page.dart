@@ -7,6 +7,8 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../puzzles/puzzle_page.dart';
+import 'placement.dart';
+import '../rating/rating_widgets.dart' show kGainColor;
 import '../puzzles/puzzle_service.dart';
 import '../home/showcase_widgets.dart';
 import 'academy_content.dart';
@@ -167,20 +169,31 @@ class _PlacementCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final service = AcademyService.instance;
     final done = score != null;
     final pathTitle = learningPaths.where((p) => p.id == path).firstOrNull?.title;
+    final elo = service.placementElo;
+    final total = service.placementTotal ?? 8;
     return LuxuryCard(
       key: const Key('placement_card'),
       padding: const EdgeInsets.all(16),
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => LessonPage(
-          title: tx('Einstufungstest', 'Placement test'),
-          steps: placementTest,
-          mode: StepMode.placement,
-        ),
-      )),
+      onTap: () {
+        final steps = placementSteps(PuzzleService.instance.puzzles);
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => LessonPage(
+            title: done
+                ? tx('Einstufungstest (Übung)', 'Placement test (practice)')
+                : tx('Einstufungstest', 'Placement test'),
+            steps: [for (final s in steps) s.step],
+            stepRatings: [for (final s in steps) s.rating],
+            mode: StepMode.placement,
+          ),
+        ));
+      },
       child: Row(children: [
-        Icon(Icons.explore_outlined, color: AppColors.gold, size: 32),
+        Icon(done ? Icons.check_circle : Icons.explore_outlined,
+            key: done ? const Key('placement_done') : null,
+            color: done ? kGainColor : AppColors.gold, size: 32),
         const SizedBox(width: 14),
         Expanded(
           child: Column(
@@ -191,10 +204,22 @@ class _PlacementCard extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 done
-                    ? tx('Ergebnis: $score/8 · Empfohlen: $pathTitle · Nochmal machen',
-                        'Result: $score/8 · Recommended: $pathTitle · Take again')
-                    : tx('8 Aufgaben – wir finden den passenden Einstieg für dich.',
-                        '8 tasks – we find the right starting point for you.'),
+                    ? [
+                        tx('Status: Abgeschlossen', 'Status: Completed'),
+                        if (elo != null)
+                          tx('Geschätzte Spielstärke: etwa $elo Elo',
+                              'Estimated strength: about $elo Elo')
+                        else
+                          tx('Ergebnis: $score/$total', 'Result: $score/$total'),
+                        tx('Empfohlen: $pathTitle', 'Recommended: $pathTitle'),
+                        tx('Wiederholen ist nur Übung und ändert nichts.',
+                            'Repeating is practice only and changes nothing.'),
+                      ].join('\n')
+                    : tx('2 kurze Fragen und 10 Aufgaben am Brett, immer etwas schwerer. '
+                            'Nur einmal – das Ergebnis wird gespeichert.',
+                        '2 short questions and 10 tasks on the board, getting harder. '
+                            'Only once – the result is saved.'),
+                key: const Key('placement_status'),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 13),
               ),
             ],

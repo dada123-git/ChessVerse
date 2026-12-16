@@ -25,7 +25,15 @@ class ChessBoard extends StatefulWidget {
     this.hint,
     this.moveCount,
     this.premove = const [],
+    this.arrows = const [],
+    this.marks = const {},
   });
+
+  /// Pfeile auf dem Brett (z. B. bester Zug in der Analyse).
+  final List<BoardArrow> arrows;
+
+  /// Farbig markierte Felder (Feld -> Farbe), z. B. Fehler in der Analyse.
+  final Map<int, Color> marks;
 
   /// Vorschlag (z. B. bester Zug in der Analyse): Felder grün markiert.
   final ChessMove? hint;
@@ -187,10 +195,11 @@ class _ChessBoardState extends State<ChessBoard>
         ? position.kingSquare(position.sideToMove)
         : null;
 
-    return AspectRatio(
+    // Auf dem Handy schmaler Goldrahmen, damit die Felder größer werden.
+    return LayoutBuilder(builder: (context, box) => AspectRatio(
       aspectRatio: 1,
       child: Container(
-        padding: const EdgeInsets.all(5),
+        padding: EdgeInsets.all(box.maxWidth < 520 ? 3 : 5),
         decoration: BoxDecoration(
           gradient: AppColors.goldGradient,
           borderRadius: BorderRadius.circular(10),
@@ -271,6 +280,32 @@ class _ChessBoardState extends State<ChessBoard>
                                 size: size, pieceSet: pieces),
                           ),
                         ),
+                      for (final e in widget.marks.entries)
+                        Positioned(
+                          left: _offsetOf(e.key, size).dx,
+                          top: _offsetOf(e.key, size).dy,
+                          width: size,
+                          height: size,
+                          child: IgnorePointer(
+                            child: ColoredBox(color: e.value.withValues(alpha: 0.38)),
+                          ),
+                        ),
+                      if (widget.arrows.isNotEmpty)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              key: const Key('board_arrows'),
+                              painter: _ArrowPainter([
+                                for (final a in widget.arrows)
+                                  (
+                                    _offsetOf(a.from, size) + Offset(size / 2, size / 2),
+                                    _offsetOf(a.to, size) + Offset(size / 2, size / 2),
+                                    a.color,
+                                  ),
+                              ], size),
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 },
@@ -299,7 +334,7 @@ class _ChessBoardState extends State<ChessBoard>
           ),
         ),
       ),
-    );
+    ));
   }
 
   /// Bildschirm-Zeile/Spalte -> Feldnummer (berücksichtigt Brettdrehung).
@@ -583,4 +618,47 @@ class PieceView extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Pfeil von [from] nach [to] (Felder 0–63).
+class BoardArrow {
+  const BoardArrow(this.from, this.to, this.color);
+  final int from;
+  final int to;
+  final Color color;
+}
+
+class _ArrowPainter extends CustomPainter {
+  _ArrowPainter(this.arrows, this.square);
+  final List<(Offset, Offset, Color)> arrows;
+  final double square;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final (a, b, color) in arrows) {
+      final d = b - a;
+      final len = d.distance;
+      if (len < 1) continue;
+      final u = d / len;
+      final n = Offset(-u.dy, u.dx);
+      final w = square * 0.16;
+      final head = square * 0.42;
+      final start = a + u * (square * 0.2);
+      final neck = b - u * head;
+      final path = Path()
+        ..moveTo((start + n * (w / 2)).dx, (start + n * (w / 2)).dy)
+        ..lineTo((neck + n * (w / 2)).dx, (neck + n * (w / 2)).dy)
+        ..lineTo((neck + n * (head * 0.6)).dx, (neck + n * (head * 0.6)).dy)
+        ..lineTo(b.dx, b.dy)
+        ..lineTo((neck - n * (head * 0.6)).dx, (neck - n * (head * 0.6)).dy)
+        ..lineTo((neck - n * (w / 2)).dx, (neck - n * (w / 2)).dy)
+        ..lineTo((start - n * (w / 2)).dx, (start - n * (w / 2)).dy)
+        ..close();
+      canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.78));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => true;
 }

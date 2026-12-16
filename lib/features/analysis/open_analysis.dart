@@ -10,7 +10,7 @@ import '../../core/l10n/strings.dart';
 /// Spielernamen einer gespeicherten Partie (Weiß, Schwarz).
 (String, String) playerNames(GameSettings s) {
   if (s.mode == GameMode.local) return (tx('Weiß', 'White'), tx('Schwarz', 'Black'));
-  final me = AppData.instance.profile.name;
+  final me = AppData.instance.profile.displayName;
   final cpu = s.mode == GameMode.online
       ? (s.opponentName ?? '?')
       : 'Computer ${s.computerLevel ?? ''}'.trim();
@@ -32,6 +32,7 @@ Future<void> openRecordAnalysis(BuildContext context, GameRecord record) {
         white: white,
         black: black,
         subtitle: '${resultLabel(record)} · ${dateLabel(record.endedAt)}',
+        focus: record.mode == GameMode.local ? null : record.settings.humanColor,
         flipped:
             record.mode != GameMode.local &&
             record.settings.humanColor == PieceColor.black,

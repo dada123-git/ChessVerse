@@ -1,4 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import '../rating/rating_widgets.dart';
+import '../rating/ranks_page.dart';
+import '../rating/rating_book.dart';
+import '../rating/royal_rank.dart';
+import '../banner/banner_editor_page.dart';
+import '../banner/royal_banner.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -13,10 +19,10 @@ import '../analysis/import_game_page.dart';
 import '../settings/personalization_page.dart';
 import '../settings/settings_page.dart';
 import '../storage/app_data.dart';
+import '../online/online_service.dart';
 import '../storage/models.dart';
 import '../storage/rating.dart';
 import 'game_history_page.dart';
-import 'player_avatar.dart';
 import 'stats_page.dart';
 import '../coach/dna_page.dart';
 import '../achievements/achievements_page.dart';
@@ -40,6 +46,12 @@ class ProfilePage extends StatelessWidget {
       Icons.military_tech_outlined,
       subtitle: tx('Abzeichen und Tagesziele', 'Badges and daily goals'),
       page: (_) => const AchievementsPage(),
+    ),
+    MenuEntry(
+      tx('Ränge', 'Ranks'),
+      Icons.workspace_premium_outlined,
+      subtitle: tx('Royal Bronze bis ChessVerse Legend', 'Royal Bronze to ChessVerse Legend'),
+      page: (_) => const RanksPage(),
     ),
     MenuEntry(
       tr.statistics,
@@ -96,6 +108,8 @@ class ProfilePage extends StatelessWidget {
                 subtitle: tr.profileSubtitle,
               ),
               const SizedBox(height: 22),
+              const _BannerBlock(),
+              const SizedBox(height: 14),
               if (c.maxWidth >= 860)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,7 +167,6 @@ class _ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = data.profile;
     final (have, need) = levelProgress(data.xp);
     return LuxuryCard(
       radius: 22,
@@ -168,31 +181,23 @@ class _ProfileCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              PlayerAvatar(profile: p, size: 64),
-              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      p.displayName,
-                      key: const Key('profile_name'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.display(26),
-                    ),
+                    _RankChip(data: data),
+                    const SizedBox(height: 6),
+                    _EloSummary(data: data),
                     const SizedBox(height: 4),
                     Text(
                       isEnglish
-                          ? 'Rating ${data.points} · Level ${data.level} · '
-                                'Streak ${data.streakDays()} '
+                          ? 'Level ${data.level} · Streak ${data.streakDays()} '
                                 '${data.streakDays() == 1 ? 'day' : 'days'}'
-                          : 'Wertung ${data.points} · Level ${data.level} · '
-                                'Serie ${data.streakDays()} '
+                          : 'Level ${data.level} · Serie ${data.streakDays()} '
                                 '${data.streakDays() == 1 ? 'Tag' : 'Tage'}',
                       style: TextStyle(
                         color: AppColors.textMuted,
-                        fontSize: 13.5,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -205,6 +210,14 @@ class _ProfileCard extends StatelessWidget {
                 onPressed: () => showProfileEditor(context),
               ),
             ],
+          ),
+          const SizedBox(height: 14),
+          RatingTiles(
+            key: const Key('profile_ratings'),
+            book: data.ratings,
+            onTap: (c) => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => StatsPage(initialCategory: c),
+            )),
           ),
           const SizedBox(height: 16),
           Row(
@@ -535,9 +548,17 @@ Future<void> showProfileEditor(BuildContext context) {
           ),
           TextButton(
             key: const Key('profile_save'),
-            onPressed: () {
-              data.updateProfile(name: controller.text, avatarColor: color);
+            onPressed: () async {
               Navigator.of(context).pop();
+              await data.updateProfile(name: controller.text, avatarColor: color);
+              // Ein Name für die ganze App: online gleich mitändern.
+              final n = data.profile.name;
+              final online = OnlineService.instance;
+              if (online.ready && n != 'Spieler' && online.me?.name != n) {
+                try {
+                  await online.rename(n.length > 24 ? n.substring(0, 24) : n);
+                } catch (_) {}
+              }
             },
             child: Text(tx('Speichern', 'Save')),
           ),
@@ -545,4 +566,120 @@ Future<void> showProfileEditor(BuildContext context) {
       ),
     ),
   );
+}
+
+/// Öffentlicher Rang im Profilkopf, öffnet die Rangübersicht.
+class _RankChip extends StatelessWidget {
+  const _RankChip({required this.data});
+
+  final AppData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final pub = publicRank(data.ratings);
+    final rank = pub?.$2;
+    return InkWell(
+      key: const Key('profile_rank'),
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const RanksPage()),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RankBadge(rank: rank, size: 20),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                rank?.title ?? tx('Noch kein Online-Rang', 'No online rank yet'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: rank?.color ?? AppColors.gold,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Royal Banner oben im Profil, Tipp öffnet den Editor.
+class _BannerBlock extends StatelessWidget {
+  const _BannerBlock();
+
+  void _open(BuildContext context) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const BannerEditorPage()),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        GestureDetector(
+          key: const Key('profile_banner'),
+          onTap: () => _open(context),
+          child: const MyRoyalBanner(nameKey: Key('profile_name')),
+        ),
+        TextButton.icon(
+          key: const Key('edit_banner'),
+          onPressed: () => _open(context),
+          icon: Icon(Icons.brush_outlined, size: 16, color: AppColors.gold),
+          label: Text(
+            tx('Banner bearbeiten', 'Edit banner'),
+            style: TextStyle(color: AppColors.gold, fontSize: 13),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Klare Elo-Zeilen: Online-Elo (falls bestätigt) und Computer-Elo mit
+/// Status in Worten statt „?“.
+class _EloSummary extends StatelessWidget {
+  const _EloSummary({required this.data});
+
+  final AppData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final book = data.ratings;
+    final online = book.bestConfirmedOnline();
+    final c = book[RatingCategory.computer];
+    final cRank = rankOf(c);
+    TextStyle line([Color? col]) =>
+        TextStyle(color: col ?? AppColors.text, fontSize: 13.5, fontWeight: FontWeight.w600);
+    final note = provisionalText(c);
+    return Column(
+      key: const Key('profile_elo_summary'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (online != null)
+          Text(tx('Online-Elo (${online.$1.label}): ${online.$2}',
+              'Online Elo (${online.$1.label}): ${online.$2}'), style: line()),
+        Text(
+          tx('Computer-Elo: ${c.rating}', 'Computer Elo: ${c.rating}'),
+          key: const Key('profile_computer_elo'),
+          style: line(),
+        ),
+        Text(
+          c.provisional()
+              ? tx('Status: Vorläufige Wertung', 'Status: Provisional rating')
+              : tx('Computer-Rang: ${cRank!.title}', 'Computer rank: ${cRank.title}'),
+          key: const Key('profile_computer_status'),
+          style: TextStyle(color: c.provisional() ? AppColors.textMuted : cRank!.color, fontSize: 12.5),
+        ),
+        if (note.isNotEmpty)
+          Text(note, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+      ],
+    );
+  }
 }

@@ -17,6 +17,7 @@ import 'features/career/career_service.dart';
 import 'features/competition/competition_service.dart';
 import 'features/online/online_models.dart';
 import 'features/online/online_alerts.dart';
+import 'features/storage/backup.dart';
 import 'features/online/online_service.dart';
 import 'features/online/supabase_api.dart';
 
@@ -27,6 +28,7 @@ Future<void> main() async {
   SettingsService.instance = SettingsService(DeviceStore());
   await SettingsService.instance.load();
   SoundService.instance = SoundService(AudioPlayersBackend());
+  backupStore = DeviceStore();
   AppData.instance = AppData(DeviceStore());
   await AppData.instance.load();
   AnalysisService.instance = AnalysisService(DeviceStore());

@@ -41,14 +41,16 @@ class OnlineService extends ChangeNotifier {
       var p = await _api!.myProfile();
       // Beim ersten Mal den Namen aus dem Profil der App übernehmen.
       final local = AppData.instance.profile.name.trim();
-      if (p.gamesPlayed == 0 &&
-          p.name == 'Spieler' &&
-          local.isNotEmpty &&
-          local != p.name) {
+      if (p.name == 'Spieler' && local.isNotEmpty && local != 'Spieler') {
+        // Online noch Standardname: eigenen Namen hochladen.
         await _api!.updateName(
           local.length > 24 ? local.substring(0, 24) : local,
         );
         p = await _api!.myProfile();
+      } else if (local == 'Spieler' && p.name != 'Spieler' && p.name.trim().isNotEmpty) {
+        // Lokal nur der Standardname (z. B. Browser-Speicher geleert):
+        // den gespeicherten Online-Namen zurückholen statt zu überschreiben.
+        await AppData.instance.updateProfile(name: p.name);
       }
       me = p;
       _state = OnlineState.ready;

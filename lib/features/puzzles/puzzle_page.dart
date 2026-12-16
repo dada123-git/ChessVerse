@@ -9,6 +9,7 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/analysis_widgets.dart';
 import '../analysis/game_analysis.dart';
+import '../board/board_layout.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../sound/sound_service.dart';
@@ -419,7 +420,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
       final wide = c.maxWidth >= 860;
       final boardSize = wide
           ? (c.maxHeight - 60).clamp(320.0, 600.0).toDouble()
-          : (c.maxHeight - 290).clamp(260.0, c.maxWidth - 32).toDouble();
+          : narrowBoardSize(c, reserve: 250);
       final info = <Widget>[
             if (_rush) _rushBar() else _infoBar(p),
             const SizedBox(height: 6),
@@ -502,7 +503,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
         );
       }
       return SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+        padding: const EdgeInsets.fromLTRB(4, 10, 4, 24),
         child: Column(
           children: [
             ...info,

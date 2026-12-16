@@ -630,6 +630,43 @@ class ChessPosition {
     return false;
   }
 
+  /// [side] kann mit keiner erlaubten Zugfolge mehr mattsetzen
+  /// (gleiche Regeln wie lichess): nur König, König + Springer gegen
+  /// König (+ Damen), oder nur gleichfarbige Läufer ohne Bauern/Springer.
+  bool cannotMate(PieceColor side) {
+    var ownKnights = 0, ownBishops = 0, ownOther = 0;
+    var oppNonKingNonQueen = 0, anyPawnOrKnight = false;
+    final bishopColors = <bool>{};
+    for (var sq = 0; sq < 64; sq++) {
+      final p = _board[sq];
+      if (p == null || p.type == PieceType.king) continue;
+      if (p.type == PieceType.pawn || p.type == PieceType.knight) {
+        anyPawnOrKnight = true;
+      }
+      if (p.type == PieceType.bishop) {
+        bishopColors.add((fileOf(sq) + rankOf(sq)).isEven);
+      }
+      if (p.color == side) {
+        switch (p.type) {
+          case PieceType.knight:
+            ownKnights++;
+          case PieceType.bishop:
+            ownBishops++;
+          default:
+            ownOther++;
+        }
+      } else if (p.type != PieceType.queen) {
+        oppNonKingNonQueen++;
+      }
+    }
+    if (ownOther > 0) return false;
+    if (ownKnights > 0) {
+      return ownKnights == 1 && ownBishops == 0 && oppNonKingNonQueen == 0;
+    }
+    if (ownBishops > 0) return bishopColors.length == 1 && !anyPawnOrKnight;
+    return true;
+  }
+
   /// Schlüssel für die Stellungswiederholung (Figuren, Zugrecht,
   /// Rochaderechte, mögliches En passant).
   String get repetitionKey {
@@ -750,12 +787,17 @@ class ChessPosition {
 enum GameEndReason {
   checkmate('Schachmatt', 'Checkmate'),
   stalemate('Patt', 'Stalemate'),
-  fiftyMoves('50-Züge-Regel', '50-move rule'),
-  repetition('Dreifache Stellungswiederholung', 'Threefold repetition'),
+  fiftyMoves('50-Züge-Regel (beansprucht)', '50-move rule (claimed)'),
+  repetition('Dreifache Stellungswiederholung (beansprucht)',
+      'Threefold repetition (claimed)'),
+  seventyFiveMoves('75-Züge-Regel', '75-move rule'),
+  fivefold('Fünffache Stellungswiederholung', 'Fivefold repetition'),
   insufficientMaterial('Ungenügendes Material', 'Insufficient material'),
   timeout('Zeit abgelaufen', 'Time out'),
   timeoutDraw('Zeit abgelaufen, aber der Gegner kann nicht mattsetzen',
-      'Time out, but the opponent cannot checkmate');
+      'Time out, but the opponent cannot checkmate'),
+  agreement('Remis vereinbart', 'Draw agreed'),
+  resignation('Aufgabe', 'Resignation');
 
   const GameEndReason(this._de, this._en);
   final String _de;
@@ -806,30 +848,49 @@ class ChessGame {
 
   GameOutcome? _forced;
 
-  /// Zeit von [loser] ist abgelaufen. Remis, wenn der Gegner nur noch
-  /// König oder König + eine Leichtfigur (ohne Bauern) hat.
+  /// Zeit von [loser] ist abgelaufen. Remis nur, wenn der Gegner mit
+  /// keiner erlaubten Zugfolge mehr mattsetzen kann (FIDE 6.9).
   void flag(PieceColor loser) {
     if (outcome != null) return;
     final winner = loser.opposite;
-    final p = position;
-    var minors = 0;
-    var canMate = false;
-    for (var sq = 0; sq < 64; sq++) {
-      final piece = p.pieceAt(sq);
-      if (piece == null || piece.color != winner) continue;
-      switch (piece.type) {
-        case PieceType.king:
-          break;
-        case PieceType.knight || PieceType.bishop:
-          minors++;
-        default:
-          canMate = true;
-      }
-    }
-    if (minors >= 2) canMate = true;
-    _forced = canMate
-        ? GameOutcome(GameEndReason.timeout, winner: winner)
-        : const GameOutcome(GameEndReason.timeoutDraw);
+    _forced = position.cannotMate(winner)
+        ? const GameOutcome(GameEndReason.timeoutDraw)
+        : GameOutcome(GameEndReason.timeout, winner: winner);
+  }
+
+  /// Wie oft die aktuelle Stellung schon auf dem Brett stand.
+  int get repetitionCount {
+    final key = position.repetitionKey;
+    return _positions.where((q) => q.repetitionKey == key).length;
+  }
+
+  /// Remis kann beansprucht werden (dreifache Wiederholung oder 50 Züge
+  /// ohne Schlagen und Bauernzug). Endet nicht von selbst.
+  GameEndReason? get claimableDraw {
+    if (outcome != null) return null;
+    if (repetitionCount >= 3) return GameEndReason.repetition;
+    if (position.halfmoveClock >= 100) return GameEndReason.fiftyMoves;
+    return null;
+  }
+
+  /// Remis beanspruchen (nur wenn [claimableDraw] gesetzt ist).
+  bool claimDraw() {
+    final reason = claimableDraw;
+    if (reason == null) return false;
+    _forced = GameOutcome(reason);
+    return true;
+  }
+
+  /// Beide Seiten einigen sich auf Remis.
+  void agreeDraw() {
+    if (outcome != null) return;
+    _forced = const GameOutcome(GameEndReason.agreement);
+  }
+
+  /// [loser] gibt auf.
+  void resign(PieceColor loser) {
+    if (outcome != null) return;
+    _forced = GameOutcome(GameEndReason.resignation, winner: loser.opposite);
   }
 
   /// Führt einen Zug aus (nur wenn erlaubt und die Partie noch läuft).
@@ -865,12 +926,13 @@ class ChessGame {
     if (p.isInsufficientMaterial) {
       return const GameOutcome(GameEndReason.insufficientMaterial);
     }
-    if (p.halfmoveClock >= 100) {
-      return const GameOutcome(GameEndReason.fiftyMoves);
+    // Automatisch erst bei 75 Zügen bzw. fünffacher Wiederholung;
+    // 50 Züge und dreifache Wiederholung muss ein Spieler beanspruchen.
+    if (p.halfmoveClock >= 150) {
+      return const GameOutcome(GameEndReason.seventyFiveMoves);
     }
-    final key = p.repetitionKey;
-    if (_positions.where((q) => q.repetitionKey == key).length >= 3) {
-      return const GameOutcome(GameEndReason.repetition);
+    if (repetitionCount >= 5) {
+      return const GameOutcome(GameEndReason.fivefold);
     }
     return null;
   }

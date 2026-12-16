@@ -15,6 +15,7 @@ import 'academy_content.dart';
 import '../../core/widgets/royal_alert.dart';
 import 'academy_model.dart';
 import 'academy_service.dart';
+import 'placement.dart';
 import 'certificate_page.dart';
 
 /// Wofür die Schritte gespielt werden.
@@ -30,7 +31,11 @@ class LessonPage extends StatefulWidget {
     this.lessonId,
     this.course,
     this.replyDelay = const Duration(milliseconds: 450),
+    this.stepRatings,
   });
+
+  /// Einstufungstest: Schwierigkeit je Schritt (null = Wissensfrage).
+  final List<int?>? stepRatings;
 
   final String title;
   final List<LessonStep> steps;
@@ -48,6 +53,12 @@ class _LessonPageState extends State<LessonPage> {
   int _correct = 0;
   int _scored = 0;
   final Map<Topic, List<int>> _perTopic = {};
+  // Einstufung: (Schwierigkeit, gelöst) der Brett-Aufgaben.
+  final List<(int, bool)> _rated = [];
+  int? _elo;
+  // Test war schon gemacht: dieser Durchgang ist nur Übung.
+  late final bool _practice =
+      widget.mode == StepMode.placement && AcademyService.instance.placementDone;
 
   // Aufgabe
   TaskRun? _run;
@@ -88,6 +99,8 @@ class _LessonPageState extends State<LessonPage> {
   void _score(Topic topic, bool ok) {
     _scored++;
     if (ok) _correct++;
+    final rating = widget.stepRatings?.elementAtOrNull(_index);
+    if (rating != null) _rated.add((rating, ok));
     final t = _perTopic.putIfAbsent(topic, () => [0, 0]);
     if (ok) t[0]++;
     t[1]++;
@@ -122,7 +135,9 @@ class _LessonPageState extends State<LessonPage> {
         _passed = await service.finishExam(
             widget.course!, _correct, _scored, _perTopic);
       case StepMode.placement:
-        _recommended = await service.finishPlacement(_correct, _perTopic);
+        _elo = _rated.isEmpty ? null : estimatePlacementElo(_rated);
+        _recommended = await service.finishPlacement(_correct, _perTopic,
+            elo: _elo, total: _scored);
     }
     if (mounted) setState(() => _finished = true);
   }
@@ -505,10 +520,17 @@ class _LessonPageState extends State<LessonPage> {
             ),
       StepMode.placement => (
           tx('Einstufung fertig', 'Placement done'),
-          tx('$_correct von $_scored richtig. Empfohlener Lernpfad: '
-                  '${_pathTitle(_recommended)}.',
-              '$_correct of $_scored correct. Recommended path: '
-                  '${_pathTitle(_recommended)}.'),
+          [
+            tx('$_correct von $_scored richtig.', '$_correct of $_scored correct.'),
+            if (_elo != null)
+              tx('Geschätzte Spielstärke: etwa $_elo Elo.',
+                  'Estimated playing strength: about $_elo Elo.'),
+            tx('Empfohlener Lernpfad: ${_pathTitle(_recommended)}.',
+                'Recommended path: ${_pathTitle(_recommended)}.'),
+            if (_practice)
+              tx('Übungsdurchgang: Dein gespeichertes Ergebnis und deine Elo bleiben unverändert.',
+                  'Practice run: your saved result and your Elo stay unchanged.'),
+          ].join('\n'),
         ),
     };
     final cert = widget.course == null

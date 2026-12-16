@@ -94,6 +94,39 @@ void main() {
     expect(a!.moves[2].moveClass, MoveClass.blunder);
   });
 
+  test('Gleiche Stellungen werden nicht neu gerechnet, gründlich ersetzt schnell', () async {
+    final store = MemoryStore();
+    final s = AnalysisService(store);
+    final g = _game(['e2e4', 'e7e5', 'g1f3']);
+    s.request('a', g, msPerPosition: 60);
+    expect(s.progressOf('a')!.total, 4);
+    await s.idle();
+    final cached = s.cachedPositions;
+    expect(cached, greaterThanOrEqualTo(3));
+    final sw = Stopwatch()..start();
+    s.request('b', g, msPerPosition: 60);
+    await s.idle();
+    expect(sw.elapsedMilliseconds, lessThan(150)); // alles aus dem Speicher
+    expect(s.cachedPositions, cached);
+    expect(s.isDeep('a'), isFalse);
+    s.request('a', g, msPerPosition: 120, mode: AnalysisMode.deep);
+    await s.idle();
+    expect(s.isDeep('a'), isTrue);
+    final s2 = AnalysisService(store);
+    await s2.load();
+    expect(s2.isDeep('a'), isTrue);
+    expect(s2.cachedPositions, cached);
+  });
+
+  test('Abbrechen stoppt die Analyse', () async {
+    final s = AnalysisService(MemoryStore());
+    s.request('c', _game(['e2e4', 'e7e5', 'g1f3', 'b8c6']), msPerPosition: 200);
+    s.cancel('c');
+    await s.idle();
+    expect(s.has('c'), isFalse);
+    expect(s.progress('c'), isNull);
+  });
+
   test('Fremdpartien werden nicht dauerhaft gespeichert', () async {
     final store = MemoryStore();
     final s = AnalysisService(store);
@@ -163,5 +196,18 @@ void main() {
       );
       expect(g.game.position.chess960, isTrue);
     });
+  });
+
+  test('Einfache Sprache, Eröffnungszüge, Bericht', () async {
+    final start = ChessPosition.initial();
+    final nf3 = start.legalMoves.firstWhere((m) => m.uci == 'g1f3');
+    expect(plainMove(start, nf3), 'Springer nach f3 (Sf3)');
+    expect(isBookLine(['e2e4', 'e7e5', 'g1f3']), isTrue);
+    expect(isBookLine(['g2g4', 'e7e5']), isFalse);
+    final g = _game(['e2e4', 'e7e5', 'g1f3', 'b8c6']);
+    final evals = await evaluateGame(g, EngineRunner(), msPerPosition: 60);
+    final a = GameAnalysis.fromEvals(g, evals!);
+    expect(a.moves.first.moveClass, MoveClass.book);
+    expect(a.summary(PieceColor.white).personalSummary, isNotEmpty);
   });
 }

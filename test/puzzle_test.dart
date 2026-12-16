@@ -360,4 +360,27 @@ void main() {
       expect(find.byKey(const Key('puzzle_board')), findsOneWidget);
     });
   });
+
+  test('Tagesrätsel passt zur Elo, jedes Matt zählt', () {
+    final all = [
+      Puzzle(id: 'a', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: const ['a1a8'], rating: 700, themes: const [PuzzleTheme.mate1]),
+      for (var i = 0; i < 6; i++)
+        Puzzle(id: 's$i', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: const ['a1a8'], rating: 650 + i, themes: const [PuzzleTheme.mate1]),
+      for (var i = 0; i < 6; i++)
+        Puzzle(id: 'c$i', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: const ['a1a7', 'g8f8', 'a7a8'], rating: 1100 + i, themes: const [PuzzleTheme.material]),
+      for (var i = 0; i < 6; i++)
+        Puzzle(id: 'm$i', fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', moves: const ['a1a7', 'g8f8', 'a7a8', 'f8e7', 'a8e8'], rating: 1900 + i, themes: const [PuzzleTheme.material]),
+    ];
+    final s = PuzzleService(MemoryStore(), puzzles: all);
+    final day = DateTime(2026, 12, 16);
+    expect(s.daily(day, 600)!.moves, hasLength(1));
+    expect(s.daily(day, 1200)!.moves, hasLength(3));
+    expect(s.daily(day, 2000)!.rating, greaterThanOrEqualTo(1600));
+    expect(PuzzleService.tierFor(600), DailyTier.simple);
+    // Anderes Matt als vorgesehen wird angenommen.
+    final run = PuzzleRun(all[13]);
+    final p = run.position;
+    final mate = p.legalMoves.firstWhere((m) => m.uci == 'a1a8');
+    expect(run.tryMove(mate), PuzzleStep.solved);
+  });
 }

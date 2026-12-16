@@ -122,7 +122,7 @@ void main() {
     });
 
     test('Passende Stufe liegt etwas über der Spielstärke', () {
-      expect(CoachService.suggestedLevel(), 5); // 1200 + 100 → 1200 (Stufe 5)
+      expect(CoachService.suggestedLevel(), 4); // 1200 + 100 → 1300, am nächsten Stufe 4 (1200)
     });
 
     test('Trainer und Ziel werden gespeichert', () async {

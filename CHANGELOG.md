@@ -2,6 +2,167 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Alpha 0.79.0 – 16.12.2026 (Abschluss „Nächstes Update“)
+- Gesamttest: 328 automatische Tests grün, Klick-Rundgang über alle Bereiche auf Deutsch und Englisch ohne Fehler.
+- Dokumentation: docs/naechstes-update.md (behobene Fehler, neue Funktionen, was geprüft wurde, Grenzen).
+- Test-Anpassung Einstellungen (längere Ton-Sektion).
+
+## Alpha 0.78.0 – 16.12.2026 (Trainer)
+- 7 Trainer mit eigenem Porträt (selbst gezeichnete Vektor-Porträts in einem einheitlichen Stil, keine fremden Bilder): Coach Leo (Einsteiger), Meisterin Vera (Taktik), Professor Bruno (Strategie), Nika (Angriff), Ole (Verteidigung), Dr. Amara (Eröffnungen), Großmeister Henrik (Endspiel).
+- Jeder Trainer hat Name, Charakter, Elo, Spielstil, Spezialgebiet, Art zu sprechen und eine Herausforderung („Besiege … in einer gewerteten Partie“, wird gespeichert).
+- Trainer als Gegner: Auswahl in „Neue Partie“ oder direkt auf der Trainer-Seite. Sie kommentieren die Partie (Begrüßung, Schach, Schlagen, Ende) in einer Sprechblase. In gewerteten Partien keine Tipps; in freien Partien gibt es den Knopf „Tipp“.
+- Trainer als Begleiter: Lieblingstrainer mit Profilkarte, passendes Training zum Spezialgebiet, Trainer-Kommentar im Analyse-Bericht zu deinem häufigsten Fehler.
+- Trainerstimme: Sprachausgabe des Browsers (kostenlos, ohne Dienst), je Trainer eigene Tonhöhe und Tempo, an/aus und Lautstärke in den Einstellungen, Überspringen-Knopf. Der Text erscheint immer, auch ohne Ton. Die Stimme läuft nebenbei und bremst nichts aus.
+- 4 neue Tests.
+
+## Alpha 0.77.0 – 16.12.2026 (Neue Computer-Gegner)
+- Die 9 Stufen sind jetzt Gegner mit Namen und Charakter: Lotte (Die Neugierige), Max (Der Draufgänger), Ella (Die Schnäppchenjägerin), Jonas (Der Solide), Mira (Die Strategin), Theo (Der Angreifer), Sofia (Die Rechenkünstlerin), Viktor (Der Meisterschüler), Nova (Die Maschine). Elo-Angabe bleibt bei jeder Stufe sichtbar.
+- Gleichmäßigere Spielstärke: Statt völlig zufälliger Züge machen die unteren Stufen „Ausrutscher“, die ihnen selbst noch vernünftig erscheinen (höchstens 2,5 Bauern schlechter aus ihrer Sicht). Kein Wechsel mehr zwischen perfekten und absurden Zügen.
+- Stufe 2 rechnet jetzt 2, Stufe 3 jetzt 3 Halbzüge. Reihenfolge per Selbstspiel geprüft (jede Stufe schlägt die darunter klar). Elo-Werte Stufe 2/3 leicht angepasst (600/900).
+- Engine-Worker neu erzeugt.
+
+## Alpha 0.76.0 – 16.12.2026 (Tagesrätsel passend zur Elo)
+- Das Tagesrätsel richtet sich nach deiner Spielstärke (Computer-Elo ab 5 Partien, sonst Einstufungstest, sonst Rätsel-Wertung): unter 900 Matt in 1 und einfache Schläge, bis 1400 Kombinationen über 2–3 Züge, bis 1800 längere Varianten, darüber die schwersten Aufgaben.
+- Der Computer antwortet weiter auf deine Züge.
+- Mehrere richtige Lösungen: Jedes Matt zählt, auch auf einem anderen Weg als vorgesehen.
+- Rätsel-Übersicht zeigt, welche Stufe gerade für dich gilt.
+- 1 neuer Test.
+
+## Alpha 0.75.0 – 16.12.2026 (Analyse neu)
+- Neue Einstufungen: Brillant, Hervorragend, Bester Zug, Sehr guter Zug, Guter Zug, Eröffnungszug, Ungenauigkeit, Fehler, Verpasste Chance, Grober Fehler. Jede mit kurzer Erklärung.
+- Züge in einfachen Worten mit Notation in Klammern, z. B. „Springer nach f3 (Sf3)“. Taktische Motive (Gabel, Fesselung, Spieß, Abzug, Doppelschach, Grundreihenmatt) werden erklärt.
+- Brett: Pfeil für den besten Zug, Pfeil und Farbfeld für Fehler, Bewertungsbalken unter der Übersicht.
+- Neuer Bericht für dich: Genauigkeit, Zahl der Fehler, übersehene Matts und verpasstes Material, Schlüsselmomente, Liste deiner Fehler (antippen springt hin), persönliche Zusammenfassung mit Tipp.
+- „Fehler üben“: Die Fehler der Partie werden zu Übungsaufgaben.
+- Eröffnungszüge werden aus der Bibliothek erkannt.
+- 1 neuer Test, Tests angepasst.
+
+## Alpha 0.74.0 – 16.12.2026 (Schnellere Analyse)
+- Zwei Stufen: zuerst eine schnelle Analyse (etwa 0,15 s je Stellung), danach rechnet die App im Hintergrund gründlich nach (0,7 s) und ersetzt das Ergebnis. Beide Stufen auch per Knopf „Schnell“ / „Gründlich“.
+- Schon während der Rechnung erscheint der Bewertungsverlauf Zug für Zug.
+- Gleiche Stellungen werden nie doppelt gerechnet: Speicher für bis zu 4.000 bewertete Stellungen, bleibt nach Neustart erhalten. Fertige Analysen bleiben gespeichert.
+- Fortschritt mit Prozent, „Prüfe Zug X (Y von Z Halbzügen)“, geschätzter Restzeit und Abbrechen-Knopf.
+- Die Engine rechnet weiter im Hintergrund (Web Worker), die Oberfläche bleibt flüssig.
+- 2 neue Tests.
+
+## Alpha 0.73.0 – 16.12.2026 (Einstufungstest neu)
+- Einstufungstest: nur noch 2 kurze Wissensfragen, dazu 10 Aufgaben am Brett (Matt, Taktik, Vorausrechnen über mehrere Züge), von etwa 600 bis 1800 Rätsel-Wertung steigend.
+- Ergebnis = geschätzte Spielstärke in Elo plus empfohlener Lernpfad. Bei Matt-Aufgaben zählt jedes Matt.
+- Der Test gilt nur einmal: danach grüner Haken und „Status: Abgeschlossen“, das Ergebnis bleibt dauerhaft gespeichert. Eine Wiederholung ist nur Übung und ändert weder Ergebnis noch Elo.
+- 3 neue Tests.
+
+## Alpha 0.72.0 – 16.12.2026 (Faire Regeln)
+- Gegen den Computer wählst du vor der Partie „Gewertete Partie“ (Standard) oder freie Partie. Gewertet: kein Zurücknehmen, keine Hilfen, zählt für die Computer-Elo. Frei: Zurücknehmen erlaubt, zählt nicht.
+- Aufgeben ist während der ganzen Partie erreichbar, fragt nach, zählt als Niederlage und steht im Verlauf.
+- Remis-Regeln nach FIDE: dreifache Wiederholung und 50-Züge-Regel kann man mit „Remis fordern“ beanspruchen, fünffache Wiederholung und 75-Züge-Regel beenden die Partie automatisch. Patt und tote Stellung wie bisher.
+- Zeit abgelaufen: Remis nur noch, wenn der Gegner mit keiner Zugfolge mattsetzen kann (vorher zu großzügig).
+- 7 neue Tests, 317 Tests grün.
+
+## Alpha 0.71.0 – 16.12.2026 (Profil & Namen)
+- Fehler behoben: Der eigene Name fiel auf „Player“ zurück. Der Name wird jetzt überall gleich angezeigt, beim Online-Profil mitgespeichert und nach einem Neustart oder Speicherverlust aus dem Online-Profil wiederhergestellt. Leere Eingaben überschreiben ihn nicht.
+- Profil: Elo ohne Fragezeichen. Getrennte Anzeige von Online-Elo und Computer-Elo, dazu „Status: Vorläufige Wertung – deine Spielstärke wird noch ermittelt (noch N Partien)“ oder der Computer-Rang.
+- „Unranked“ heißt jetzt „Noch kein Online-Rang“.
+- 3 neue Tests (Name), 311 Tests grün.
+
+## Alpha 0.70.0 – 16.12.2026 (Royal Progression Update)
+- Abschluss der Reihe 0.61–0.70: Mobile Board, 2 Spieler an einem Gerät, Glicko-Elo, Statistik, 20 Erfolge, 10 Ränge, Banner, Logo, Qualität.
+- Neue Karte „Royal Progression“ auf Home: Rang, Weg zum nächsten Rang, Erfolge und Banner-Edition, mit Knöpfen zu Rängen, Erfolgen und Banner.
+- Home zeigt die Computer-Elo jetzt eindeutig als „Computer-Elo“.
+- Dokumentation der Entscheidungen: docs/royal-progression.md.
+- Gesamtprüfung: 308 Tests grün, Klick-Rundgang Deutsch + Englisch ohne Fehler.
+- 2 neue Tests.
+
+## Alpha 0.69.0 – 14.12.2026 (Quality & Performance Update)
+- Computer-Stufen kalibriert: Selbstspiel benachbarter Stufen (je 24 Partien, 12 Eröffnungen, Farbwechsel). Neue Werte: 300, 650, 950, 1200, 1450, 1550, 1750, 1850, 1950. Entscheidung: Selbstspiel-Abstände gestaucht (übertreiben gegenüber Menschen), Anker Stufe 1 = 300. Bisherige Wertungen bleiben, nur neue Partien nutzen die neuen Werte.
+- „Neue Partie“ zeigt bei jeder Stufe „ca. … Elo“ mit Rang-Abzeichen.
+- Datensicherung (Einstellungen): alle Spielstände als Text kopieren und wieder einspielen. Prüft die Sicherung vor dem Einspielen, fragt nach, nie mit Online-Anmeldung. Gleiches Format ist für spätere Cloud-Speicherung gedacht.
+- Erfolge kompakter: 6 Serien-Karten (Partien, Siege, Online-Serie, Spielzeit, Treue, Online-Elo) statt 20 einzelner Karten. Tipp auf eine Medaille zeigt Details.
+- Klick-Rundgang über alle Bereiche (Deutsch + Englisch, rund 1.800 Seiten): 0 Fehler.
+- 4 neue Tests.
+
+## Alpha 0.68.0 – 14.12.2026 (Branding & App Icon Update)
+- Neues eigenes Zeichen „Kronen-Turm“: flacher Art-Déco-Turm mit Krone und ausgeschnittener Raute, im achteckigen Goldrahmen. Schwarz + Champagner-Gold, Elfenbein nur als kleiner Akzent. Kein 3D, kein Glanz.
+- Aus geraden Formen gebaut, damit es auch in 16 px (Browser-Tab) erkennbar bleibt.
+- Neue App-Symbole: Web/PWA (192, 512, maskable), Favicon, Android-Launcher (alle Dichten).
+- Store-Dateien in design/brand/: App-Store-Symbol 1024 (ohne Transparenz), Play-Store-Symbol 512, Play-Store-Grafik 1024×500, Logo quer (hell/dunkel), Zeichen als SVG und PNG, Kontrollbild kleiner Größen.
+- Schriftzug CHESSVERSE in Versalien, weit gesperrt (Art Déco).
+- In der App: Logo + Schriftzug oben auf Home, Logo auf der Lizenzseite.
+- Erzeugt mit tool/make_icons.py (eine Quelle für alle Größen).
+- 1 neuer Test.
+
+## Alpha 0.67.0 – 14.12.2026 (Royal Banner Update)
+- Royal Banner oben im Profil: Name, Elo, Rang, Rang-Abzeichen und bis zu 3 ausgewählte Erfolge.
+- 10 Kollektionen mit eigenem Muster (nicht nur Farbe): Royal Luxury (Golddiagonalen), Classic Chess (Schachbrett), Vintage Chess Club (Filz + Brettkante), Art Déco (Fächer + Stufen), Modern E-Sport (Schrägleisten + Waben), Obsidian (Splitter), Emerald (Rautengitter + Smaragde), Crystal (Facetten), Imperial (Lilienmuster + Bordüre), Legend (Strahlen + Sterne).
+- Rahmen je Rang: Bronze schlicht, Kupfer graviert, Silber elegant, Gold ornamentiert, Platin Metall mit Nieten, Smaragd-Akzente, Kristall-Ecken, Obsidian mit violetten Ornamenten, Imperial mit Wappen, Legend mit Krone.
+- Editionen nach Erfolgen: 0 Standard, 5 Rare, 10 Epic, 15 Legendary, 20 Mythic (immer edlere Ecken).
+- Schachmotive (König, Dame, Turm, Läufer, Springer, Bauer) und Wappen (Turm, Ritter, Löwe, Krone).
+- Banner-Editor: nur Freigeschaltetes wählbar, Gesperrtes zeigt die Bedingung. Speichert sofort.
+- Auch mit niedriger Elo gibt es schöne Banner: Kollektionen, Motive und Wappen kommen vor allem über Spielen, Siege, Serien und Erfolge. Nur „Legend“ braucht den Legend-Rang oder alle 20 Erfolge.
+- Rahmen bleiben nach einem Rangabstieg erhalten (höchster je erreichter Rang). Keine Animationen, keine Profilbilder.
+- Gespeichert als JSON (chessverse.banner.v1), bereit für spätere Cloud-Speicherung.
+- Profilkarte ohne doppelten Namen (steht jetzt im Banner).
+- 8 neue Tests.
+
+## Alpha 0.66.0 – 14.12.2026 (Royal Rank Update)
+- Zehn Royal-Ränge: I Royal Bronze (unter 1000), II Copper, III Silver, IV Gold, V Platinum, VI Emerald, VII Diamond, VIII Master, IX Imperial, X ChessVerse Legend (ab 2600).
+- Jede Wertung (Bullet, Blitz, Rapid, Computer) hat ihren eigenen Rang. Vorläufige Wertungen (unter 10 Partien oder unsicher) haben noch keinen Rang.
+- Öffentlicher Profilrang = höchster bestätigter Online-Rang. Der Computer-Rang wird getrennt gezeigt.
+- Eigenes Abzeichen je Rang (Schild, Platinplatte, Smaragd, Kristall, Obsidian, Wappen, Krone), nicht nur andere Farben.
+- Neue Seite „Ränge“ (Profil-Menü und Tipp auf den Rang im Profilkopf): Rang je Wertung, Fortschritt zum nächsten Rang, alle zehn Ränge mit Belohnung.
+- Belohnungen (Banner-Rahmen ab 0.67) zählen nach dem höchsten je bestätigten Rang und bleiben nach einem Abstieg erhalten. Entscheidung: Computer zählt dafür mit, damit sie auch offline erreichbar sind.
+- Rang-Abzeichen in den Elo-Kacheln und in der Statistik („noch X bis …“).
+- 6 neue Tests.
+
+## Alpha 0.65.0 – 14.12.2026 (Achievement Update)
+- 20 Royal Achievements: First Move, Rising Player, Chess Veteran, Royal Warrior, Eternal Player, First Victory, Victory Hunter, Champion, Conqueror, Unstoppable, Dedicated Mind, Chess Enthusiast, True Passion, Royal Loyalty, Loyal Knight, Eternal Loyalty, Golden Mind, Diamond Mind, Imperial Mind, Living Legend.
+- Dauerhaft gespeichert mit Datum. Einmal freigeschaltet, bleibt ein Erfolg, auch wenn die Elo später sinkt. Alles kostenlos, nichts käuflich.
+- Seltenheit je Erfolg (Gewöhnlich bis Mythisch) mit eigener Farbe; Fortschrittsbalken für noch offene Erfolge.
+- Neuer Erfolg erscheint direkt im Partie-Ende-Fenster.
+- Bereits Erreichtes aus älteren Versionen wird beim Start freigeschaltet.
+- Die bisherigen Abzeichen und Tagesziele bleiben (unter „Weitere Abzeichen“).
+- Entscheidungen: „Partien“/„Siege“ = Computer + online; zu zweit zählt für Spielzeit und Treueserien. „Bestätigte Online-Elo“ = bestätigter Rekord in Bullet, Blitz oder Rapid. Unstoppable = 10 gewertete Online-Siege in Folge.
+- 5 neue Tests.
+
+## Alpha 0.64.0 – 14.12.2026 (Statistics Update)
+- Statistik: neuer Bereich „Elo-Wertungen“ mit allen vier Wertungen, Verlauf als Kurve je Kategorie, Rekord, gewonnene und verlorene Elo-Punkte, bester Sieg und die letzten Partien mit Plus/Minus. Antippen einer Wertung im Profil öffnet direkt deren Verlauf.
+- Neuer Bereich „Aktivität“: Spielzeit, Tages-Serie (aktuell und beste), Partien, Siege, Partien zu zweit (getrennt), Online-Siege in Folge.
+- Spielzeit wird jetzt am Brett gemessen (ohne Pausen, Menüs zählen nicht). Ältere Partien: Schätzung höchstens 45 Minuten.
+- Dauerhafte Zähler (bleiben auch nach mehr als 500 Partien): Partien, Siege, Spielzeit, Spieltage, Online-Siegesserie. Jede Partie zählt nur einmal.
+- Gültige Partie = mindestens ein Zug je Seite (zählt für Serien und später für Erfolge).
+- Entscheidung: Partien zu zweit zählen für Spielzeit und Tages-Serie, aber getrennt von „Partien“ und „Siege“.
+- 7 neue Tests.
+
+## Alpha 0.63.0 – 14.12.2026 (Glicko Rating Update)
+- Neue Wertung nach dem Glicko-System (Glicko-1, wie Chess.com im Prinzip). Vier getrennte Wertungen: Bullet, Blitz, Rapid (online) und Computer. Start 1200 mit Unsicherheit 350.
+- Berücksichtigt eigene und gegnerische Elo, das Ergebnis, die Unsicherheit (RD) und Pausen (RD wächst um 11 pro Tag ohne Partie, höchstens 350).
+- Vorläufig (mit „?“) bei weniger als 10 Partien oder RD über 150. Persönlicher Rekord nur aus bestätigten Wertungen.
+- Elo-Verlauf je Kategorie mit Plus/Minus pro Partie. Profil zeigt alle vier Wertungen.
+- Keine Elo für Partien zu zweit. Gegen den Computer wird eine Partie ungewertet, sobald ein Zug zurückgenommen wird (Hinweis „Ungewertet“).
+- Jede Partie wird nur einmal gewertet (Partie-ID).
+- Online rechnet jetzt der Server (supabase/016_glicko.sql): Kategorie nach Bedenkzeit (Grundzeit + 40 × Inkrement: unter 3 Min. Bullet, unter 10 Min. Blitz, sonst Rapid; Fernschach = Rapid).
+- Alte Computer-Partien werden beim ersten Start einmal nach Glicko nachgerechnet. Statistiken bleiben erhalten. Die alte „ChessVerse-Wertung“ wird nicht mehr angezeigt.
+- Entscheidungen: kleinste RD 45, Computer-Stufen feste Werte 400–2100 mit RD 60 (Feinabgleich in 0.69).
+- 9 neue Tests (u. a. Rechenbeispiel aus Glickmans Artikel), Server mit Testdatenbank geprüft.
+
+## Alpha 0.62.0 – 14.12.2026 (Local Multiplayer Update)
+- Zu zweit an einem Gerät: eigene Spielernamen für Weiß und Schwarz (werden fürs nächste Mal gemerkt).
+- Brett dreht sich nach jedem Zug automatisch um 180 Grad (abschaltbar beim Einrichten und während der Partie unter „Mehr“).
+- Zurücknehmen lässt sich beim Einrichten erlauben oder verbieten.
+- Neu: „Remis“ (die andere Seite nimmt an oder lehnt ab), „Aufgeben“ (auch gegen den Computer) und „Revanche“ (Farben getauscht).
+- Spielstand mit Namen und Drehung wird gespeichert und lässt sich fortsetzen. Uhr frei wählbar oder ohne Zeitlimit, offline spielbar, keine Wertung.
+- „Neue Partie“ steht jetzt unter „Mehr“.
+- 5 neue Tests.
+
+## Alpha 0.61.0 – 14.12.2026 (Mobile Board Update)
+- Handy hochkant: Das Brett nutzt fast die ganze Bildschirmbreite, ohne seitliche Ränder. Es bleibt immer quadratisch.
+- Spielerzeilen sind kompakter; die Uhr steht in derselben Zeile wie der Name.
+- Kleinere Knöpfe unter dem Brett (Symbol mit kurzer Beschriftung).
+- Zugverlauf zum Ausklappen (Listen-Knopf neben der Zugzeile).
+- Handy quer, Tablet und PC: Brett links in voller Höhe, rechts Status, Zugliste und Knöpfe. Bei wenig Höhe stehen die Spieler rechts in der Seitenleiste.
+- Rätsel und Online-Partien nutzen auf dem Handy ebenfalls die volle Breite.
+- Schmalerer Goldrahmen auf kleinen Brettern. Koordinaten stehen weiterhin in den Feldern.
+- 2 neue Tests (Handy hoch und quer).
+
 ## Alpha 0.60.0 – 12.12.2026 (Kleinigkeiten)
 - Englisch: Der Standardname „Spieler“ erscheint auf Englisch jetzt als „Player“ (Profil, Symbol, Wettkampf-Tabelle, Zertifikat). Eigene Namen bleiben, wie sie sind.
 - Analyse: Die Fehlerzahlen von Weiß und Schwarz kleben nicht mehr aneinander (mehr Abstand, vor allem bei großer Schrift).

@@ -29,7 +29,7 @@ Future<GameRecord> _record(
     humanColor: human,
   ),
   startFen: ChessPosition.initialFen,
-  moves: const [],
+  moves: const ['e2e4', 'e7e5'],
   pgn: '',
   result: result,
   reason: 'checkmate',
@@ -204,7 +204,8 @@ void main() {
       expect(win.ratingAfter, greaterThan(kStartRating));
       final loss = await _record(d, 'b', '1-0', human: PieceColor.black);
       expect(loss.ratingAfter, lessThan(win.ratingAfter));
-      expect(d.rating, loss.ratingAfter);
+      expect(d.rating, d.ratings.entryFor('b')!.after);
+      expect(d.ratings.entryFor('b')!.change, lessThan(0));
     });
 
     test(

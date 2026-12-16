@@ -50,9 +50,9 @@ void main() {
     expect(g.outcome!.reason, GameEndReason.timeout);
 
     final g2 = ChessGame(ChessPosition.fromFen('8/8/4k3/4p3/8/3KN3/8/8 b - - 0 1'));
-    g2.flag(PieceColor.black); // Weiß hat nur König + Springer
-    expect(g2.outcome!.winner, isNull);
-    expect(g2.outcome!.reason, GameEndReason.timeoutDraw);
+    // König + Springer gegen König + Bauer: Matt ist möglich -> Sieg (FIDE).
+    g2.flag(PieceColor.black);
+    expect(g2.outcome!.winner, PieceColor.white);
 
     final g3 = ChessGame(ChessPosition.fromFen('8/8/4k3/8/8/3KR3/8/8 b - - 0 1'));
     g3.flag(PieceColor.black);

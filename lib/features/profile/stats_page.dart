@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../rating/rating_book.dart';
+import '../rating/rating_stats.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -13,13 +15,15 @@ import '../storage/app_data.dart';
 import '../storage/models.dart';
 import 'profile_page.dart';
 import '../../core/l10n/strings.dart';
-import '../storage/rating.dart';
 import '../online/online_service.dart';
 import '../online/online_stats_page.dart';
 
 /// Statistik: je Modus und je Computer-Stufe.
 class StatsPage extends StatelessWidget {
-  const StatsPage({super.key});
+  const StatsPage({super.key, this.initialCategory});
+
+  /// Diese Elo-Kategorie zuerst zeigen (sonst die meistgespielte).
+  final RatingCategory? initialCategory;
 
   @override
   Widget build(BuildContext context) {
@@ -54,12 +58,20 @@ class StatsPage extends StatelessWidget {
                 title: tx('Statistiken', 'Statistics'),
                 subtitle:
                     tx(
-                        'Wertung ${data.points} · geschätzte Spielstärke '
-                            '${data.rating} Elo · ${c.games + l.games} Partien',
-                        'Rating ${data.points} · estimated strength '
-                            '${data.rating} Elo · ${c.games + l.games} games'),
+                        'Computer-Elo ${data.rating} · ${c.games + l.games} Partien',
+                        'Computer Elo ${data.rating} · ${c.games + l.games} games'),
               ),
               const SizedBox(height: 20),
+              SectionHeader(tx('Elo-Wertungen', 'Elo ratings')),
+              const SizedBox(height: 12),
+              EloStatsSection(book: data.ratings, initial: initialCategory),
+              const SizedBox(height: 26),
+              SectionHeader(tx('Aktivität', 'Activity')),
+              const SizedBox(height: 12),
+              ActivityCard(key: const Key('stats_activity'), stats: data.lifetime),
+              const SizedBox(height: 26),
+              SectionHeader(tx('Bilanz', 'Record')),
+              const SizedBox(height: 12),
               LayoutBuilder(builder: (context, box) {
                 final computer = StatCard(
                       title: tx('Gegen Computer', 'Vs computer'),
@@ -99,10 +111,6 @@ class StatsPage extends StatelessWidget {
               const SizedBox(height: 12),
               _OnlineSummary(stats: data.statsFor(GameMode.online)),
               const SizedBox(height: 26),
-              SectionHeader(tx('Spielstärke-Verlauf', 'Rating history')),
-              const SizedBox(height: 12),
-              _RatingHistory(history: data.history),
-              const SizedBox(height: 26),
               SectionHeader(tx('Deine Fehler', 'Your mistakes')),
               const SizedBox(height: 12),
               _ErrorStats(history: data.history),
@@ -141,62 +149,6 @@ class StatsPage extends StatelessWidget {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _RatingHistory extends StatelessWidget {
-  const _RatingHistory({required this.history});
-
-  final List<GameRecord> history;
-
-  @override
-  Widget build(BuildContext context) {
-    final games = history.reversed
-        .where((r) => r.pointsDelta != null)
-        .toList(); // älteste zuerst
-    if (games.isEmpty) {
-      return Text(
-        tx(
-            'Spiel gegen den Computer, dann siehst du hier, wie sich deine '
-                'Spielstärke entwickelt.',
-            'Play against the computer to see how your rating develops.'),
-        style: TextStyle(color: AppColors.textMuted),
-      );
-    }
-    final values = [kStartPoints, ...AppData.instance.pointsTimeline()];
-    final change = values.last - values.first;
-    return LuxuryCard(
-      key: const Key('rating_history'),
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('${values.last}', style: AppText.display(26, weight: 700)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                isEnglish
-                    ? '${change >= 0 ? '+' : ''}$change since the start · '
-                        '${games.length} ${games.length == 1 ? 'game' : 'games'}'
-                    : '${change >= 0 ? '+' : ''}$change seit Beginn · '
-                        '${games.length} ${games.length == 1 ? 'Partie' : 'Partien'}',
-                style: TextStyle(
-                  color: change >= 0
-                      ? const Color(0xFF8BC48A)
-                      : const Color(0xFFE07A6A),
-                  fontSize: 13,
-                ),
-              ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          LineChart(values: values),
-        ],
       ),
     );
   }
@@ -297,6 +249,7 @@ class _ErrorStats extends StatelessWidget {
               for (final c in [
                 MoveClass.inaccuracy,
                 MoveClass.mistake,
+                MoveClass.miss,
                 MoveClass.blunder,
               ])
                 Text(

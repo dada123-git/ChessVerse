@@ -9,6 +9,7 @@ import '../puzzles/puzzle.dart';
 import '../puzzles/puzzle_service.dart';
 import '../storage/key_value_store.dart';
 import 'academy_content.dart';
+import 'placement.dart';
 import 'academy_model.dart';
 
 /// Bestandene Kursprüfung = App-Zertifikat.
@@ -52,6 +53,14 @@ class AcademyService extends ChangeNotifier {
   int? placementScore;
   String? placementPath;
 
+  /// Geschätzte Spielstärke aus dem ersten (gültigen) Einstufungstest.
+  int? placementElo;
+  int? placementTotal;
+  String? placementDate;
+
+  /// Einstufungstest schon gemacht (gilt einmal pro Konto).
+  bool get placementDone => placementScore != null;
+
   Future<void> load() async {
     try {
       final raw = await _store.read(keyAcademy);
@@ -71,6 +80,9 @@ class AcademyService extends ChangeNotifier {
             k as String, [for (final x in v as List) (x as num).toInt()])));
         placementScore = (j['placementScore'] as num?)?.toInt();
         placementPath = j['placementPath'] as String?;
+        placementElo = (j['placementElo'] as num?)?.toInt();
+        placementTotal = (j['placementTotal'] as num?)?.toInt();
+        placementDate = j['placementDate'] as String?;
       }
     } catch (e) {
       debugPrint('Akademie-Fortschritt nicht lesbar: $e');
@@ -90,6 +102,9 @@ class AcademyService extends ChangeNotifier {
           'topics': topics,
           'placementScore': placementScore,
           'placementPath': placementPath,
+          'placementElo': placementElo,
+          'placementTotal': placementTotal,
+          'placementDate': placementDate,
         }),
       );
     } catch (e) {
@@ -138,9 +153,16 @@ class AcademyService extends ChangeNotifier {
     return passed;
   }
 
-  Future<String> finishPlacement(int score, Map<Topic, List<int>> perTopic) async {
+  /// Speichert das Ergebnis nur beim ersten Mal. Eine freiwillige
+  /// Wiederholung ist eine Übung: nichts wird überschrieben.
+  Future<String> finishPlacement(int score, Map<Topic, List<int>> perTopic,
+      {int? elo, int? total, DateTime? now}) async {
+    if (placementDone) return elo == null ? pathForPlacement(score) : pathForElo(elo);
     placementScore = score;
-    placementPath = pathForPlacement(score);
+    placementElo = elo;
+    placementTotal = total;
+    placementPath = elo == null ? pathForPlacement(score) : pathForElo(elo);
+    placementDate = (now ?? DateTime.now()).toIso8601String().substring(0, 10);
     _addTopics(perTopic);
     notifyListeners();
     await _save();
@@ -235,6 +257,9 @@ class AcademyService extends ChangeNotifier {
     topics.clear();
     placementScore = null;
     placementPath = null;
+    placementElo = null;
+    placementTotal = null;
+    placementDate = null;
     notifyListeners();
     await _store.remove(keyAcademy);
   }

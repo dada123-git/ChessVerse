@@ -37,7 +37,8 @@ class OnlineAlerts extends ChangeNotifier {
   int get total => games + friendRequests + duelRequests;
 
   Timer? _timer;
-  bool _busy = false;
+  Future<void>? _job;
+  bool _again = false;
 
   /// Laufende eigene Partien beim letzten Nachfragen. Fehlt eine davon jetzt,
   /// ist sie beendet -> Verlauf nachholen.
@@ -58,10 +59,31 @@ class OnlineAlerts extends ChangeNotifier {
     _timer = null;
   }
 
-  Future<void> refresh() async {
+  /// Läuft schon ein Abruf, wird danach noch einmal abgerufen; der
+  /// zurückgegebene Future endet erst, wenn alles aktuell ist.
+  Future<void> refresh() {
+    final job = _job;
+    if (job != null) {
+      _again = true;
+      return job;
+    }
+    return _job = _loop();
+  }
+
+  Future<void> _loop() async {
+    try {
+      do {
+        _again = false;
+        await _refreshOnce();
+      } while (_again);
+    } finally {
+      _job = null;
+    }
+  }
+
+  Future<void> _refreshOnce() async {
     final s = OnlineService.instance;
-    if (!s.ready || _busy) return;
-    _busy = true;
+    if (!s.ready) return;
     try {
       final api = s.api;
       final me = api.userId;
@@ -74,6 +96,7 @@ class OnlineAlerts extends ChangeNotifier {
       _active = active;
       if (before == null || before.difference(active).isNotEmpty) {
         await syncOnlineHistory();
+        await syncOnlineRatings();
       }
       await syncPuzzleScore();
       final open = await api.openGames();
@@ -103,8 +126,6 @@ class OnlineAlerts extends ChangeNotifier {
       );
     } catch (e) {
       debugPrint('Online-Hinweise nicht geladen: $e');
-    } finally {
-      _busy = false;
     }
   }
 

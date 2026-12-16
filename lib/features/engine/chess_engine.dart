@@ -22,11 +22,17 @@ import 'search_board.dart';
 import '../../core/l10n/strings.dart';
 
 /// Eine Schwierigkeitsstufe des Computergegners.
+/// Ein „Ausrutscher“ verliert aus Sicht der Stufe höchstens so viel
+/// (Hundertstel-Bauern).
+const kSlipMargin = 250;
+
 class EngineLevel {
   const EngineLevel({
     required this.number,
     required String name,
     required this.nameEn,
+    this.title = '',
+    this.titleEn = '',
     required String description,
     required this.descriptionEn,
     required this.maxDepth,
@@ -42,6 +48,11 @@ class EngineLevel {
   final String nameEn;
   final String descriptionDe;
   final String descriptionEn;
+
+  /// Charakter des Gegners (z. B. „Der Draufgänger“).
+  final String title;
+  final String titleEn;
+  String get persona => tx(title, titleEn);
 
   /// Name und Beschreibung in der eingestellten Sprache.
   String get name => tx(nameDe, nameEn);
@@ -65,10 +76,12 @@ class EngineLevel {
   static const List<EngineLevel> all = [
     EngineLevel(
       number: 1,
-      name: 'Neuling',
-      nameEn: 'Newcomer',
-      description: 'Zieht oft zufällig und übersieht fast alles',
-      descriptionEn: 'Often moves at random and misses almost everything',
+      name: 'Lotte',
+      nameEn: 'Lotte',
+      title: 'Die Neugierige',
+      titleEn: 'The curious one',
+      description: 'Probiert gern Neues aus und übersieht noch viel. Ideal für deine ersten Partien.',
+      descriptionEn: 'Loves trying things and still misses a lot. Ideal for your first games.',
       maxDepth: 1,
       timeMs: 200,
       noise: 300,
@@ -77,33 +90,38 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 2,
-      name: 'Anfänger',
-      nameEn: 'Beginner',
-      description: 'Kennt die Regeln, macht viele Fehler',
-      descriptionEn: 'Knows the rules, makes many mistakes',
-      maxDepth: 1,
+      name: 'Max',
+      nameEn: 'Max',
+      title: 'Der Draufgänger',
+      titleEn: 'The daredevil',
+      description: 'Greift gern an, schaut aber selten zurück. Lässt öfter Figuren stehen.',
+      descriptionEn: 'Loves to attack but rarely looks back. Often leaves pieces hanging.',
+      maxDepth: 2,
       timeMs: 300,
       noise: 120,
-      randomMoveChance: 0.15,
-      quiescence: false,
+      randomMoveChance: 0.20,
     ),
     EngineLevel(
       number: 3,
-      name: 'Gelegenheitsspieler',
-      nameEn: 'Casual player',
-      description: 'Schlägt offene Figuren, denkt 2 Halbzüge',
-      descriptionEn: 'Takes loose pieces, thinks 2 plies ahead',
-      maxDepth: 2,
+      name: 'Ella',
+      nameEn: 'Ella',
+      title: 'Die Schnäppchenjägerin',
+      titleEn: 'The bargain hunter',
+      description: 'Schlägt jede ungedeckte Figur, denkt 3 Halbzüge voraus.',
+      descriptionEn: 'Grabs every loose piece, thinks 3 plies ahead.',
+      maxDepth: 3,
       timeMs: 500,
-      noise: 60,
-      randomMoveChance: 0.05,
+      noise: 70,
+      randomMoveChance: 0.10,
     ),
     EngineLevel(
       number: 4,
-      name: 'Hobbyspieler',
-      nameEn: 'Hobby player',
-      description: 'Solide, rechnet 3 Halbzüge voraus',
-      descriptionEn: 'Solid, calculates 3 plies ahead',
+      name: 'Jonas',
+      nameEn: 'Jonas',
+      title: 'Der Solide',
+      titleEn: 'The solid one',
+      description: 'Spielt ruhig und sicher, rechnet 3 Halbzüge voraus.',
+      descriptionEn: 'Plays calm and safe, calculates 3 plies ahead.',
       maxDepth: 3,
       timeMs: 1000,
       noise: 25,
@@ -111,10 +129,12 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 5,
-      name: 'Fortgeschritten',
-      nameEn: 'Advanced',
-      description: 'Rechnet bis zu 5 Halbzüge, kaum Patzer',
-      descriptionEn: 'Calculates up to 5 plies, rarely blunders',
+      name: 'Mira',
+      nameEn: 'Mira',
+      title: 'Die Strategin',
+      titleEn: 'The strategist',
+      description: 'Baut ihre Stellung geduldig auf und patzt kaum.',
+      descriptionEn: 'Builds her position patiently and rarely blunders.',
       maxDepth: 5,
       timeMs: 1800,
       noise: 8,
@@ -122,10 +142,12 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 6,
-      name: 'Vereinsspieler',
-      nameEn: 'Club player',
-      description: 'Rechnet bis zu 6 Halbzüge, ohne Zufall',
-      descriptionEn: 'Calculates up to 6 plies, no randomness',
+      name: 'Theo',
+      nameEn: 'Theo',
+      title: 'Der Angreifer',
+      titleEn: 'The attacker',
+      description: 'Sucht den Königsangriff und rechnet 6 Halbzüge tief.',
+      descriptionEn: 'Hunts the king and calculates 6 plies deep.',
       maxDepth: 6,
       timeMs: 3000,
       noise: 0,
@@ -133,10 +155,12 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 7,
-      name: 'Starker Vereinsspieler',
-      nameEn: 'Strong club player',
-      description: 'Rechnet bis zu 8 Halbzüge',
-      descriptionEn: 'Calculates up to 8 plies',
+      name: 'Sofia',
+      nameEn: 'Sofia',
+      title: 'Die Rechenkünstlerin',
+      titleEn: 'The calculator',
+      description: 'Findet Kombinationen bis 8 Halbzüge tief.',
+      descriptionEn: 'Finds combinations up to 8 plies deep.',
       maxDepth: 8,
       timeMs: 4000,
       noise: 0,
@@ -144,10 +168,12 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 8,
-      name: 'Experte',
-      nameEn: 'Expert',
-      description: 'Volle Rechentiefe, bis zu 6 Sekunden',
-      descriptionEn: 'Full depth, up to 6 seconds',
+      name: 'Viktor',
+      nameEn: 'Viktor',
+      title: 'Der Meisterschüler',
+      titleEn: 'The master student',
+      description: 'Spielt mit voller Rechentiefe und bis zu 6 Sekunden je Zug.',
+      descriptionEn: 'Plays at full depth, up to 6 seconds per move.',
       maxDepth: 64,
       timeMs: 6000,
       noise: 0,
@@ -155,10 +181,12 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 9,
-      name: 'Maximum',
-      nameEn: 'Maximum',
-      description: 'Volle Stärke, bis zu 12 Sekunden',
-      descriptionEn: 'Full strength, up to 12 seconds',
+      name: 'Nova',
+      nameEn: 'Nova',
+      title: 'Die Maschine',
+      titleEn: 'The machine',
+      description: 'Volle Stärke ohne Gnade, bis zu 12 Sekunden je Zug.',
+      descriptionEn: 'Full strength, no mercy, up to 12 seconds per move.',
       maxDepth: 64,
       timeMs: 12000,
       noise: 0,
@@ -244,11 +272,11 @@ class ChessEngine {
     if (legal.isEmpty) return null;
     _isCancelled = isCancelled ?? _never;
 
-    if (level.randomMoveChance > 0 &&
-        _random.nextDouble() < level.randomMoveChance) {
-      await Future<void>.delayed(Duration.zero);
-      return EngineResult(legal[_random.nextInt(legal.length)], 0, 0, 0);
-    }
+    // „Ausrutscher“: statt eines völlig zufälligen Zuges wählt die Stufe
+    // einen der Züge, die ihr selbst noch vernünftig erscheinen. So spielt
+    // sie gleichmäßig schwächer, ohne zwischen perfekt und absurd zu springen.
+    final slip = level.randomMoveChance > 0 &&
+        _random.nextDouble() < level.randomMoveChance;
 
     _b = SearchBoard.fromPosition(position);
     for (final p in history) {
@@ -292,10 +320,12 @@ class ChessEngine {
     int? best;
     var bestScore = 0;
     var bestDepth = 0;
+    var lastScores = <int, int>{};
 
     for (var depth = 1; depth <= level.maxDepth; depth++) {
       int? depthBest;
       var alpha = -_inf;
+      final scores = <int, int>{};
       var previousBestDone = false;
       try {
         for (var i = 0; i < rootMoves.length; i++) {
@@ -313,6 +343,7 @@ class ChessEngine {
           }
           _b.unmake(m);
           score += noise[m]!;
+          scores[m] = score;
           if (score > alpha) {
             alpha = score;
             depthBest = m;
@@ -350,12 +381,20 @@ class ChessEngine {
       best = depthBest;
       bestScore = alpha;
       bestDepth = depth;
+      lastScores = scores;
       rootMoves = [depthBest, ...rootMoves.where((m) => m != depthBest)];
       if (alpha.abs() > _mateBound) break; // Matt gefunden
       if (_clock.elapsedMilliseconds > _deadlineMs * 0.55) break;
     }
 
-    final chosen = best!;
+    var chosen = best!;
+    if (slip && lastScores.isNotEmpty) {
+      final ok = [
+        for (final e in lastScores.entries)
+          if (e.key != chosen && e.value >= bestScore - kSlipMargin) e.key
+      ];
+      if (ok.isNotEmpty) chosen = ok[_random.nextInt(ok.length)];
+    }
     final move = moveFlags(chosen) & flagCastle != 0
         ? legal.firstWhere((m) =>
             m.isCastling && m.castleKingSide == ((moveTo(chosen) & 7) == 6))

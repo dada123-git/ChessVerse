@@ -8,6 +8,9 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import 'achievements.dart';
+import '../storage/app_data.dart';
+import 'royal_achievements.dart';
+import 'royal_achievement_widgets.dart';
 
 /// Tagesziele mit Haken (für Wettkampfzentrum und Erfolge-Seite).
 class DailyGoalsCard extends StatelessWidget {
@@ -79,6 +82,7 @@ class AchievementsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final all = computeBadges();
     final earned = all.where((b) => b.earned).length;
+    final royal = AppData.instance.unlocked.length;
     return RoyalScaffold(
       maxWidth: kWideContentWidth,
       appBar: AppBar(title: Text(tx('Erfolge', 'Achievements'), style: AppText.display(20)), centerTitle: true),
@@ -86,13 +90,28 @@ class AchievementsPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
           PageHeader(
-            overline: tx('Abzeichen', 'Badges'),
-            title: tx('$earned von ${all.length} erreicht', '$earned of ${all.length} earned'),
+            overline: tx('Erfolge · $earned Abzeichen', 'Achievements · $earned badges'),
+            title: tx('$royal von ${kRoyalAchievements.length} Erfolgen',
+                '$royal of ${kRoyalAchievements.length} achievements'),
             subtitle: tx('Nur durch Spielen und Lernen erreichbar. Nichts davon kann man kaufen.',
                 'Only earned by playing and learning. None of it can be bought.'),
           ),
           const SizedBox(height: 14),
+          SectionHeader(tx('Royal Achievements · $royal / ${kRoyalAchievements.length}',
+              'Royal Achievements · $royal / ${kRoyalAchievements.length}')),
+          const SizedBox(height: 8),
+          TileGrid(
+            key: const Key('royal_achievements'),
+            minTileWidth: 300,
+            gap: 8,
+            children: [
+              for (final m in AchievementMetric.values) AchievementSeriesCard(metric: m),
+            ],
+          ),
+          const SizedBox(height: 18),
           const DailyGoalsCard(),
+          const SizedBox(height: 8),
+          SectionHeader(tx('Weitere Abzeichen', 'More badges')),
           for (final g in BadgeGroup.values) ...[
             const SizedBox(height: 18),
             SectionHeader(g.label),

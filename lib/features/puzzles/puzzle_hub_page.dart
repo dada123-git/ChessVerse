@@ -57,9 +57,12 @@ class PuzzleHubPage extends StatelessWidget {
                 overline: tx('Taktik', 'Tactics'),
                 title: tx('Rätsel und Training', 'Puzzles and training'),
                 text: tx(
-                  'Finde den besten Zug. Die Schwierigkeit passt sich deiner '
-                      'Wertung an.',
-                  'Find the best move. The difficulty adapts to your rating.',
+                  'Finde den besten Zug. Tagesrätsel passend zu deiner Elo '
+                      '${service.playerElo()}: '
+                      '${PuzzleService.tierFor(service.playerElo()).label}.',
+                  'Find the best move. Daily puzzle for your Elo '
+                      '${service.playerElo()}: '
+                      '${PuzzleService.tierFor(service.playerElo()).label}.',
                 ),
                 compactSide: true,
                 side: dailyPuzzle == null

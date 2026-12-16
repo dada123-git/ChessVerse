@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:chessverse/features/play/play_page.dart';
 
 import 'package:chessverse/app.dart';
+import 'package:chessverse/core/theme/app_theme.dart';
+import 'package:chessverse/features/board/game_page.dart';
 import 'package:chessverse/core/l10n/strings.dart';
 import 'package:chessverse/core/theme/app_colors.dart';
 import 'package:chessverse/features/analysis/analysis_service.dart';
@@ -65,6 +67,11 @@ void main() {
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('profile_name')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('stats_computer')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const Key('stats_computer')), findsOneWidget);
 
     // Zurück zu Home, „Jetzt spielen“ öffnet das Brett
@@ -119,6 +126,41 @@ void main() {
       tester.getCenter(find.byKey(const Key('move_table'))).dx,
       greaterThan(tester.getCenter(find.byKey(const Key('chess_board'))).dx),
     );
+  });
+
+  testWidgets('Handy: Brett nutzt fast die volle Breite, Zugliste ausklappbar', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.current, home: const GamePage()),
+    );
+    await tester.pumpAndSettle();
+
+    final board = tester.getSize(find.byKey(const Key('chess_board')));
+    expect(board.width, greaterThanOrEqualTo(380));
+    expect(board.width, board.height); // quadratisch
+    expect(find.byKey(const Key('move_table_mobile')), findsNothing);
+    await tester.tap(find.byKey(const Key('moves_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('move_table_mobile')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Handy quer: Brett links, Spieler in der Seitenleiste', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(844, 390));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.current, home: const GamePage()),
+    );
+    await tester.pumpAndSettle();
+
+    final board = tester.getRect(find.byKey(const Key('chess_board')));
+    expect(board.height, greaterThan(250));
+    expect(
+      tester.getCenter(find.byKey(const Key('flip_button'))).dx,
+      greaterThan(board.right),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Lokales Spiel: Tippen, Ziehen, Zurück', (tester) async {
@@ -230,12 +272,17 @@ void main() {
     await tester.tap(find.byKey(const Key('level_2')));
     await tester.tap(find.byKey(const Key('color_white')));
     await tester.pump();
+    // Freie Partie: Zurücknehmen erlaubt.
+    await tester.ensureVisible(find.byKey(const Key('computer_rated')));
+    await tester.tap(find.byKey(const Key('computer_rated')));
+    await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('start_game')));
     await tester.tap(find.byKey(const Key('start_game')));
     await tester.pumpAndSettle();
 
     expect(find.text('Gegen den Computer'), findsOneWidget);
     expect(find.byKey(const Key('computer_label')), findsOneWidget);
-    expect(find.text('Stufe 2 · Anfänger'), findsOneWidget);
+    expect(find.text('Stufe 2 · Max'), findsOneWidget);
     expect(find.text('Du bist am Zug'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('square_e2')));
@@ -355,7 +402,7 @@ void main() {
     expect(find.textContaining('Gegen den Computer (Stufe 3'), findsOneWidget);
     await tester.tap(find.byKey(const Key('level_plus')));
     await tester.pump();
-    expect(find.textContaining('Stufe 4 · Hobbyspieler'), findsOneWidget);
+    expect(find.textContaining('Stufe 4 · Jonas'), findsOneWidget);
     await tester.tap(find.byKey(const Key('opp_local')));
     await tester.pump();
     expect(find.textContaining('Zu zweit an diesem Gerät'), findsOneWidget);
@@ -465,6 +512,10 @@ void main() {
     );
 
     // Verlauf -> Partie ansehen -> zurückblättern
+    await tester.scrollUntilVisible(find.byKey(const Key('profile_entry_Partieverlauf')), 300,
+        scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.byKey(const Key('profile_entry_Partieverlauf'))), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile_entry_Partieverlauf')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('history_test-1')));
@@ -485,7 +536,7 @@ void main() {
     expect(find.text('Willkommen zurück, M!'), findsOneWidget);
     // Nach der ersten Partie verschwinden die „Ersten Schritte“.
     expect(find.byKey(const Key('first_steps')), findsNothing);
-    expect(find.text('${AppData.instance.points}'), findsOneWidget);
+    expect(find.text('${AppData.instance.rating}'), findsWidgets);
   });
 
   testWidgets('Partieverlauf: Filter nach Spielart', (tester) async {
@@ -540,6 +591,10 @@ void main() {
     await tester.pumpWidget(const ChessVerseApp());
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('profile_entry_Partie analysieren')), 300,
+        scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.byKey(const Key('profile_entry_Partie analysieren'))), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile_entry_Partie analysieren')));
     await tester.pumpAndSettle();
 
@@ -568,14 +623,17 @@ void main() {
     expect(find.byKey(const Key('eval_graph')), findsOneWidget);
     // springt zum ersten Fehler; 2. g4 ist ein Patzer
     expect(find.byKey(const Key('move_class')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('an_move_2')));
     await tester.tap(find.byKey(const Key('an_move_2')));
     await tester.pump();
     expect(
       tester.widget<Text>(find.byKey(const Key('move_class'))).data,
-      contains('Patzer'),
+      contains('Grober Fehler'),
     );
-    expect(find.textContaining('mattsetzen'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('move_card')), matching: find.textContaining('mattsetzen')), findsOneWidget);
+    expect(find.byKey(const Key('analysis_report')), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('an_last')));
     await tester.tap(find.byKey(const Key('an_last')));
     await tester.pump();
     expect(find.text('Schachmatt!'), findsOneWidget);

@@ -150,7 +150,7 @@ DnaReport computeDna({int maxGames = 40}) {
       if (m.kind == MistakeKind.missedCapture || m.kind == MistakeKind.missedMate) {
         missed++;
       }
-      if (m.moveClass == MoveClass.mistake || m.moveClass == MoveClass.blunder) {
+      if (m.moveClass == MoveClass.mistake || m.moveClass == MoveClass.miss || m.moveClass == MoveClass.blunder) {
         if (m.kind != MistakeKind.none) {
           mistakes[m.kind] = (mistakes[m.kind] ?? 0) + 1;
         }

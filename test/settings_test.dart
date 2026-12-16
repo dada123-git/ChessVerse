@@ -118,7 +118,9 @@ void main() {
     await tester.tap(find.byKey(const Key('nav_profile')));
     await tester.pumpAndSettle();
     final entry = find.byKey(Key('profile_entry_$title'));
-    await tester.ensureVisible(entry);
+    await tester.scrollUntilVisible(entry, 300, scrollable: find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(entry), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(entry);
     await tester.pumpAndSettle();
   }
@@ -134,6 +136,8 @@ void main() {
     await tester.tap(en);
     await tester.pumpAndSettle();
     expect(SettingsService.instance.value.language, AppLanguage.en);
+    await tester.scrollUntilVisible(find.text('GAME'), -300,
+        scrollable: find.byType(Scrollable).first);
     expect(find.text('GAME'), findsOneWidget); // offene Seite schaltet um
 
     await tester.pageBack();

@@ -5,8 +5,13 @@ import 'game_analysis.dart';
 
 /// Farbe je Zug-Einstufung.
 Color moveClassColor(MoveClass c) => switch (c) {
+  MoveClass.brilliant => const Color(0xFF4FC3C9),
+  MoveClass.great => const Color(0xFF6E9BE0),
   MoveClass.best => AppColors.gold,
+  MoveClass.excellent => const Color(0xFF7FC47F),
   MoveClass.good => const Color(0xFF8BC48A),
+  MoveClass.book => const Color(0xFFB59A72),
+  MoveClass.miss => const Color(0xFFD9708F),
   MoveClass.inaccuracy => const Color(0xFFE6C35C),
   MoveClass.mistake => const Color(0xFFE8954A),
   MoveClass.blunder => const Color(0xFFE05A4F),

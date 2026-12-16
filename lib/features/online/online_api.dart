@@ -11,6 +11,8 @@ import 'dart:math';
 
 import '../../core/l10n/strings.dart';
 import '../board/chess_position.dart';
+import '../rating/glicko.dart';
+import '../rating/rating_book.dart';
 
 /// Öffentliches Online-Profil (Tabelle `profiles`).
 /// Bedenkzeit als Text: „3+2“ oder bei Fernschach „3 Tage/Zug“.
@@ -576,6 +578,8 @@ class OnlineGame {
     this.blackRating,
     this.whiteChange,
     this.blackChange,
+    this.whiteRd,
+    this.blackRd,
   });
 
   final String id;
@@ -618,6 +622,18 @@ class OnlineGame {
   final int? blackRating;
   final int? whiteChange;
   final int? blackChange;
+
+  /// Glicko-Unsicherheit nach der Partie (ab 016, sonst null).
+  final double? whiteRd;
+  final double? blackRd;
+
+  /// Wertungskategorie nach Bedenkzeit (Bullet, Blitz, Rapid).
+  RatingCategory get category =>
+      RatingCategory.forTime(initialMs ~/ 1000, incrementMs ~/ 1000);
+
+  /// Unsicherheit des Spielers nach der Partie.
+  double? rdFor(String playerId) =>
+      playerId == whiteId ? whiteRd : (playerId == blackId ? blackRd : null);
 
   /// Wertung des Spielers nach der Partie (null = unbekannt/ungewertet).
   int? ratingAfterFor(String playerId) =>
@@ -692,6 +708,8 @@ class OnlineGame {
       blackRating: (j['black_rating'] as num?)?.toInt(),
       whiteChange: (j['white_change'] as num?)?.toInt(),
       blackChange: (j['black_change'] as num?)?.toInt(),
+      whiteRd: (j['white_rd'] as num?)?.toDouble(),
+      blackRd: (j['black_rd'] as num?)?.toDouble(),
     );
   }
 
@@ -720,7 +738,42 @@ class OnlineGame {
     'black_rating': blackRating,
     'white_change': whiteChange,
     'black_change': blackChange,
+    'white_rd': whiteRd,
+    'black_rd': blackRd,
   };
+}
+
+/// Online-Wertung einer Kategorie (Tabelle `player_ratings`, 016).
+class SpeedRating {
+  const SpeedRating({
+    required this.playerId,
+    required this.category,
+    required this.rating,
+    required this.rd,
+    required this.games,
+    this.peak,
+    this.lastPlayed,
+  });
+
+  final String playerId;
+  final RatingCategory category;
+  final double rating;
+  final double rd;
+  final int games;
+  final int? peak;
+  final DateTime? lastPlayed;
+
+  static SpeedRating fromJson(Map<String, dynamic> j) => SpeedRating(
+    playerId: j['player_id'] as String,
+    category: RatingCategory.values.byName(j['speed'] as String),
+    rating: (j['rating'] as num).toDouble(),
+    rd: (j['rd'] as num).toDouble(),
+    games: (j['games'] as num).toInt(),
+    peak: (j['peak'] as num?)?.toInt(),
+    lastPlayed: j['last_played'] == null
+        ? null
+        : DateTime.tryParse(j['last_played'] as String),
+  );
 }
 
 /// Chat-Nachricht (Tabelle `messages`): an einen Freund ODER in den Clan.
@@ -936,6 +989,10 @@ abstract class OnlineApi {
   /// Beendete Partien eines Spielers, neueste zuerst.
   Future<List<OnlineGame>> playerGames(String playerId, {int limit = 20});
 
+  /// Glicko-Wertungen (Bullet/Blitz/Rapid) eines Spielers (016).
+  /// Leer, solange er noch keine gewertete Partie hatte.
+  Future<List<SpeedRating>> playerRatings(String playerId);
+
   /// Remis anbieten (gilt bis zum nächsten Zug).
   Future<OnlineGame> offerDraw(String id);
 
@@ -997,6 +1054,9 @@ class FakeOnlineServer {
   final messages = <OnlineMessage>[];
   final emotes = <GameEmote>[];
   final puzzleScores = <String, PuzzleScore>{};
+
+  /// Glicko-Wertungen je Spieler und Kategorie, Schlüssel „id|speed“.
+  final ratings = <String, SpeedRating>{};
   final tournaments = <String, OnlineTournament>{};
 
   /// Turnier-Teilnehmer: Schlüssel 'turnier|spieler' -> Beitrittszeit.
@@ -1544,6 +1604,8 @@ class FakeOnlineApi implements OnlineApi {
     int? blackRating,
     int? whiteChange,
     int? blackChange,
+    double? whiteRd,
+    double? blackRd,
   }) => OnlineGame(
     id: g.id,
     whiteId: whiteId ?? g.whiteId,
@@ -1569,6 +1631,8 @@ class FakeOnlineApi implements OnlineApi {
     blackRating: blackRating ?? g.blackRating,
     whiteChange: whiteChange ?? g.whiteChange,
     blackChange: blackChange ?? g.blackChange,
+    whiteRd: whiteRd ?? g.whiteRd,
+    blackRd: blackRd ?? g.blackRd,
   );
 
   static const _keep = Object();
@@ -1585,17 +1649,46 @@ class FakeOnlineApi implements OnlineApi {
         g.whiteId != null &&
         g.blackId != null &&
         g.moves.length >= 2) {
+      // Glicko je Kategorie wie im Server (016).
       final w = server.profiles[g.whiteId]!;
       final b = server.profiles[g.blackId]!;
-      final ew = 1 / (1 + pow(10, (b.rating - w.rating) / 400));
+      final cat = g.category;
+      final now = server.now();
+      SpeedRating row(String id) =>
+          server.ratings['$id|${cat.name}'] ??
+          SpeedRating(playerId: id, category: cat, rating: 1200, rd: 350, games: 0);
+      final pw = row(w.id);
+      final pb = row(b.id);
+      GlickoValue cur(SpeedRating r) {
+        final v = GlickoValue(r.rating, r.rd);
+        final last = r.lastPlayed;
+        return last == null
+            ? v
+            : v.afterInactivity(now.difference(last).inMinutes / 1440.0);
+      }
+      final vw = cur(pw);
+      final vb = cur(pb);
       final sw = result == '1-0' ? 1.0 : (result == '0-1' ? 0.0 : 0.5);
-      final nw = max(100, w.rating + (32 * (sw - ew)).round());
-      final nb = max(100, b.rating + (32 * ((1 - sw) - (1 - ew))).round());
-      server.profiles[w.id] = w.copyWith(rating: nw, gamesPlayed: w.gamesPlayed + 1);
-      server.profiles[b.id] = b.copyWith(rating: nb, gamesPlayed: b.gamesPlayed + 1);
-      // Wertung nach der Partie merken (wie 012).
+      final nw = glickoUpdate(vw, vb, sw);
+      final nb = glickoUpdate(vb, vw, 1 - sw);
+      SpeedRating next(SpeedRating old, GlickoValue n) {
+        final games = old.games + 1;
+        final peak = games >= 10 && n.rd <= 150
+            ? max(old.peak ?? 0, n.rounded)
+            : old.peak;
+        return SpeedRating(playerId: old.playerId, category: cat, rating: n.rating,
+            rd: n.rd, games: games, peak: peak, lastPlayed: now);
+      }
+      server.ratings['${w.id}|${cat.name}'] = next(pw, nw);
+      server.ratings['${b.id}|${cat.name}'] = next(pb, nb);
+      server.profiles[w.id] = w.copyWith(rating: nw.rounded, gamesPlayed: w.gamesPlayed + 1);
+      server.profiles[b.id] = b.copyWith(rating: nb.rounded, gamesPlayed: b.gamesPlayed + 1);
+      // Wertung nach der Partie merken (wie 012/016).
       f = _copy(f,
-          whiteRating: nw, blackRating: nb, whiteChange: nw - w.rating, blackChange: nb - b.rating);
+          whiteRating: nw.rounded, blackRating: nb.rounded,
+          whiteChange: nw.rounded - pw.rating.round(),
+          blackChange: nb.rounded - pb.rating.round(),
+          whiteRd: nw.rd, blackRd: nb.rd);
     }
     // Arena-Punkte wie im Server (005).
     final arena = g.arenaId == null ? null : server.arenas[g.arenaId];
@@ -1631,6 +1724,12 @@ class FakeOnlineApi implements OnlineApi {
           g.isWhite(_uid) == null &&
           (_isFriend(g.whiteId) || _isFriend(g.blackId)))
         g,
+  ];
+
+  @override
+  Future<List<SpeedRating>> playerRatings(String playerId) async => [
+    for (final r in server.ratings.values)
+      if (r.playerId == playerId) r,
   ];
 
   @override

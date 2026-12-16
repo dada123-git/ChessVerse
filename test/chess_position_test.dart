@@ -187,6 +187,8 @@ void main() {
       final g = playGame('g1f3 g8f6 f3g1 f6g8 g1f3 g8f6 f3g1');
       expect(g.outcome, isNull);
       playGame('f6g8', g);
+      expect(g.outcome, isNull); // nur beanspruchbar
+      expect(g.claimDraw(), isTrue);
       expect(g.outcome!.reason, GameEndReason.repetition);
     });
 
@@ -195,6 +197,8 @@ void main() {
           ChessPosition.fromFen('8/8/4k3/8/8/3KR3/8/8 w - - 99 80'));
       expect(g.outcome, isNull);
       g.play(parseSquare('e3'), parseSquare('h3'));
+      expect(g.outcome, isNull); // nur beanspruchbar
+      expect(g.claimDraw(), isTrue);
       expect(g.outcome!.reason, GameEndReason.fiftyMoves);
     });
 

@@ -12,6 +12,9 @@ import '../analysis/game_analysis.dart';
 import '../storage/app_data.dart';
 import '../storage/key_value_store.dart';
 import '../storage/models.dart';
+import '../rating/rating_book.dart';
+import '../academy/academy_service.dart';
+import '../../core/l10n/strings.dart';
 import 'puzzle.dart';
 
 /// Gespeicherter Rätsel-Fortschritt.
@@ -228,10 +231,50 @@ class PuzzleService extends ChangeNotifier {
       '${d.day.toString().padLeft(2, '0')}';
 
   /// Tagesrätsel: für alle gleich, wechselt jeden Tag.
-  Puzzle? daily([DateTime? now]) {
-    final pool = puzzles.where((p) => p.rating >= 850 && p.rating <= 1700).toList();
-    final list = pool.isNotEmpty ? pool : puzzles;
-    if (list.isEmpty) return null;
+  /// Spielstärke für das Tagesrätsel: Computer-Elo (ab 5 Partien),
+  /// sonst Einstufungstest, sonst Rätsel-Wertung.
+  int playerElo() {
+    final c = AppData.instance.ratings[RatingCategory.computer];
+    if (c.games >= 5) return c.rating;
+    final placed = AcademyService.instance.placementElo;
+    if (placed != null) return placed;
+    if (c.games > 0) return c.rating;
+    return _stats.rating;
+  }
+
+  /// Schwierigkeitsstufe des Tagesrätsels zur Elo.
+  static DailyTier tierFor(int elo) => elo < 900
+      ? DailyTier.simple
+      : elo < 1400
+          ? DailyTier.combination
+          : elo < 1800
+              ? DailyTier.deep
+              : DailyTier.master;
+
+  /// Tagesrätsel passend zur Spielstärke: unter 900 Matt in 1 und einfache
+  /// Schläge, bis 1400 Kombinationen über 2–3 Züge, bis 1800 längere
+  /// Varianten, darüber die schwersten (Opfer, lange Mattführungen).
+  Puzzle? daily([DateTime? now, int? elo]) {
+    if (puzzles.isEmpty) return null;
+    final tier = tierFor(elo ?? playerElo());
+    bool fits(Puzzle p) {
+      if (p.chess960 || p.playedInGame != null) return false;
+      final n = p.moves.length;
+      return switch (tier) {
+        DailyTier.simple => n == 1 && p.rating <= 950,
+        DailyTier.combination => (n == 3 || p.themes.contains(PuzzleTheme.mate2)) &&
+            p.rating >= 850 && p.rating <= 1400,
+        DailyTier.deep => n >= 3 && p.rating >= 1150 && p.rating <= 1750,
+        DailyTier.master => (n >= 5 || p.rating >= 1600),
+      };
+    }
+    var list = puzzles.where(fits).toList();
+    if (list.length < 5) {
+      final goal = tier.goal;
+      list = List.of(puzzles)
+        ..sort((a, b) => (a.rating - goal).abs().compareTo((b.rating - goal).abs()));
+      list = list.take(40).toList();
+    }
     list.sort((a, b) => a.id.compareTo(b.id));
     final d = now ?? DateTime.now();
     final day = DateTime.utc(d.year, d.month, d.day)
@@ -325,6 +368,7 @@ class PuzzleService extends ChangeNotifier {
       for (final m in a.moves) {
         if (m.mover != record.settings.humanColor) continue;
         if (m.moveClass != MoveClass.mistake &&
+            m.moveClass != MoveClass.miss &&
             m.moveClass != MoveClass.blunder) {
           continue;
         }
@@ -353,4 +397,18 @@ class PuzzleService extends ChangeNotifier {
     notifyListeners();
     await _store.remove(keyStats);
   }
+}
+
+/// Schwierigkeitsstufen des Tagesrätsels.
+enum DailyTier {
+  simple(700, 'Einfach: Matt in 1 und einfache Schläge', 'Simple: mate in 1 and easy captures'),
+  combination(1100, 'Kombinationen über 2–3 Züge', 'Combinations over 2–3 moves'),
+  deep(1450, 'Längere Varianten vorausrechnen', 'Calculating longer lines'),
+  master(1750, 'Meisterklasse: Opfer und lange Mattführungen', 'Master class: sacrifices and long mating attacks');
+
+  const DailyTier(this.goal, this._de, this._en);
+  final int goal;
+  final String _de;
+  final String _en;
+  String get label => tx(_de, _en);
 }

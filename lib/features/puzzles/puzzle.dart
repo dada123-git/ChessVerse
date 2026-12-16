@@ -180,15 +180,15 @@ class PuzzleRun {
   PuzzleStep tryMove(ChessMove move) {
     final exp = expected;
     if (exp == null) return PuzzleStep.wrong;
-    final ok = move == exp ||
-        // Beim letzten Zug zählt jedes Matt.
-        (isLastPlayerMove && position.after(move).isCheckmate);
+    // Jedes Matt zählt, auch ein anderer als der vorgesehene Weg.
+    final mates = position.after(move).isCheckmate;
+    final ok = move == exp || mates;
     if (!ok) {
       failed = true;
       return PuzzleStep.wrong;
     }
     _apply(move);
-    if (index >= puzzle.moves.length) {
+    if (mates || index >= puzzle.moves.length) {
       solved = true;
       return PuzzleStep.solved;
     }

@@ -1,6 +1,11 @@
+import '../rating/royal_rank.dart';
+import '../storage/rating.dart';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
+
+import '../coach/coach_service.dart';
+import '../coach/coaches.dart';
 
 import '../online/online_game_page.dart' show OnlineLobbyPage;
 import '../online/online_service.dart';
@@ -15,6 +20,7 @@ import '../board/chess_position.dart';
 import '../board/game_page.dart';
 import '../engine/chess_engine.dart';
 import '../../core/l10n/strings.dart';
+import '../settings/settings_service.dart';
 
 /// Gegen wen gespielt wird.
 enum Opponent { computer, local }
@@ -45,6 +51,7 @@ class GameSetupPage extends StatefulWidget {
 class _GameSetupPageState extends State<GameSetupPage> {
   late Opponent _opponent = widget.opponent;
   int _level = 3;
+  Persona? _coach;
   _ColorChoice _color = _ColorChoice.white;
   ThinkTime _thinkTime = ThinkTime.normal;
   late bool _chess960 = widget.chess960;
@@ -56,6 +63,22 @@ class _GameSetupPageState extends State<GameSetupPage> {
   bool _showAdvanced = false;
   int _customMinutes = 10;
   int _customIncrement = 5;
+
+  // Zu zweit am Gerät (zuletzt benutzte Werte aus den Einstellungen).
+  late final _whiteName = TextEditingController(
+      text: SettingsService.instance.value.localWhiteName);
+  late final _blackName = TextEditingController(
+      text: SettingsService.instance.value.localBlackName);
+  late bool _autoRotate = SettingsService.instance.value.localAutoRotate;
+  late bool _allowUndo = SettingsService.instance.value.localAllowUndo;
+  bool _rated = true;
+
+  @override
+  void dispose() {
+    _whiteName.dispose();
+    _blackName.dispose();
+    super.dispose();
+  }
 
   /// Die beliebtesten Zeiten als große Kacheln.
   static const _mainTimes = [
@@ -81,6 +104,17 @@ class _GameSetupPageState extends State<GameSetupPage> {
       _ColorChoice.random =>
         Random().nextBool() ? PieceColor.white : PieceColor.black,
     };
+    final white = _whiteName.text.trim();
+    final black = _blackName.text.trim();
+    if (!_vsComputer) {
+      // Für das nächste Mal merken.
+      SettingsService.instance.update((x) => x.copyWith(
+            localWhiteName: white,
+            localBlackName: black,
+            localAutoRotate: _autoRotate,
+            localAllowUndo: _allowUndo,
+          ));
+    }
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => GamePage(
         computerLevel: _vsComputer ? _engineLevel : null,
@@ -88,6 +122,12 @@ class _GameSetupPageState extends State<GameSetupPage> {
         thinkTime: _thinkTime,
         timeControl: _effectiveTc,
         chess960: _chess960,
+        whiteName: _vsComputer || white.isEmpty ? null : white,
+        blackName: _vsComputer || black.isEmpty ? null : black,
+        autoRotate: !_vsComputer && _autoRotate,
+        allowUndo: _vsComputer || _allowUndo,
+        rated: !_vsComputer || _rated,
+        coach: _vsComputer ? _coach : null,
       ),
     ));
   }
@@ -113,14 +153,121 @@ class _GameSetupPageState extends State<GameSetupPage> {
                   _StepTitle(step++, tx('Wie stark ist der Computer?', 'How strong is the computer?')),
                   _LevelPicker(
                     level: _engineLevel,
-                    onChanged: (n) => setState(() => _level = n),
+                    onChanged: (n) => setState(() {
+                      _level = n;
+                      _coach = null;
+                    }),
                   ),
+                  const SizedBox(height: 12),
+                  _SmallLabel(tx('Oder gegen einen Trainer (kommentiert die Partie)',
+                      'Or against a coach (comments on the game)')),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 92,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final p in Persona.values)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 10),
+                            child: InkWell(
+                              key: Key('setup_coach_${p.name}'),
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () => setState(() {
+                                _coach = _coach == p ? null : p;
+                                if (_coach != null) _level = p.profile.level;
+                              }),
+                              child: Container(
+                                width: 84,
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: _coach == p ? AppColors.gold : AppColors.divider,
+                                      width: _coach == p ? 2 : 1),
+                                ),
+                                child: Column(children: [
+                                  CoachAvatar(p, size: 44),
+                                  const SizedBox(height: 3),
+                                  Text(p.label.split(' ').last,
+                                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                                  Text('${p.profile.elo}',
+                                      style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
+                                ]),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (_coach != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        '${_coach!.label} · ${_coach!.profile.specialty.label} · ${_coach!.profile.playStyle}',
+                        key: const Key('setup_coach_info'),
+                        style: TextStyle(color: AppColors.gold, fontSize: 12.5),
+                      ),
+                    ),
                   const SizedBox(height: 14),
                   _SmallLabel(tx('Deine Farbe', 'Your colour')),
                   const SizedBox(height: 8),
                   _ColorPicker(
                     value: _color,
                     onChanged: (c) => setState(() => _color = c),
+                  ),
+                ],
+                if (!_vsComputer) ...[
+                  const SizedBox(height: 26),
+                  _StepTitle(step++, tx('Wer spielt?', 'Who is playing?')),
+                  _NameField(
+                    fieldKey: const Key('local_white_name'),
+                    controller: _whiteName,
+                    white: true,
+                    hint: tx('Weiß', 'White'),
+                  ),
+                  const SizedBox(height: 8),
+                  _NameField(
+                    fieldKey: const Key('local_black_name'),
+                    controller: _blackName,
+                    white: false,
+                    hint: tx('Schwarz', 'Black'),
+                  ),
+                  const SizedBox(height: 10),
+                  _OptionSwitch(
+                    switchKey: const Key('local_auto_rotate'),
+                    icon: Icons.screen_rotation_alt,
+                    title: tx('Brett automatisch drehen', 'Rotate board automatically'),
+                    subtitle: tx('Nach jedem Zug sitzt die Seite am Zug unten.',
+                        'After each move the side to move sits at the bottom.'),
+                    value: _autoRotate,
+                    onChanged: (v) => setState(() => _autoRotate = v),
+                  ),
+                  const SizedBox(height: 8),
+                  _OptionSwitch(
+                    switchKey: const Key('local_allow_undo'),
+                    icon: Icons.undo,
+                    title: tx('Zurücknehmen erlauben', 'Allow take-backs'),
+                    subtitle: tx('Züge dürfen zurückgenommen werden.',
+                        'Moves may be taken back.'),
+                    value: _allowUndo,
+                    onChanged: (v) => setState(() => _allowUndo = v),
+                  ),
+                ],
+                if (_vsComputer) ...[
+                  const SizedBox(height: 14),
+                  _OptionSwitch(
+                    switchKey: const Key('computer_rated'),
+                    icon: Icons.emoji_events_outlined,
+                    title: tx('Gewertete Partie', 'Rated game'),
+                    subtitle: _rated
+                        ? tx('Zählt für deine Computer-Elo. Kein Zurücknehmen, keine Hilfen.',
+                            'Counts for your computer Elo. No take-backs, no help.')
+                        : tx('Freie Partie: Zurücknehmen erlaubt, zählt nicht für die Elo.',
+                            'Casual game: take-backs allowed, does not count for Elo.'),
+                    value: _rated,
+                    onChanged: (v) => setState(() => _rated = v),
                   ),
                 ],
                 const SizedBox(height: 26),
@@ -512,10 +659,30 @@ class _LevelPicker extends StatelessWidget {
                           style: AppText.display(22)),
                     ),
                     const SizedBox(height: 2),
+                    if (level.persona.isNotEmpty)
+                      Text(level.persona,
+                          key: const Key('level_persona'),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: AppColors.gold, fontSize: 13.5, fontStyle: FontStyle.italic)),
+                    const SizedBox(height: 2),
                     Text(level.description,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: AppColors.textMuted, fontSize: 13)),
+                    const SizedBox(height: 4),
+                    Row(
+                      key: const Key('level_elo'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        RankBadge(rank: RoyalRank.forElo(kComputerRating[n] ?? 1200), size: 16),
+                        const SizedBox(width: 6),
+                        Text(
+                          tx('ca. ${kComputerRating[n]} Elo', 'approx. ${kComputerRating[n]} Elo'),
+                          style: TextStyle(color: AppColors.gold, fontSize: 12.5, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -801,6 +968,106 @@ class _ExpandRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Eingabe eines Spielernamens (leer = „Weiß“/„Schwarz“).
+class _NameField extends StatelessWidget {
+  const _NameField({
+    required this.fieldKey,
+    required this.controller,
+    required this.white,
+    required this.hint,
+  });
+
+  final Key fieldKey;
+  final TextEditingController controller;
+  final bool white;
+  final String hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: fieldKey,
+      controller: controller,
+      maxLength: 20,
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(
+        counterText: '',
+        labelText: white
+            ? tx('Name für Weiß', 'Name for White')
+            : tx('Name für Schwarz', 'Name for Black'),
+        hintText: hint,
+        prefixIcon: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Container(
+            width: 16,
+            height: 16,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: white ? const Color(0xFFFBF7EE) : const Color(0xFF1B1A1F),
+              border: Border.all(color: AppColors.gold, width: 1.5),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Schalter mit Symbol, Titel und kurzer Erklärung.
+class _OptionSwitch extends StatelessWidget {
+  const _OptionSwitch({
+    required this.switchKey,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Key switchKey;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.gold.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.gold, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                        color: AppColors.text, fontWeight: FontWeight.w700)),
+                Text(subtitle,
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              ],
+            ),
+          ),
+          Switch(
+            key: switchKey,
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: AppColors.onGold,
+            activeTrackColor: AppColors.gold,
+          ),
+        ],
       ),
     );
   }

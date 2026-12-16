@@ -24,6 +24,9 @@ Future<List<PositionEval>?> evaluateGame(
   int msPerPosition = 250,
   void Function(int done, int total)? onProgress,
   bool Function()? isCancelled,
+  PositionEval? Function(ChessPosition p)? cached,
+  void Function(ChessPosition p, PositionEval e)? onEval,
+  void Function(List<PositionEval> sofar)? onPartial,
 }) async {
   final positions = game.positions;
   final outcome = game.outcome;
@@ -43,6 +46,9 @@ Future<List<PositionEval>?> evaluateGame(
         p.isInsufficientMaterial ||
         (last && outcome != null && outcome.winner == null)) {
       evals.add(const PositionEval(0, null));
+    } else if (cached?.call(p) case final hit?) {
+      // Gleiche Stellung schon bewertet: nicht neu rechnen.
+      evals.add(hit);
     } else {
       final r = await runner.findMove(
         p,
@@ -52,19 +58,56 @@ Future<List<PositionEval>?> evaluateGame(
       );
       if (r == null) return null;
       final s = p.sideToMove == PieceColor.white ? r.score : -r.score;
-      evals.add(PositionEval(s, r.move.uci, depth: r.depth));
+      final e = PositionEval(s, r.move.uci, depth: r.depth);
+      evals.add(e);
+      onEval?.call(p, e);
     }
+    onPartial?.call(evals);
     onProgress?.call(i + 1, positions.length);
   }
   return evals;
 }
 
 class _Job {
-  _Job(this.id, this.game, this.ms, this.persist);
+  _Job(this.id, this.game, this.ms, this.persist, {this.deep = false, this.deepAfter = false});
   final String id;
   final ChessGame game;
   final int ms;
   final bool persist;
+
+  /// Gründlicher Durchgang (ersetzt eine schnelle Analyse).
+  final bool deep;
+
+  /// Nach dem schnellen Durchgang automatisch gründlich nachrechnen.
+  final bool deepAfter;
+}
+
+/// Schnelle oder gründliche Analyse (Rechenzeit je Stellung).
+enum AnalysisMode {
+  quick(150),
+  deep(700);
+
+  const AnalysisMode(this.msPerPosition);
+  final int msPerPosition;
+}
+
+/// Stand einer laufenden Analyse.
+class AnalysisProgress {
+  AnalysisProgress(this.total, {this.deep = false}) : started = DateTime.now();
+  final int total;
+  final bool deep;
+  final DateTime started;
+  int done = 0;
+  bool waiting = true;
+
+  double get value => total == 0 ? 0 : done / total;
+
+  /// Geschätzte Restzeit (null, solange noch nichts fertig ist).
+  Duration? get eta {
+    if (done == 0 || waiting) return null;
+    final ms = DateTime.now().difference(started).inMilliseconds;
+    return Duration(milliseconds: (ms / done * (total - done)).round());
+  }
 }
 
 class AnalysisService extends ChangeNotifier {
@@ -84,7 +127,16 @@ class AnalysisService extends ChangeNotifier {
   final Map<String, List<PositionEval>> _evals = {};
   final List<String> _order = []; // neueste zuerst
   final Queue<_Job> _queue = Queue();
-  final Map<String, double> _progress = {};
+  final Map<String, AnalysisProgress> _progress = {};
+  final Map<String, List<PositionEval>> _partial = {};
+  final Set<String> _deep = {};
+
+  /// Bewertete Stellungen (FEN ohne Zugzähler -> Bewertung, Rechenzeit),
+  /// damit gleiche Stellungen nie doppelt gerechnet werden.
+  final LinkedHashMap<String, (PositionEval, int)> _posCache = LinkedHashMap();
+  static const keyPositionCache = 'chessverse.analysis.cache.v1';
+  static const maxCached = 4000;
+  bool _cacheDirty = false;
   EngineRunner? _runner;
   bool _busy = false;
   String? _running;
@@ -102,9 +154,22 @@ class AnalysisService extends ChangeNotifier {
             PositionEval.fromJson((x as List).cast<Object?>()),
         ];
         _order.add(id);
+        if (m['deep'] == true) _deep.add(id);
       }
     } catch (e) {
       debugPrint('Analysen nicht lesbar: $e');
+    }
+    try {
+      final raw = await _store.read(keyPositionCache);
+      if (raw != null) {
+        final m = (jsonDecode(raw) as Map).cast<String, Object?>();
+        for (final e in m.entries) {
+          final l = (e.value as List).cast<Object?>();
+          _posCache[e.key] = (PositionEval.fromJson(l.sublist(1)), l[0] as int);
+        }
+      }
+    } catch (e) {
+      debugPrint('Stellungs-Speicher nicht lesbar: $e');
     }
     // Bonus für schon analysierte Partien nachtragen (ab Version 0.13.0).
     for (final r in AppData.instance.history) {
@@ -127,7 +192,7 @@ class AnalysisService extends ChangeNotifier {
       if (s.moves.isEmpty) return;
       await AppData.instance.setBonus(
         id,
-        bonusFor(accuracy: s.accuracy, bestMoves: s.count(MoveClass.best)),
+        bonusFor(accuracy: s.accuracy, bestMoves: s.moves.where((m) => m.moveClass.isTop).length),
       );
     } catch (e) {
       debugPrint('Bonus nicht berechnet: $e');
@@ -143,9 +208,16 @@ class AnalysisService extends ChangeNotifier {
             {
               'id': id,
               'evals': [for (final e in _evals[id]!) e.toJson()],
+              if (_deep.contains(id)) 'deep': true,
             },
         ]),
       );
+      if (_cacheDirty) {
+        _cacheDirty = false;
+        await _store.write(keyPositionCache, jsonEncode({
+          for (final e in _posCache.entries) e.key: [e.value.$2, ...e.value.$1.toJson()],
+        }));
+      }
     } catch (e) {
       debugPrint('Analysen nicht gespeichert: $e');
     }
@@ -157,7 +229,48 @@ class AnalysisService extends ChangeNotifier {
   bool get isBusy => _busy || _queue.isNotEmpty;
 
   /// Fortschritt 0–1, solange die Analyse läuft oder wartet; sonst null.
-  double? progress(String id) => _progress[id];
+  double? progress(String id) => _progress[id]?.value;
+
+  /// Genauer Stand (Züge fertig/gesamt, Restzeit); null = läuft nicht.
+  AnalysisProgress? progressOf(String id) => _progress[id];
+
+  @visibleForTesting
+  int get cachedPositions => _posCache.length;
+
+  /// Wurde gründlich analysiert?
+  bool isDeep(String id) => _deep.contains(id);
+
+  /// Zwischenergebnis während der Analyse (erste Züge schon bewertet).
+  GameAnalysis? partialAnalysis(String id, ChessGame game) {
+    final e = _partial[id];
+    if (e == null || e.length < 2) return null;
+    final n = e.length - 1; // bewertete Züge
+    final sub = ChessGame(game.positions.first);
+    for (final m in game.moves.take(n)) {
+      sub.play(m.move.from, m.move.to, promotion: m.move.promotion);
+    }
+    return GameAnalysis.fromEvals(sub, e);
+  }
+
+  static String _cacheKey(ChessPosition p) {
+    final f = p.toFen().split(' ');
+    return f.take(4).join(' ');
+  }
+
+  PositionEval? _lookup(ChessPosition p, int ms) {
+    final hit = _posCache[_cacheKey(p)];
+    return hit != null && hit.$2 >= ms ? hit.$1 : null;
+  }
+
+  void _remember(ChessPosition p, PositionEval e, int ms) {
+    final k = _cacheKey(p);
+    _posCache.remove(k);
+    _posCache[k] = (e, ms);
+    while (_posCache.length > maxCached) {
+      _posCache.remove(_posCache.keys.first);
+    }
+    _cacheDirty = true;
+  }
 
   /// Fertige Analyse (oder null, wenn noch nicht analysiert).
   GameAnalysis? analysisFor(String id, ChessGame game) {
@@ -188,6 +301,7 @@ class AnalysisService extends ChangeNotifier {
         record.moves,
         chess960: record.settings.chess960,
       ),
+      deepAfter: true,
     );
   }
 
@@ -196,12 +310,17 @@ class AnalysisService extends ChangeNotifier {
   void request(
     String id,
     ChessGame game, {
-    int msPerPosition = 250,
+    int? msPerPosition,
     bool persist = true,
+    AnalysisMode mode = AnalysisMode.quick,
+    bool deepAfter = false,
   }) {
-    if (_evals.containsKey(id) || _progress.containsKey(id)) return;
-    _progress[id] = 0;
-    _queue.add(_Job(id, game, msPerPosition, persist));
+    final deep = mode == AnalysisMode.deep;
+    if (_progress.containsKey(id)) return;
+    if (_evals.containsKey(id) && (!deep || _deep.contains(id))) return;
+    _progress[id] = AnalysisProgress(game.positions.length, deep: deep);
+    _queue.add(_Job(id, game, msPerPosition ?? mode.msPerPosition, persist,
+        deep: deep, deepAfter: deepAfter && !deep));
     notifyListeners();
     _pump();
   }
@@ -219,6 +338,7 @@ class AnalysisService extends ChangeNotifier {
     while (_queue.isNotEmpty) {
       final job = _queue.removeFirst();
       _running = job.id;
+      _progress[job.id]?.waiting = false;
       final runner = _runner ??= EngineRunner();
       List<PositionEval>? evals;
       try {
@@ -227,9 +347,16 @@ class AnalysisService extends ChangeNotifier {
           runner,
           msPerPosition: job.ms,
           isCancelled: () => !_progress.containsKey(job.id),
+          cached: (p) => _lookup(p, job.ms),
+          onEval: (p, e) => _remember(p, e, job.ms),
+          onPartial: (sofar) {
+            // Schnell-Durchgang: Ergebnisse schon während der Rechnung zeigen.
+            if (!_evals.containsKey(job.id)) _partial[job.id] = List.of(sofar);
+          },
           onProgress: (done, total) {
-            if (_progress.containsKey(job.id)) {
-              _progress[job.id] = done / total;
+            final pr = _progress[job.id];
+            if (pr != null) {
+              pr.done = done;
               notifyListeners();
             }
           },
@@ -239,8 +366,10 @@ class AnalysisService extends ChangeNotifier {
       }
       _running = null;
       _progress.remove(job.id);
+      _partial.remove(job.id);
       if (evals != null) {
         _evals[job.id] = evals;
+        if (job.deep) _deep.add(job.id);
         if (job.persist) {
           _order.remove(job.id);
           _order.insert(0, job.id);
@@ -250,6 +379,14 @@ class AnalysisService extends ChangeNotifier {
           await _save();
         }
         await _applyBonus(job.id);
+        if (job.deepAfter) {
+          // Danach in Ruhe gründlich nachrechnen (ersetzt das Ergebnis).
+          _progress[job.id] = AnalysisProgress(job.game.positions.length, deep: true);
+          _queue.add(_Job(job.id, job.game, AnalysisMode.deep.msPerPosition,
+              job.persist, deep: true));
+        }
+      } else if (_cacheDirty) {
+        await _save();
       }
       notifyListeners();
     }

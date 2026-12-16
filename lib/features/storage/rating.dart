@@ -16,17 +16,26 @@ import 'dart:math';
 
 const int kStartRating = 1200;
 
-/// Geschätzte Spielstärke der Computer-Stufen 1–9.
+/// Spielstärke der Computer-Stufen 1–9 (kalibriert in 0.69).
+///
+/// Messung: Selbstspiel benachbarter Stufen, je 24 Partien aus 12 Eröffnungen
+/// mit Farbwechsel (test_tour/calibrate.dart). Ergebnis: Stufen 1–5 liegen
+/// sehr weit auseinander (Stufe 2 schlägt 1 mit 22,5/24, 3–5 gewinnen fast
+/// alles), 5 gegen 6 nur ca. 75 Punkte, 6 gegen 7 ca. 210 Punkte.
+/// Selbstspiel übertreibt Abstände gegenüber Menschen etwa um das Doppelte,
+/// darum gestaucht. Anker: Stufe 1 (fast die Hälfte Zufallszüge) = 300.
+/// Stufen 8/9 unterscheiden sich nur in der Bedenkzeit (+ ca. 100 je
+/// Verdopplung). Es bleibt eine Schätzung, nicht gegen Menschen gemessen.
 const Map<int, int> kComputerRating = {
-  1: 400,
+  1: 300,
   2: 600,
-  3: 800,
-  4: 1000,
-  5: 1200,
-  6: 1400,
-  7: 1650,
-  8: 1900,
-  9: 2100,
+  3: 900,
+  4: 1200,
+  5: 1450,
+  6: 1550,
+  7: 1750,
+  8: 1850,
+  9: 1950,
 };
 
 /// Neue Wertung nach einer Partie. [score] = 1 Sieg, 0.5 Remis, 0 Niederlage.

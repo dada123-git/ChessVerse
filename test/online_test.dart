@@ -97,8 +97,8 @@ void main() {
 
     final done = await b.resign(g.id);
     expect(done.result, '1-0');
-    expect((await a.myProfile()).rating, 1216);
-    expect((await b.myProfile()).rating, 1184);
+    expect((await a.myProfile()).rating, 1362);
+    expect((await b.myProfile()).rating, 1038);
     expect((await a.myProfile()).gamesPlayed, 1);
   });
 
@@ -1110,7 +1110,8 @@ void main() {
     await play(b, a, 'draw');
     await play(b, a, 'white');
     final w = await a.weeklyRanking();
-    expect(w.map((e) => e.player.name), ['Anna', 'Ben']);
+    // Gleich viele Punkte und Siege: Reihenfolge nach Wertung (Glicko).
+    expect(w.map((e) => e.player.name).toSet(), {'Anna', 'Ben'});
     expect(w.first.points, 3); // Sieg 2 + Remis 1
     expect(w.first.games, 3);
     expect(w.last.points, 3);
@@ -1284,10 +1285,10 @@ void main() {
 
     await play(a, b, 'w'); // Anna gewinnt mit Weiß
     final first = server.games.values.single;
-    expect(first.whiteRating, 1216);
-    expect(first.whiteChange, 16);
-    expect(first.blackRating, 1184);
-    expect(first.ratingChangeFor(b.userId!), -16);
+    expect(first.whiteRating, 1362);
+    expect(first.whiteChange, 162);
+    expect(first.blackRating, 1038);
+    expect(first.ratingChangeFor(b.userId!), -162);
     expect(first.endedAt, isNotNull);
     await play(b, a, 'bl'); // Anna gewinnt mit Schwarz
     await play(a, c, 'draw');
@@ -1306,7 +1307,7 @@ void main() {
     expect(st.vs[b.userId]!.wins, 3);
     expect(st.vs[c.userId]!.short, '0 S · 1 R · 1 N');
     expect(st.ratings.length, 5);
-    expect(st.ratings.first, 1216);
+    expect(st.ratings.first, 1362);
     expect(st.ratings.last, (await a.myProfile()).rating);
     expect(st.bestStreak, 2);
     expect(st.currentStreak, 1);
