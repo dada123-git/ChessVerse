@@ -3,6 +3,6 @@ class AppInfo {
   AppInfo._();
 
   static const String name = 'ChessVerse';
-  static const String version = 'Alpha 0.80.1';
+  static const String version = 'Alpha 0.81.0';
   static const String phase = 'Shop';
 }

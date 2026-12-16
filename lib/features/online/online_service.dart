@@ -89,4 +89,14 @@ class OnlineService extends ChangeNotifier {
         bio: bio, favoriteOpening: favoriteOpening);
     await refreshMe();
   }
+
+  /// Online-Konto löschen. Lokale Daten (Partien, Fortschritt) bleiben.
+  /// Danach ist die App offline, bis man sich neu verbindet.
+  Future<void> deleteAccount() async {
+    await api.deleteAccount();
+    _api = null;
+    me = null;
+    _state = OnlineState.idle;
+    notifyListeners();
+  }
 }

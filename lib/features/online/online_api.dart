@@ -993,6 +993,9 @@ abstract class OnlineApi {
   /// Leer, solange er noch keine gewertete Partie hatte.
   Future<List<SpeedRating>> playerRatings(String playerId);
 
+  /// Eigenes Online-Konto endgültig löschen (018) und abmelden.
+  Future<void> deleteAccount();
+
   /// Remis anbieten (gilt bis zum nächsten Zug).
   Future<OnlineGame> offerDraw(String id);
 
@@ -1725,6 +1728,17 @@ class FakeOnlineApi implements OnlineApi {
           (_isFriend(g.whiteId) || _isFriend(g.blackId)))
         g,
   ];
+
+  @override
+  Future<void> deleteAccount() async {
+    final me = _uid;
+    await leaveClan();
+    server.friendships.removeWhere((_, f) => f.a == me || f.b == me);
+    server.ratings.removeWhere((k, _) => k.startsWith('$me|'));
+    server.puzzleScores.remove(me);
+    server.profiles.remove(me);
+    _me = null;
+  }
 
   @override
   Future<List<SpeedRating>> playerRatings(String playerId) async => [

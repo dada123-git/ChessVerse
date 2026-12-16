@@ -1,6 +1,8 @@
-# ChessVerse – Alpha 0.80.1
+# ChessVerse – Alpha 0.81.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
+
+
 
 
 
@@ -496,3 +498,4 @@ flutter test
 | Alpha 0.79.0 | Nächstes Update | Abschluss: Gesamttest und Dokumentation |
 | Alpha 0.80.0 | Shop | Shop mit Premium, Designpaketen, Unterstützung (Testmodus) |
 | Alpha 0.80.1 | Shop | Shop in der unteren Hauptleiste |
+| Alpha 0.81.0 | Shop | Online-Konto löschen |

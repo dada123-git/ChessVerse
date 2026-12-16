@@ -319,6 +319,17 @@ class SupabaseOnlineApi implements OnlineApi {
   );
 
   @override
+  Future<void> deleteAccount() => _guard(() async {
+    await _client.rpc('delete_my_account');
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      // Konto ist schon weg, lokale Abmeldung reicht.
+    }
+    await _store.remove(keySession);
+  });
+
+  @override
   Future<void> leaveClan() => _guard(() async {
     await _client.rpc('leave_clan');
   });

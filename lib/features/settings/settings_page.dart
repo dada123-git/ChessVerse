@@ -15,6 +15,7 @@ import 'app_settings.dart';
 import 'settings_service.dart';
 import 'settings_widgets.dart';
 import 'backup_section.dart';
+import 'account_section.dart';
 
 /// Einstellungen: Spiel, Sound, Sprache, Barrierefreiheit, Lizenzen.
 /// Jede Änderung wird sofort gespeichert.
@@ -239,6 +240,7 @@ class SettingsPage extends StatelessWidget {
                 ],
               ),
               const BackupSection(),
+              const AccountSection(),
               SettingsSection(
                 title: tr.about,
                 icon: Icons.info_outline,

@@ -2,6 +2,10 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Alpha 0.81.0 – 16.12.2026
+- Einstellungen → Online-Konto: Knopf „Online-Konto löschen“ mit Sicherheitsfrage (Pflicht für Google Play). Lokale Partien und Fortschritt bleiben.
+- supabase/018_delete_account.sql: delete_my_account() löscht Konto, Profil, Freunde, Nachrichten, Wertungen; Clan-Anführung geht weiter; Partien bleiben für Gegner.
+
 ## Alpha 0.80.1 – 16.12.2026
 - Shop ist jetzt ein eigener Bereich in der unteren Hauptleiste (statt im Profil-Menü).
 
