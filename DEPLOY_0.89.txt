@@ -1,0 +1,12 @@
+Alpha 0.89.0 – geänderte/neue Dateien (von /mnt/project-files/chessverse nach C:\dev\ChessVerse):
+pubspec.yaml
+CHANGELOG.md
+lib/main.dart
+test/updates_089_test.dart
+lib/core/app_info.dart
+lib/features/learn/learn_page.dart
+lib/features/flashcards/flashcards_page.dart
+lib/features/flashcards/flashcards.dart
+lib/features/board/game_page.dart
+lib/features/coach/coach_analyst.dart
+lib/features/library/openings_page.dart

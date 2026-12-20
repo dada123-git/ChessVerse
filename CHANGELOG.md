@@ -1,6 +1,123 @@
 # Changelog – ChessVerse
 
+© 2026 David Erdtmann. Alle Rechte vorbehalten. Entwickelt von David Erdtmann.
+
 Alle wichtigen Änderungen, neueste zuerst.
+
+## Alpha 0.89.0 – 19.12.2026
+
+Drei Neuerungen: sanftes Drehen zu zweit, Coach mit Pfeilen und Gewinnchance, Eröffnungs-Karteikarten.
+
+### Zu zweit am Gerät: Brett dreht sich sanft
+- „Brett automatisch drehen“ gab es schon (an ab Werk). Neu: Nach dem Zug bleibt das Brett kurz stehen (ca. 0,35 s), damit man den Zug sieht. Dann blendet es weich aus, dreht sich zur Seite am Zug und blendet wieder ein. Vorher sprang es sofort um.
+- Der Knopf „Drehen“ dreht weiterhin sofort.
+
+### Coach: Pfeile und Gewinnchance (wie bei großen Schachseiten)
+- Nach einer Ungenauigkeit oder einem Fehler zeigt ein grüner Pfeil auf dem Brett den besseren Zug. Bei Fehlern und groben Fehlern zeigt ein roter Pfeil die gefährliche Antwort des Coaches.
+- Neuer Punkt „Gewinnchance“: z. B. „Vor deinem Zug etwa 52 %, jetzt etwa 5 %“. So sieht man in einer Zahl, wie viel ein Zug gekostet hat. Bei guten Zügen: „Deine Gewinnchance: etwa 60 %.“
+- Neuer Punkt „Pfeile“ erklärt die Farben. Die Sprachausgabe liest ihn nicht vor.
+
+### Eröffnungs-Karteikarten (Idee 3)
+- Neu unter Lernen → Eröffnungs-Karteikarten und im Eröffnungslexikon („Als Karteikarte üben“).
+- Eröffnungen lernen wie Vokabeln: Du spielst die Züge deiner Seite, die Gegenseite zieht von selbst. Falscher Zug: Der Coach sagt in Klartext, was richtig ist („Bauer von e2 nach e4“), ein grüner Pfeil zeigt ihn, du spielst ihn nach. „Weiß ich nicht – zeigen“ hilft sofort.
+- 5 Fächer: Fach 1 heute, Fach 2 morgen, Fach 3 in 3 Tagen, Fach 4 in 7 Tagen, Fach 5 in 14 Tagen. Gewusst = ein Fach weiter, Fehler = zurück in Fach 1 und in derselben Übung noch einmal.
+- Pro Übung alle fälligen Karten und höchstens 3 neue. Anfänger-Eröffnungen kommen zuerst. Eigene Zugfolgen aus dem Repertoire werden automatisch zu Karten.
+- Gratis, gespeichert nur auf dem Gerät. Neue Dateien: lib/features/flashcards/*, test/updates_089_test.dart.
+
+## Alpha 0.88.0 – 19.12.2026
+
+Partieende mit Moment zum Hinschauen.
+
+- Nach Matt, Patt oder Remis durch einen Zug bleibt das Brett 3,5 Sekunden stehen: Der letzte Zug ist markiert, bei Matt leuchtet der mattgesetzte König rot. Unten steht z. B. „Schachmatt · Tippen für das Ergebnis“ – antippen überspringt die Pause. Erst danach kommt das Ergebnis-Fenster. Gilt für alle Partien.
+- Neue Sounds zum Partieende (selbst erzeugt, CC0): Sieg (aufsteigender Akkord), Niederlage (absteigende Töne), Remis.
+
+## Alpha 0.87.1 – 19.12.2026
+
+- Coach-Fehler behoben: Bei „Entwickle deine Figuren“ stand nur eine Gesamtzahl („Noch 4 Springer und Läufer …“), das ließ sich leicht falsch verstehen. Jetzt werden beide Figurenarten getrennt gezählt und mit Feldern genannt, z. B. „Noch auf dem Startfeld: 1 Springer (g1) und 2 Läufer (c1, f1).“ Mit Test.
+
+## Alpha 0.87.0 – 19.12.2026
+
+Coach Runde 3: verständlicher.
+
+- Züge stehen im Coach jetzt in Klartext: „Springer von b1 nach c3“, „Läufer von c8 schlägt die Dame auf g4“, „kurze Rochade“ statt Kurzschrift wie „Sc3“.
+- Jede Bewertung wird erklärt: „Ich stehe klar besser – so, als hätte ich 2 Bauern mehr“, dazu, wie viel dein Zug gekostet hat.
+- Neuer Punkt „Was heißt das?“: erklärt das Symbol am Feld (Stern, Daumen, Ausrufezeichen, Fragezeichen, Kreuz).
+- Stellungsbalken im Lernbereich: zeigt auf einen Blick, wer besser steht.
+
+## Alpha 0.86.0 – 19.12.2026
+
+Flüssiger spielen, ehrliche Coach-Stärke, keine Elo gegen den Computer – dazu Königsbriefe und Schatzkammer.
+
+### Ruckeln behoben
+- Mit Schachuhr hat die App die ganze Seite 10× pro Sekunde neu aufgebaut. Jetzt nur noch, wenn sich die angezeigte Zeit ändert (meist 1× pro Sekunde). Gemessen im Browser: Rechenlast während einer Uhr-Partie von ca. 88 % auf ca. 12 %.
+- „Computer denkt nach“ und „Ich schaue mir deinen Zug an“ zeigen jetzt ruhige Punkte statt eines Lade-Kreises, der die Seite 60× pro Sekunde neu zeichnet. Gegen den Coach sank die Rechenlast beim Warten von ca. 90 % auf ca. 30 %.
+- Das Brett hat eine eigene Zeichenebene und wird nicht mehr bei jeder Änderung daneben mitgezeichnet.
+- Tipp: Die App am PC mit `--release` starten (siehe README), das ist im Browser deutlich schneller als der Entwicklermodus.
+
+### Coach-Stärke stimmt überall
+- Vorher bei Großmeister Henrik drei verschiedene Zahlen: 2350 (Profil), 1850 · Royal Emerald (Schild im Spiel) und 2000 (gewählte Stufe). Jetzt steht überall die gewählte Stärke, z. B. „2000 Elo · Royal Diamond“.
+- Coaches starten mit einer wählbaren Stufe (Henrik 2350 → 2000, Amara 2050 → 2000). Coach-Karten zeigen „Spielt 100–2000 Elo“.
+- Stufe 2000 spielt jetzt wirklich mit der stärksten Computerstufe (vorher nur Stufe 8).
+
+### Keine Elo gegen den Computer
+- Partien gegen Computer und Coaches zählen nie für die Elo (wie bei großen Schachseiten). Elo gibt es nur noch online.
+- Der Schalter „Gewertete Partie“ ist weg. Zurücknehmen ist gegen den Computer immer erlaubt, Coach-Partien sind immer Trainingspartien.
+- „Computer-Elo“ wird nicht mehr angezeigt (Spielen-Seite, Profil, Statistik, Ränge, Banner, Startseite). Alte Werte bleiben gespeichert, freigeschaltete Belohnungen bleiben.
+- „Coach besiegt“ zählt nur, wenn du ohne Zurücknehmen, Korrektur und Hinweise gewinnst.
+
+### Königsbriefe & Schatzkammer
+
+Zwei neue Funktionen, die es so in kaum einer Schach-App gibt.
+
+- **Königsbriefe (Revanche):** Hat dich ein Computergegner besiegt, kommt auf der Startseite ein versiegelter Brief an. Siegel antippen, Brief lesen, „Revanche annehmen“ startet die Partie mit denselben Einstellungen. Gewinnst du danach gegen dieselbe Stufe, zählt das als gelungene Revanche (Ehrenhalle). Briefe zu Niederlagen älter als 21 Tage verfallen, höchstens 3 offene Briefe. Trainerpartien und Spiele zu zweit zählen nicht. Zu finden auch unter Spielen → Königsbriefe.
+- **Schatzkammer der Glanzzüge:** Sammelt deine besten Züge aus allen Partien: Diamant (brillanter Zug), Goldmünze (hervorragender Zug), Rubin (dein Mattzug, auch ohne Analyse). Jeder Glanzzug ist eine Bildkarte im Royal-Design. „Als Bild teilen“ öffnet auf dem Handy das Teilen-Menü (WhatsApp, Instagram …), am PC wird das Bild heruntergeladen. Zu finden unter Lernen → Schatzkammer und auf der Startseite.
+- Neue Dateien: lib/features/rivals/*, lib/features/treasury/*, test/koenigsbriefe_schatzkammer_test.dart. Kleine Ergänzungen in main.dart, home_page.dart, learn_page.dart, play_page.dart.
+
+## Alpha 0.85.0 – 19.12.2026
+
+Coach wie ein echter Trainer (Runde 2).
+
+- Jeder deiner Züge wird klar eingeordnet und angesagt: „Bester Zug!“, „Guter Zug“, „Ungenauigkeit – besser wäre …“, „Das war ein Fehler! Besser wäre …“, „Grober Fehler!“. Dazu ein farbiges Symbol am Zielfeld auf dem Brett.
+- Nach jedem Coach-Zug sagt der Coach an, was er gespielt hat und was du jetzt tun solltest („Jetzt du: …“, z. B. bedrohte Figur retten, Figuren entwickeln, Rochade, taktische Chance suchen).
+- „Zug korrigieren“ erscheint jetzt schon bei jedem Fehler, nicht nur bei groben Fehlern.
+- Die Stimme liest Bewertung, Gefahr und bessere Alternative vor. Die Ansage nach dem Coach-Zug wird angehängt und schneidet nichts mehr ab.
+- Der Knopf im Trainerbereich startet jetzt eine Trainingspartie mit allen Hilfen (vorher eine gewertete Partie ohne Hilfen, deshalb blieb der Coach dort stumm).
+
+## Alpha 0.84.0 – 18.12.2026
+
+Handy-Brett größer.
+
+- Hochformat (Handy): Das Brett nutzt jetzt fast die volle Bildschirmbreite (nur 2 px Rand je Seite statt 4). Vorher wurde es auf vielen Handys durch die Höhe kleiner gerechnet, weil Knöpfe und Zugverlauf mit eingeplant waren. Jetzt bleiben nur Status und beide Spielerzeilen fest sichtbar, Knöpfe und Zugverlauf darunter lassen sich bei Bedarf scrollen.
+- Gilt für Partien, Coach, Lernen, Rätsel und Online-Partien. Goldrahmen um das Brett auf dem Handy etwas schmaler.
+- PC und Querformat unverändert.
+
+## Alpha 0.83.0 – 17.12.2026
+
+Merkzettel-Update (ohne Coach, Punkt 4 „adaptive Rätsel“ bewusst später).
+
+- Zu zweit am Gerät: neuer **Tischmodus**. Das Handy liegt zwischen zwei gegenüber sitzenden Spielern, nur die Figuren der oberen Seite werden um 180° gedreht. Brett, Koordinaten und Felder bleiben unverändert. Schaltbar beim Start und während der Partie (schließt „Brett automatisch drehen“ aus).
+- Computer-Stufen: letzte Bezeichnungen wie „Vereinsspieler“ oder „Experte“ entfernt. Stufen und Coach-Stärken heißen jetzt nach Elo und Royal-Rang (z. B. „1200 Elo · Royal Silver“).
+- Rätsel: Erklärungsfeld (am PC neben dem Brett, am Handy nach dem Lösen). Lösung Schritt für Schritt mit Begründung, Antworten des Gegners, Ergebnis; bei falschen Zügen sofort der Grund (ohne die Lösung zu verraten); „Warum nicht …?“ für eigene Fehlversuche und naheliegende Alternativen; taktische Motive (Gabel, Fesselung, Spieß, Abzug, Doppelschach, Matt-Bilder) erklärt.
+- Partienanalyse: Fehler eindeutig zugeordnet. Namen und Farbe bei jedem Fehler, getrennte Fehlerzahlen je Spieler, „Dein Fehler“ / „Fehler des Gegners – Chance für dich“, eigener Abschnitt für die Fehler des Gegners. Lokale Partien zeigen die eingegebenen Namen.
+- Bewertungsgraph: Punkte anklickbar (Fehler „rasten ein“), Sprung aktualisiert Brett, Zugliste, Bewertung und Erklärung. Fehler nach Schwere markiert (eigene gefüllt, Gegner als Ring), Legende und Zeile mit Zug, Spieler, Einstufung und Bewertung.
+- Analyse schneller: erst ein schneller Blick (ca. 3× schneller als bisher), dann schrittweise genauer (Stufe 1–3). Jede Stufe kann abgebrochen werden, das bisherige Ergebnis bleibt.
+
+## Alpha 0.82.0 – 17.12.2026
+
+Coach-Update.
+
+- Spielen: „Computer“ und „Coach“ sind jetzt getrennte Gegner. Der Computer hat keine Personennamen mehr, sondern Rangbezeichnungen mit Elo (Anfänger 300 … Meisteranwärter 1950).
+- Coach: jeder Trainer auf 9 Elo-Stufen spielbar (100–2000), Auswahl vor jeder Partie (wird gemerkt). Persönlichkeit bleibt, Spielstärke passt sich an.
+- Neue Einsteiger-Coaches: Emma (100–300) und Sophie (500–700); Leo jetzt 300–500.
+- Live-Kommentare auf Basis der Engine-Bewertung: Was hat dein Zug bewirkt, welche Gefahr entsteht (z. B. „Ich kann jetzt deine Dame auf g4 schlagen“), welcher Zug wäre besser und warum, Strategie-Hinweise (frühe Dame, Königssicherheit, Doppelbauern, Springer am Rand).
+- Der Coach erklärt seine eigenen Züge (Entwicklung, Rochade, Angriff, Gabel, Schach).
+- Hinweise in 4 Stufen: kleiner Tipp, Figur markieren, konkreter Zug mit Pfeil, Lösung.
+- Bei Fehlern: „Überdenke deinen Zug!“ mit Zug korrigieren / Hinweis / Weiterspielen (nur in ungewerteten Trainingspartien).
+- Lernbereich neben dem Brett (PC) bzw. unter dem Brett (Handy) mit farbigen Stichpunkten, Stimme an/aus, Lautstärke, Überspringen.
+- Persönliches Lernen: Der Coach merkt sich wiederkehrende Schwächen und nennt deinen Lernfokus.
+- Sprachausgabe: zuverlässiger in Chrome (Ansagen gingen nach „Abbrechen“ verloren, lange Texte brachen ab), eigene Stimme je Coach, sofern der Browser mehrere hat.
+- Gewertete Coach-Partien: keine Hinweise, keine Bewertung von Zügen.
+- Engine im Hintergrund rechnet jetzt auch Trainer-Stufen exakt (Worker neu erzeugt).
 
 ## Alpha 0.81.0 – 16.12.2026
 - Einstellungen → Online-Konto: Knopf „Online-Konto löschen“ mit Sicherheitsfrage (Pflicht für Google Play). Lokale Partien und Fortschritt bleiben.

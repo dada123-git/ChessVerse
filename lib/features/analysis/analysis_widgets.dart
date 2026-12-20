@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/l10n/strings.dart';
+import '../board/chess_position.dart';
 import 'game_analysis.dart';
 
 /// Farbe je Zug-Einstufung.
@@ -27,7 +29,15 @@ class EvalGraph extends StatelessWidget {
     required this.selectedPly,
     required this.onSelect,
     this.height = 120,
+    this.focus,
+    this.legend = true,
   });
+
+  /// Seite des Spielers: dessen Fehler gefüllt, die des Gegners als Ring.
+  final PieceColor? focus;
+
+  /// Legende unter dem Graphen.
+  final bool legend;
 
   final List<PositionEval> evals;
   final List<MoveAnalysis> moves;
@@ -41,23 +51,80 @@ class EvalGraph extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        void pick(double dx) {
-          if (evals.length < 2) return;
-          final i = (dx / c.maxWidth * (evals.length - 1)).round();
-          onSelect(i.clamp(0, evals.length - 1));
+        final n = evals.length;
+        double xOf(int i) => n < 2 ? c.maxWidth / 2 : i * c.maxWidth / (n - 1);
+
+        /// Nächster Datenpunkt; markierte Fehler „ziehen“ den Klick an,
+        /// damit man sie auch bei langen Partien genau trifft.
+        int nearest(Offset pos, {bool snap = true}) {
+          var i = (pos.dx / c.maxWidth * (n - 1)).round().clamp(0, n - 1);
+          if (snap) {
+            double best = 14;
+            for (final m in moves) {
+              if (!m.moveClass.isError) continue;
+              final k = m.ply + 1;
+              if (k >= n) continue;
+              final d = (xOf(k) - pos.dx).abs();
+              if (d < best) {
+                best = d;
+                i = k;
+              }
+            }
+          }
+          return i;
         }
 
-        return GestureDetector(
-          key: const Key('eval_graph'),
-          onTapDown: (d) => pick(d.localPosition.dx),
-          onHorizontalDragUpdate: (d) => pick(d.localPosition.dx),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: CustomPaint(
-              size: Size(c.maxWidth, height),
-              painter: _EvalPainter(evals, moves, selectedPly),
+        final graph = MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            key: const Key('eval_graph'),
+            onTapDown: (d) {
+              if (n >= 2) onSelect(nearest(d.localPosition));
+            },
+            onHorizontalDragUpdate: (d) {
+              if (n >= 2) onSelect(nearest(d.localPosition, snap: false));
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: CustomPaint(
+                size: Size(c.maxWidth, height),
+                painter: _EvalPainter(evals, moves, selectedPly, focus),
+              ),
             ),
           ),
+        );
+        if (!legend) return graph;
+        Widget dot(MoveClass mc, double r) => Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: r * 2,
+                height: r * 2,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: moveClassColor(mc)),
+              ),
+              const SizedBox(width: 4),
+              Text(mc.label, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+            ]);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            graph,
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                dot(MoveClass.inaccuracy, 3.5),
+                dot(MoveClass.mistake, 4.5),
+                dot(MoveClass.blunder, 5.5),
+                if (focus != null)
+                  Text(tx('Gefüllt = deine Fehler, Ring = Gegner',
+                          'Filled = your mistakes, ring = opponent'),
+                      style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                Text(tx('Tippe auf einen Punkt, um zur Stellung zu springen.',
+                        'Tap a point to jump to that position.'),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+              ],
+            ),
+          ],
         );
       },
     );
@@ -65,7 +132,9 @@ class EvalGraph extends StatelessWidget {
 }
 
 class _EvalPainter extends CustomPainter {
-  _EvalPainter(this.evals, this.moves, this.selected);
+  _EvalPainter(this.evals, this.moves, this.selected, this.focus);
+
+  final PieceColor? focus;
 
   final List<PositionEval> evals;
   final List<MoveAnalysis> moves;
@@ -113,20 +182,17 @@ class _EvalPainter extends CustomPainter {
         ..strokeWidth = 1.5,
     );
 
-    // Fehler markieren
-    for (final m in moves) {
-      if (!m.moveClass.isError) continue;
-      final i = m.ply + 1;
-      if (i >= n) continue;
-      canvas.drawCircle(
-        Offset(x(i), y(i)),
-        3.5,
-        Paint()..color = moveClassColor(m.moveClass),
-      );
+    // Datenpunkte (bei nicht zu langen Partien sichtbar)
+    if (n <= 160) {
+      final p = Paint()..color = AppColors.goldDeep.withValues(alpha: 0.55);
+      for (var i = 0; i < n; i++) {
+        canvas.drawCircle(Offset(x(i), y(i)), 1.6, p);
+      }
     }
 
     // Gewählter Zug
-    final sx = x(selected.clamp(0, n - 1));
+    final si = selected.clamp(0, n - 1);
+    final sx = x(si);
     canvas.drawLine(
       Offset(sx, 0),
       Offset(sx, size.height),
@@ -134,11 +200,50 @@ class _EvalPainter extends CustomPainter {
         ..color = AppColors.gold
         ..strokeWidth = 2,
     );
+
+    // Fehler markieren: je schwerer, desto größer. Mit Spielerseite:
+    // eigene Fehler gefüllt, Fehler des Gegners als Ring.
+    for (final m in moves) {
+      if (!m.moveClass.isError) continue;
+      final i = m.ply + 1;
+      if (i >= n) continue;
+      final r = switch (m.moveClass) {
+        MoveClass.inaccuracy => 3.5,
+        MoveClass.mistake => 4.5,
+        _ => 5.5,
+      };
+      final c = moveClassColor(m.moveClass);
+      final o = Offset(x(i), y(i));
+      canvas.drawCircle(o, r + 1.2, Paint()..color = const Color(0xFF1B1A1F));
+      if (focus != null && m.mover != focus) {
+        canvas.drawCircle(
+            o,
+            r - 0.6,
+            Paint()
+              ..color = c
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2);
+      } else {
+        canvas.drawCircle(o, r, Paint()..color = c);
+      }
+    }
+
+    // Gewählter Punkt
+    canvas.drawCircle(
+        Offset(sx, y(si)),
+        5,
+        Paint()
+          ..color = AppColors.gold
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2);
   }
 
   @override
   bool shouldRepaint(_EvalPainter old) =>
-      old.evals != evals || old.selected != selected || old.moves != moves;
+      old.evals != evals ||
+      old.selected != selected ||
+      old.moves != moves ||
+      old.focus != focus;
 }
 
 /// Einfaches Liniendiagramm (z. B. Spielstärke über die Zeit).

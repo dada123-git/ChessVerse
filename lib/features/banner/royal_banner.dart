@@ -10,8 +10,6 @@ import '../../core/theme/app_theme.dart';
 import '../achievements/royal_achievement_widgets.dart';
 import '../achievements/royal_achievements.dart';
 import '../profile/player_avatar.dart';
-import '../rating/rating_book.dart';
-import '../rating/rating_widgets.dart';
 import '../rating/royal_rank.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
@@ -84,12 +82,12 @@ class BannerInfo {
         provisional: false,
       );
     }
-    final c = d.ratings[RatingCategory.computer];
+    // Gegen den Computer gibt es keine Elo: ohne Online-Wertung kein Rang.
     return BannerInfo(
       profile: d.profile,
-      rank: rankOf(c),
-      eloLabel: tx('Computer-Elo ${eloText(c)}', 'Computer Elo ${eloText(c)}'),
-      provisional: c.provisional(),
+      rank: null,
+      eloLabel: tx('Noch keine Online-Elo', 'No online Elo yet'),
+      provisional: true,
     );
   }
 

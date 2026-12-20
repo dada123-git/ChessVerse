@@ -23,7 +23,8 @@ class CoachVoice {
   /// Zuletzt gesprochener Text (für Tests).
   String? lastSpoken;
 
-  void say(String text, Persona p) {
+  /// [queue] = an die laufende Ansage anhängen statt sie abzubrechen.
+  void say(String text, Persona p, {bool queue = false}) {
     final s = SettingsService.instance.value;
     if (!enabled || !s.coachVoice || s.coachVolume <= 0) return;
     lastSpoken = text;
@@ -33,7 +34,9 @@ class CoachVoice {
         pitch: prof.pitch,
         rate: prof.rate,
         volume: s.coachVolume,
-        female: prof.female);
+        female: prof.female,
+        variant: p.index,
+        queue: queue);
   }
 
   /// Aktuelle Ansage überspringen.

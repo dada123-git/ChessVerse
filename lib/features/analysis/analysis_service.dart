@@ -69,7 +69,8 @@ Future<List<PositionEval>?> evaluateGame(
 }
 
 class _Job {
-  _Job(this.id, this.game, this.ms, this.persist, {this.deep = false, this.deepAfter = false});
+  _Job(this.id, this.game, this.ms, this.persist,
+      {this.deep = false, this.then = const [], this.stage = 1, this.stages = 1});
   final String id;
   final ChessGame game;
   final int ms;
@@ -79,11 +80,19 @@ class _Job {
   final bool deep;
 
   /// Nach dem schnellen Durchgang automatisch gründlich nachrechnen.
-  final bool deepAfter;
+  /// Weitere Durchgänge (ms je Stellung), die danach mit mehr Tiefe laufen
+  /// und das Ergebnis jeweils ersetzen.
+  final List<int> then;
+
+  /// Durchgang [stage] von [stages] (für die Anzeige).
+  final int stage;
+  final int stages;
 }
 
 /// Schnelle oder gründliche Analyse (Rechenzeit je Stellung).
 enum AnalysisMode {
+  /// Erster schneller Blick: nach wenigen Sekunden steht ein Ergebnis.
+  flash(50),
   quick(150),
   deep(700);
 
@@ -93,9 +102,14 @@ enum AnalysisMode {
 
 /// Stand einer laufenden Analyse.
 class AnalysisProgress {
-  AnalysisProgress(this.total, {this.deep = false}) : started = DateTime.now();
+  AnalysisProgress(this.total, {this.deep = false, this.stage = 1, this.stages = 1})
+      : started = DateTime.now();
   final int total;
   final bool deep;
+
+  /// Durchgang [stage] von [stages] bei der schrittweisen Analyse.
+  final int stage;
+  final int stages;
   final DateTime started;
   int done = 0;
   bool waiting = true;
@@ -314,13 +328,23 @@ class AnalysisService extends ChangeNotifier {
     bool persist = true,
     AnalysisMode mode = AnalysisMode.quick,
     bool deepAfter = false,
+    bool stepwise = false,
   }) {
     final deep = mode == AnalysisMode.deep;
     if (_progress.containsKey(id)) return;
     if (_evals.containsKey(id) && (!deep || _deep.contains(id))) return;
-    _progress[id] = AnalysisProgress(game.positions.length, deep: deep);
-    _queue.add(_Job(id, game, msPerPosition ?? mode.msPerPosition, persist,
-        deep: deep, deepAfter: deepAfter && !deep));
+    // Schrittweise: erst ein schneller Blick, dann immer genauer.
+    final staged = stepwise && !deep && msPerPosition == null && !_evals.containsKey(id);
+    final then = <int>[
+      if (staged) AnalysisMode.quick.msPerPosition,
+      if ((deepAfter || staged) && !deep) AnalysisMode.deep.msPerPosition,
+    ];
+    final ms = staged
+        ? AnalysisMode.flash.msPerPosition
+        : msPerPosition ?? mode.msPerPosition;
+    final stages = 1 + then.length;
+    _progress[id] = AnalysisProgress(game.positions.length, deep: deep, stages: stages);
+    _queue.add(_Job(id, game, ms, persist, deep: deep, then: then, stages: stages));
     notifyListeners();
     _pump();
   }
@@ -379,11 +403,15 @@ class AnalysisService extends ChangeNotifier {
           await _save();
         }
         await _applyBonus(job.id);
-        if (job.deepAfter) {
-          // Danach in Ruhe gründlich nachrechnen (ersetzt das Ergebnis).
-          _progress[job.id] = AnalysisProgress(job.game.positions.length, deep: true);
-          _queue.add(_Job(job.id, job.game, AnalysisMode.deep.msPerPosition,
-              job.persist, deep: true));
+        if (job.then.isNotEmpty) {
+          // Danach in Ruhe genauer nachrechnen (ersetzt das Ergebnis).
+          final ms = job.then.first;
+          final deep = ms >= AnalysisMode.deep.msPerPosition;
+          _progress[job.id] = AnalysisProgress(job.game.positions.length,
+              deep: deep, stage: job.stage + 1, stages: job.stages);
+          _queue.add(_Job(job.id, job.game, ms, job.persist,
+              deep: deep, then: job.then.sublist(1),
+              stage: job.stage + 1, stages: job.stages));
         }
       } else if (_cacheDirty) {
         await _save();

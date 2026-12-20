@@ -21,6 +21,10 @@ IconData categoryIcon(RatingCategory c) => switch (c) {
 String signed(int v) => v > 0 ? '+$v' : (v < 0 ? '−${-v}' : '±0');
 
 /// Grüne/rote Pille: „Computer-Elo 1200 → 1236 (+36)“.
+/// Kategorien mit Elo, die angezeigt werden. Gegen den Computer gibt es
+/// keine Elo mehr (alte Werte bleiben intern gespeichert).
+const kEloCategories = [RatingCategory.bullet, RatingCategory.blitz, RatingCategory.rapid];
+
 class EloChangePill extends StatelessWidget {
   const EloChangePill({super.key, required this.entry});
 
@@ -181,7 +185,7 @@ class RatingTiles extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final cat in RatingCategory.values)
+            for (final cat in kEloCategories)
               SizedBox(
                 width: w,
                 child: RatingTile(

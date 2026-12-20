@@ -246,6 +246,21 @@ class SettingsPage extends StatelessWidget {
                 icon: Icons.info_outline,
                 children: [
                   ListTile(
+                    key: const Key('app_author'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: const BrandMark(size: 36),
+                    title: Text(
+                        tx('Entwickelt von ${AppInfo.author}',
+                            'Developed by ${AppInfo.author}'),
+                        style: TextStyle(
+                            color: AppColors.text,
+                            fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                        '${AppInfo.name} · ${AppInfo.version}\n'
+                        '${tx(AppInfo.copyright, AppInfo.copyrightEn)}',
+                        style: TextStyle(color: AppColors.textMuted)),
+                  ),
+                  ListTile(
                     key: const Key('open_licenses'),
                     contentPadding: EdgeInsets.zero,
                     title: Text(tr.licenses,
@@ -260,6 +275,8 @@ class SettingsPage extends StatelessWidget {
                       applicationName: AppInfo.name,
                       applicationVersion: AppInfo.version,
                       applicationIcon: const BrandMark(size: 56),
+                      applicationLegalese:
+                          tx(AppInfo.copyright, AppInfo.copyrightEn),
                     ),
                   ),
                 ],

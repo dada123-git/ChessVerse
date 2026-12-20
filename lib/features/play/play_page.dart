@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import '../rating/rating_book.dart';
-import '../rating/rating_widgets.dart';
 
 import '../../core/widgets/menu_list_page.dart';
 import '../board/local_game_page.dart';
@@ -15,6 +13,7 @@ import '../home/showcase_widgets.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../board/chess_position.dart';
+import '../rivals/rivals_widgets.dart';
 
 class PlayPage extends StatelessWidget {
   const PlayPage({super.key});
@@ -38,6 +37,9 @@ class PlayPage extends StatelessWidget {
         page: (_) => const CompetitionPage()),
     MenuEntry(tx('Schachvarianten', 'Chess variants'), Icons.shuffle,
         subtitle: 'Chess960', page: _variants),
+    MenuEntry(tx('Königsbriefe', 'Royal letters'), Icons.mark_email_unread_outlined,
+        subtitle: tx('Wer dich besiegt, fordert Revanche', 'Whoever beats you demands a rematch'),
+        page: (_) => const RoyalLettersPage()),
   ];
 
   static Widget _variants(BuildContext context) =>
@@ -59,13 +61,15 @@ class PlayPage extends StatelessWidget {
             final d = AppData.instance;
             final games = d.history.where((r) => r.settings.mode == GameMode.computer).toList();
             final wins = games.where((r) => r.playerScore == 1).length;
+            final online = d.ratings.bestConfirmedOnline();
             return HeroBanner(
               key: const Key('play_hero'),
               overline: tx('Deine Spielstärke', 'Your strength'),
-              title: tx('Computer-Elo ${eloText(d.ratings[RatingCategory.computer])}',
-                  'Computer Elo ${eloText(d.ratings[RatingCategory.computer])}'),
-              text: tx('Gewertet nach dem Glicko-System. Ohne Zurücknehmen zählt jede Partie gegen den Computer.',
-                  'Rated with the Glicko system. Every computer game without take-backs counts.'),
+              title: online == null
+                  ? tx('Elo gibt es online', 'Elo comes from online games')
+                  : tx('Online-Elo ${online.$2}', 'Online Elo ${online.$2}'),
+              text: tx('Gegen Computer und Coaches übst du ohne Elo. Deine Elo bekommst du in Online-Partien.',
+                  'Computer and coach games are practice without Elo. You earn Elo in online games.'),
               stats: [
                 StatCell(Icons.sports_esports_outlined, '${d.history.length}', tx('Partien', 'Games')),
                 StatCell(Icons.emoji_events_outlined, '$wins', tx('Siege', 'Wins')),

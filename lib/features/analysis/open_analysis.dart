@@ -9,7 +9,9 @@ import '../../core/l10n/strings.dart';
 
 /// Spielernamen einer gespeicherten Partie (Weiß, Schwarz).
 (String, String) playerNames(GameSettings s) {
-  if (s.mode == GameMode.local) return (tx('Weiß', 'White'), tx('Schwarz', 'Black'));
+  if (s.mode == GameMode.local) {
+    return (s.whiteName ?? tx('Weiß', 'White'), s.blackName ?? tx('Schwarz', 'Black'));
+  }
   final me = AppData.instance.profile.displayName;
   final cpu = s.mode == GameMode.online
       ? (s.opponentName ?? '?')

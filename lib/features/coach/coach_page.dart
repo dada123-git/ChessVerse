@@ -17,6 +17,7 @@ import '../storage/app_data.dart';
 import 'chess_dna.dart';
 import 'coach_service.dart';
 import 'coaches.dart';
+import 'coach_elo.dart';
 import 'dna_page.dart';
 import 'practice_page.dart';
 
@@ -382,7 +383,7 @@ class _CoachProfileCard extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.name, style: AppText.display(20, weight: 700)),
-              Text('${p.elo} Elo · ${p.specialty.label}',
+              Text('${tx('Spielt', 'Plays')} ${kCoachElos.first.elo}–${kCoachElos.last.elo} Elo · ${p.specialty.label}',
                   key: const Key('coach_profile_elo'),
                   style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w600)),
               Text(tx('Dein Lieblingstrainer', 'Your favourite coach'),
@@ -403,12 +404,14 @@ class _CoachProfileCard extends StatelessWidget {
             key: const Key('coach_play'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => GamePage(
-                computerLevel: EngineLevel.all[p.level - 1],
+                computerLevel: coachEngineLevel(CoachService.instance.lastElo[p.persona.name] ?? p.elo),
                 coach: persona,
+                coachElo: CoachService.instance.lastElo[p.persona.name] ?? p.elo,
+                rated: false,
               ),
             )),
             icon: const Icon(Icons.play_arrow),
-            label: Text(tx('Gegen ${p.name} spielen', 'Play ${p.name}')),
+            label: Text(tx('Trainingspartie gegen ${p.name}', 'Training game vs ${p.name}')),
           ),
           OutlinedButton.icon(
             key: const Key('coach_train'),

@@ -117,10 +117,26 @@ const _skinD = Color(0xFF7A4E33);
 
 /// Alle Trainer.
 const kCoachProfiles = <Persona, CoachProfile>{
+  Persona.emma: CoachProfile(
+    persona: Persona.emma, elo: 100, level: 1, specialty: CoachSpecialty.beginners,
+    personalityDe: 'Sanft und sehr geduldig', personalityEn: 'Gentle and very patient',
+    playStyleDe: 'Spielt langsam und lässt dir Fehler durchgehen – ideal für die ersten Schritte (100–300 Elo)', playStyleEn: 'Plays slowly and forgives mistakes – ideal for your first steps (100–300 Elo)',
+    speechDe: 'Erklärt Figurenzüge, Regeln und erste Gefahren', speechEn: 'Explains how pieces move, rules and first dangers',
+    look: PortraitLook(skin: _skinB, hair: Color(0xFFC98B4F), outfit: Color(0xFF6B3F6B), accent: Color(0xFFF2C6D8), hairStyle: HairStyle.long),
+    pitch: 1.15, rate: 0.88, female: true,
+  ),
+  Persona.sophie: CoachProfile(
+    persona: Persona.sophie, elo: 500, level: 2, specialty: CoachSpecialty.tactics,
+    personalityDe: 'Fröhlich und klar', personalityEn: 'Cheerful and clear',
+    playStyleDe: 'Zeigt einfache Taktiken, Eröffnungsideen und Mattbilder (500–700 Elo)', playStyleEn: 'Shows simple tactics, opening ideas and mating patterns (500–700 Elo)',
+    speechDe: 'Kurz, freundlich, mit vielen Beispielen', speechEn: 'Short, friendly, with many examples',
+    look: PortraitLook(skin: _skinC, hair: Color(0xFF2B1B14), outfit: Color(0xFF2E5A8A), accent: Color(0xFFD4B477), hairStyle: HairStyle.bun),
+    pitch: 1.2, rate: 1.0, female: true,
+  ),
   Persona.leo: CoachProfile(
-    persona: Persona.leo, elo: 1300, level: 4, specialty: CoachSpecialty.beginners,
+    persona: Persona.leo, elo: 300, level: 1, specialty: CoachSpecialty.beginners,
     personalityDe: 'Freundlich und geduldig', personalityEn: 'Friendly and patient',
-    playStyleDe: 'Ruhig und sicher, lässt dir Zeit für Ideen', playStyleEn: 'Calm and safe, gives you time for ideas',
+    playStyleDe: 'Ruhig und sicher: Figurenwerte, einfache Angriffe, Verteidigung (300–500 Elo)', playStyleEn: 'Calm and safe: piece values, simple attacks, defence (300–500 Elo)',
     speechDe: 'Ermutigend, erklärt Schritt für Schritt', speechEn: 'Encouraging, explains step by step',
     look: PortraitLook(skin: _skinA, hair: Color(0xFF8A5A2B), outfit: Color(0xFF2E6B5E), accent: Color(0xFFD4B477), hairStyle: HairStyle.short),
     pitch: 1.0, rate: 0.95, female: false,
@@ -177,6 +193,9 @@ const kCoachProfiles = <Persona, CoachProfile>{
 
 extension CoachInfo on Persona {
   CoachProfile get profile => kCoachProfiles[this]!;
+
+  /// Freundlicher Ton (Einsteiger-Trainer).
+  bool get friendly => const {Persona.emma, Persona.leo, Persona.sophie, Persona.ole}.contains(this);
 }
 
 /// Anlass für einen Kommentar während der Partie.
@@ -187,7 +206,7 @@ String coachComment(Persona p, CoachMoment m, {int seed = 0}) {
   final r = Random(seed);
   String pick(List<String> l) => l[r.nextInt(l.length)];
   final c = p.profile;
-  final friendly = p == Persona.leo || p == Persona.ole;
+  final friendly = p.friendly;
   final strict = p == Persona.vera || p == Persona.amara;
   return switch (m) {
     CoachMoment.start => pick([

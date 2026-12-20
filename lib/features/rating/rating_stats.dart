@@ -54,8 +54,8 @@ class _EloStatsSectionState extends State<EloStatsSection> {
 
   RatingCategory _firstPlayed() {
     // Die Kategorie mit den meisten Partien zuerst zeigen.
-    var best = RatingCategory.computer;
-    for (final c in RatingCategory.values) {
+    var best = RatingCategory.rapid;
+    for (final c in kEloCategories) {
       if (widget.book[c].games > widget.book[best].games) best = c;
     }
     return best;
@@ -84,7 +84,7 @@ class _EloStatsSectionState extends State<EloStatsSection> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final c in RatingCategory.values)
+            for (final c in kEloCategories)
               ChoiceChip(
                 key: Key('elo_tab_${c.name}'),
                 avatar: Icon(categoryIcon(c), size: 16),

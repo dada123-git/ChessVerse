@@ -4,6 +4,8 @@ void speak(String text,
     required double pitch,
     required double rate,
     required double volume,
-    required bool female}) {}
+    required bool female,
+    int variant = 0,
+    bool queue = false}) {}
 
 void stop() {}

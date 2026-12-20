@@ -26,6 +26,9 @@ String encodeEngineRequest(
           if (!identical(p, position)) p.toFen(),
       ],
       'level': level.number,
+      // Volle Einstellungen, damit auch Trainer-Stufen (eigene Elo) im
+      // Hintergrund genau so rechnen.
+      'lv': [level.maxDepth, level.timeMs, level.noise, level.randomMoveChance, level.quiescence],
       'think': thinkTime.name,
       'maxTimeMs': maxTimeMs,
     });
@@ -41,7 +44,21 @@ Future<String> handleEngineRequest(ChessEngine engine, String request) async {
       for (final f in (r['history'] as List).cast<String>())
         ChessPosition.fromFen(f, chess960: is960),
     ];
-    final level = EngineLevel.all.firstWhere((l) => l.number == r['level']);
+    final lv = r['lv'] as List?;
+    final level = lv == null
+        ? EngineLevel.all.firstWhere((l) => l.number == r['level'])
+        : EngineLevel(
+            number: r['level'] as int,
+            name: '',
+            nameEn: '',
+            description: '',
+            descriptionEn: '',
+            maxDepth: lv[0] as int,
+            timeMs: lv[1] as int,
+            noise: lv[2] as int,
+            randomMoveChance: (lv[3] as num).toDouble(),
+            quiescence: lv[4] as bool,
+          );
     final think = ThinkTime.values.byName(r['think'] as String);
     final result = await engine.findMove(position, level,
         history: history, thinkTime: think, maxTimeMs: r['maxTimeMs'] as int?);

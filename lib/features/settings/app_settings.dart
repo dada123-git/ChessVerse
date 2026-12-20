@@ -65,6 +65,7 @@ class AppSettings {
     this.localWhiteName = '',
     this.localBlackName = '',
     this.localAutoRotate = true,
+    this.localTableMode = false,
     this.localAllowUndo = true,
     this.coachVoice = true,
     this.coachVolume = 0.8,
@@ -111,6 +112,9 @@ class AppSettings {
   /// Zu zweit am Gerät: Brett nach jedem Zug drehen.
   final bool localAutoRotate;
 
+  /// Zu zweit am Gerät: Tischmodus (Handy liegt zwischen den Spielern).
+  final bool localTableMode;
+
   /// Zu zweit am Gerät: Züge zurücknehmen erlaubt.
   final bool localAllowUndo;
 
@@ -144,6 +148,7 @@ class AppSettings {
     String? localWhiteName,
     String? localBlackName,
     bool? localAutoRotate,
+    bool? localTableMode,
     bool? localAllowUndo,
     bool? coachVoice,
     double? coachVolume,
@@ -168,6 +173,7 @@ class AppSettings {
         localWhiteName: localWhiteName ?? this.localWhiteName,
         localBlackName: localBlackName ?? this.localBlackName,
         localAutoRotate: localAutoRotate ?? this.localAutoRotate,
+        localTableMode: localTableMode ?? this.localTableMode,
         localAllowUndo: localAllowUndo ?? this.localAllowUndo,
         coachVoice: coachVoice ?? this.coachVoice,
         coachVolume: coachVolume ?? this.coachVolume,
@@ -193,6 +199,7 @@ class AppSettings {
         'localWhiteName': localWhiteName,
         'localBlackName': localBlackName,
         'localAutoRotate': localAutoRotate,
+        'localTableMode': localTableMode,
         'localAllowUndo': localAllowUndo,
         'coachVoice': coachVoice,
         'coachVolume': coachVolume,
@@ -226,6 +233,7 @@ class AppSettings {
       localWhiteName: j['localWhiteName'] is String ? j['localWhiteName'] as String : '',
       localBlackName: j['localBlackName'] is String ? j['localBlackName'] as String : '',
       localAutoRotate: b('localAutoRotate', d.localAutoRotate),
+      localTableMode: b('localTableMode', d.localTableMode),
       localAllowUndo: b('localAllowUndo', d.localAllowUndo),
       coachVoice: b('coachVoice', d.coachVoice),
       coachVolume: j['coachVolume'] is num

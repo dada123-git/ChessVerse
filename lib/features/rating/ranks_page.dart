@@ -110,8 +110,6 @@ class PublicRankCard extends StatelessWidget {
           : tx('Deine Wertung ist noch unsicher. Ein paar Partien mehr, dann steht dein Rang fest.',
               'Your rating is still uncertain. A few more games and your rank is set.');
     }
-    final computer = book[RatingCategory.computer];
-    final cRank = rankOf(computer);
     return LuxuryCard(
       key: const Key('public_rank'),
       radius: 20,
@@ -154,24 +152,6 @@ class PublicRankCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(progressText!, style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
           ],
-          const SizedBox(height: 12),
-          Divider(color: AppColors.gold.withValues(alpha: 0.18), height: 1),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              RankBadge(rank: cRank, size: 24),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  cRank == null
-                      ? tx('Computer-Rang: noch vorläufig', 'Computer rank: provisional')
-                      : tx('Computer-Rang: ${cRank.title}', 'Computer rank: ${cRank.title}'),
-                  key: const Key('computer_rank'),
-                  style: TextStyle(color: AppColors.text, fontSize: 13),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );

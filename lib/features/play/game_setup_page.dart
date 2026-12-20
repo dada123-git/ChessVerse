@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../coach/coach_service.dart';
 import '../coach/coaches.dart';
+import '../coach/coach_elo.dart';
 
 import '../online/online_game_page.dart' show OnlineLobbyPage;
 import '../online/online_service.dart';
@@ -23,7 +24,7 @@ import '../../core/l10n/strings.dart';
 import '../settings/settings_service.dart';
 
 /// Gegen wen gespielt wird.
-enum Opponent { computer, local }
+enum Opponent { computer, coach, local }
 
 enum _ColorChoice { white, random, black }
 
@@ -51,7 +52,13 @@ class GameSetupPage extends StatefulWidget {
 class _GameSetupPageState extends State<GameSetupPage> {
   late Opponent _opponent = widget.opponent;
   int _level = 3;
-  Persona? _coach;
+  Persona _coach = CoachService.instance.persona;
+  late int _coachElo = _startElo(_coach);
+
+  /// Startstärke eines Coaches: zuletzt gewählt, sonst seine eigene Elo,
+  /// immer auf eine wählbare Stufe gerundet (z. B. Henrik 2350 -> 2000).
+  static int _startElo(Persona p) =>
+      coachEloFor(CoachService.instance.lastElo[p.name] ?? p.profile.elo).elo;
   _ColorChoice _color = _ColorChoice.white;
   ThinkTime _thinkTime = ThinkTime.normal;
   late bool _chess960 = widget.chess960;
@@ -69,9 +76,10 @@ class _GameSetupPageState extends State<GameSetupPage> {
       text: SettingsService.instance.value.localWhiteName);
   late final _blackName = TextEditingController(
       text: SettingsService.instance.value.localBlackName);
-  late bool _autoRotate = SettingsService.instance.value.localAutoRotate;
+  late bool _tableMode = SettingsService.instance.value.localTableMode;
+  late bool _autoRotate =
+      SettingsService.instance.value.localAutoRotate && !_tableMode;
   late bool _allowUndo = SettingsService.instance.value.localAllowUndo;
-  bool _rated = true;
 
   @override
   void dispose() {
@@ -90,7 +98,8 @@ class _GameSetupPageState extends State<GameSetupPage> {
   static const _minuteSteps = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
   static const _incrementSteps = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];
 
-  bool get _vsComputer => _opponent == Opponent.computer;
+  bool get _vsComputer => _opponent != Opponent.local;
+  bool get _isCoach => _opponent == Opponent.coach;
   EngineLevel get _engineLevel => EngineLevel.all[_level - 1];
 
   TimeControl? get _effectiveTc => _custom
@@ -112,12 +121,14 @@ class _GameSetupPageState extends State<GameSetupPage> {
             localWhiteName: white,
             localBlackName: black,
             localAutoRotate: _autoRotate,
+            localTableMode: _tableMode,
             localAllowUndo: _allowUndo,
           ));
     }
+    if (_isCoach) CoachService.instance.rememberElo(_coach, _coachElo);
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => GamePage(
-        computerLevel: _vsComputer ? _engineLevel : null,
+        computerLevel: _isCoach ? coachEngineLevel(_coachElo) : _vsComputer ? _engineLevel : null,
         humanColor: human,
         thinkTime: _thinkTime,
         timeControl: _effectiveTc,
@@ -125,9 +136,13 @@ class _GameSetupPageState extends State<GameSetupPage> {
         whiteName: _vsComputer || white.isEmpty ? null : white,
         blackName: _vsComputer || black.isEmpty ? null : black,
         autoRotate: !_vsComputer && _autoRotate,
+        tableMode: !_vsComputer && _tableMode,
         allowUndo: _vsComputer || _allowUndo,
-        rated: !_vsComputer || _rated,
-        coach: _vsComputer ? _coach : null,
+        // Gegen Computer und Coach gibt es keine Elo (wie bei großen
+        // Schachseiten): nur Online-Partien zählen.
+        rated: !_vsComputer,
+        coach: _isCoach ? _coach : null,
+        coachElo: _isCoach ? _coachElo : null,
       ),
     ));
   }
@@ -148,22 +163,19 @@ class _GameSetupPageState extends State<GameSetupPage> {
               children: [
                 _StepTitle(step++, tx('Gegen wen spielst du?', 'Who do you play against?')),
                 ..._opponentStep(),
-                if (_vsComputer) ...[
+                if (_vsComputer && !_isCoach) ...[
                   const SizedBox(height: 26),
                   _StepTitle(step++, tx('Wie stark ist der Computer?', 'How strong is the computer?')),
                   _LevelPicker(
                     level: _engineLevel,
-                    onChanged: (n) => setState(() {
-                      _level = n;
-                      _coach = null;
-                    }),
+                    onChanged: (n) => setState(() => _level = n),
                   ),
-                  const SizedBox(height: 12),
-                  _SmallLabel(tx('Oder gegen einen Trainer (kommentiert die Partie)',
-                      'Or against a coach (comments on the game)')),
-                  const SizedBox(height: 8),
+                ],
+                if (_isCoach) ...[
+                  const SizedBox(height: 26),
+                  _StepTitle(step++, tx('Wähle deinen Coach', 'Choose your coach')),
                   SizedBox(
-                    height: 92,
+                    height: 104,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: [
@@ -174,11 +186,11 @@ class _GameSetupPageState extends State<GameSetupPage> {
                               key: Key('setup_coach_${p.name}'),
                               borderRadius: BorderRadius.circular(12),
                               onTap: () => setState(() {
-                                _coach = _coach == p ? null : p;
-                                if (_coach != null) _level = p.profile.level;
+                                _coach = p;
+                                _coachElo = _startElo(p);
                               }),
                               child: Container(
-                                width: 84,
+                                width: 88,
                                 padding: const EdgeInsets.all(4),
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(12),
@@ -187,12 +199,13 @@ class _GameSetupPageState extends State<GameSetupPage> {
                                       width: _coach == p ? 2 : 1),
                                 ),
                                 child: Column(children: [
-                                  CoachAvatar(p, size: 44),
+                                  CoachAvatar(p, size: 48),
                                   const SizedBox(height: 3),
                                   Text(p.label.split(' ').last,
                                       maxLines: 1, overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                                  Text('${p.profile.elo}',
+                                  Text(p.profile.specialty.label,
+                                      maxLines: 1, overflow: TextOverflow.ellipsis,
                                       style: TextStyle(fontSize: 10.5, color: AppColors.textMuted)),
                                 ]),
                               ),
@@ -201,15 +214,38 @@ class _GameSetupPageState extends State<GameSetupPage> {
                       ],
                     ),
                   ),
-                  if (_coach != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(
-                        '${_coach!.label} · ${_coach!.profile.specialty.label} · ${_coach!.profile.playStyle}',
-                        key: const Key('setup_coach_info'),
-                        style: TextStyle(color: AppColors.gold, fontSize: 12.5),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      '${_coach.label}: ${_coach.profile.playStyle}. ${_coach.profile.speech}.',
+                      key: const Key('setup_coach_info'),
+                      style: TextStyle(color: AppColors.gold, fontSize: 12.5),
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                  _SmallLabel(tx('Spielstärke des Coaches', 'Coach strength')),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final e in kCoachElos)
+                        ChoiceChip(
+                          key: Key('coach_elo_${e.elo}'),
+                          selected: _coachElo == e.elo,
+                          label: Text('${e.elo} · ${e.label}', style: const TextStyle(fontSize: 12)),
+                          onSelected: (_) => setState(() => _coachElo = e.elo),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tx('${_coach.label.split(' ').last} behält Persönlichkeit und Stil, spielt aber so stark wie gewählt. Die Erklärungen passen sich an.',
+                        '${_coach.label.split(' ').last} keeps personality and style but plays at the chosen strength. Explanations adapt.'),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                  ),
+                ],
+                if (_vsComputer) ...[
                   const SizedBox(height: 14),
                   _SmallLabel(tx('Deine Farbe', 'Your colour')),
                   const SizedBox(height: 8),
@@ -242,7 +278,24 @@ class _GameSetupPageState extends State<GameSetupPage> {
                     subtitle: tx('Nach jedem Zug sitzt die Seite am Zug unten.',
                         'After each move the side to move sits at the bottom.'),
                     value: _autoRotate,
-                    onChanged: (v) => setState(() => _autoRotate = v),
+                    onChanged: (v) => setState(() {
+                      _autoRotate = v;
+                      if (v) _tableMode = false;
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  _OptionSwitch(
+                    switchKey: const Key('local_table_mode'),
+                    icon: Icons.table_restaurant,
+                    title: tx('Tischmodus', 'Table mode'),
+                    subtitle: tx(
+                        'Handy liegt zwischen euch. Die Figuren der oberen Seite werden um 180° gedreht, das Brett bleibt.',
+                        'Phone lies between you. The top side\'s pieces are turned 180°, the board stays.'),
+                    value: _tableMode,
+                    onChanged: (v) => setState(() {
+                      _tableMode = v;
+                      if (v) _autoRotate = false;
+                    }),
                   ),
                   const SizedBox(height: 8),
                   _OptionSwitch(
@@ -257,17 +310,22 @@ class _GameSetupPageState extends State<GameSetupPage> {
                 ],
                 if (_vsComputer) ...[
                   const SizedBox(height: 14),
-                  _OptionSwitch(
-                    switchKey: const Key('computer_rated'),
-                    icon: Icons.emoji_events_outlined,
-                    title: tx('Gewertete Partie', 'Rated game'),
-                    subtitle: _rated
-                        ? tx('Zählt für deine Computer-Elo. Kein Zurücknehmen, keine Hilfen.',
-                            'Counts for your computer Elo. No take-backs, no help.')
-                        : tx('Freie Partie: Zurücknehmen erlaubt, zählt nicht für die Elo.',
-                            'Casual game: take-backs allowed, does not count for Elo.'),
-                    value: _rated,
-                    onChanged: (v) => setState(() => _rated = v),
+                  Row(
+                    key: const Key('computer_no_elo'),
+                    children: [
+                      Icon(Icons.info_outline, size: 18, color: AppColors.textMuted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _isCoach
+                              ? tx('Trainingspartie: Hinweise, Erklärungen und Zug korrigieren. Gegen Coaches gibt es keine Elo.',
+                                  'Training game: hints, explanations and move correction. Coach games do not count for Elo.')
+                              : tx('Gegen den Computer gibt es keine Elo. Elo zählt nur bei Online-Partien. Zurücknehmen ist erlaubt.',
+                                  'Computer games do not count for Elo. Only online games do. Take-backs are allowed.'),
+                          style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
                 const SizedBox(height: 26),
@@ -324,7 +382,9 @@ class _GameSetupPageState extends State<GameSetupPage> {
   String _summary() {
     final tc = _effectiveTc;
     final parts = <String>[
-      _vsComputer
+      _isCoach
+          ? tx('Gegen ${_coach.label} ($_coachElo Elo)', 'Against ${_coach.label} ($_coachElo Elo)')
+          : _vsComputer
           ? tx('Gegen den Computer (Stufe $_level · ${_engineLevel.name})',
               'Against the computer (level $_level · ${_engineLevel.name})')
           : tx('Zu zweit an diesem Gerät', 'Two players on this device'),
@@ -345,9 +405,19 @@ class _GameSetupPageState extends State<GameSetupPage> {
           key: const Key('opp_computer'),
           icon: Icons.smart_toy_outlined,
           title: tx('Computer', 'Computer'),
-          subtitle: tx('Offline gegen die ChessVerse-Engine, 9 Stufen', 'Offline against the ChessVerse engine, 9 levels'),
+          subtitle: tx('Klassische Partie ohne Coach, 9 Stufen mit Elo', 'Classic game without coach, 9 levels with Elo'),
           selected: _opponent == Opponent.computer,
           onTap: () => setState(() => _opponent = Opponent.computer),
+        ),
+        const SizedBox(height: 10),
+        _OpponentCard(
+          key: const Key('opp_coach'),
+          icon: Icons.school_outlined,
+          title: tx('Coach', 'Coach'),
+          subtitle: tx('Trainingspartie mit Erklärungen, Hinweisen und Zugkorrektur',
+              'Training game with explanations, hints and move correction'),
+          selected: _opponent == Opponent.coach,
+          onTap: () => setState(() => _opponent = Opponent.coach),
         ),
         const SizedBox(height: 10),
         _OpponentCard(

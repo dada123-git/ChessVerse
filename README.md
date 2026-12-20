@@ -2,6 +2,9 @@
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
 
+**Entwickelt von David Erdtmann.** © 2026 David Erdtmann. Alle Rechte vorbehalten.
+Keine Open-Source-Software – Bedingungen siehe [LICENSE](LICENSE).
+
 
 
 
@@ -164,6 +167,7 @@ All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
 - Zugang liegt in `online.json` im Projektordner (steht in `.gitignore`, wird nie hochgeladen):
   `{"SUPABASE_URL": "https://….supabase.co", "SUPABASE_KEY": "sb_publishable_…"}` – nur der öffentliche Schlüssel, NIE der geheime (sb_secret).
 - Start mit Online: `flutter run -d chrome --web-port 8080 --dart-define-from-file=online.json`. Ohne den Zusatz bleibt alles offline.
+- Flüssiger (ab 0.86 empfohlen): `flutter run -d chrome --release --web-port 8080 --dart-define-from-file=online.json`. Der Entwicklermodus ohne `--release` ist im Browser deutlich langsamer. Gespeicherte Daten bleiben gleich (gleicher Port).
 - Code: `lib/features/online/` (`online_api.dart` Schnittstelle + `FakeOnlineApi` für Tests, `supabase_api.dart`, `online_service.dart`, `online_hub_page.dart`, `online_game_page.dart`).
 - Noch offen: Chat, Regelprüfung der Züge auf dem Server, E-Mail-Konto (Gast-Konto gehört zum Browser).
 

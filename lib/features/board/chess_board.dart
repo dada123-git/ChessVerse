@@ -27,7 +27,12 @@ class ChessBoard extends StatefulWidget {
     this.premove = const [],
     this.arrows = const [],
     this.marks = const {},
+    this.turnedColor,
   });
+
+  /// Tischmodus: Figuren dieser Farbe werden um 180° gedreht gezeichnet
+  /// (Brett, Koordinaten und Felder bleiben, wie sie sind).
+  final PieceColor? turnedColor;
 
   /// Pfeile auf dem Brett (z. B. bester Zug in der Analyse).
   final List<BoardArrow> arrows;
@@ -177,9 +182,13 @@ class _ChessBoardState extends State<ChessBoard>
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: SettingsService.instance,
-      builder: (context, _) => _buildBoard(context),
+    // Eigene Zeichenebene: Uhr, Kommentare und Anzeigen daneben zeichnen
+    // das Brett nicht jedes Mal mit neu.
+    return RepaintBoundary(
+      child: ListenableBuilder(
+        listenable: SettingsService.instance,
+        builder: (context, _) => _buildBoard(context),
+      ),
     );
   }
 
@@ -199,7 +208,7 @@ class _ChessBoardState extends State<ChessBoard>
     return LayoutBuilder(builder: (context, box) => AspectRatio(
       aspectRatio: 1,
       child: Container(
-        padding: EdgeInsets.all(box.maxWidth < 520 ? 3 : 5),
+        padding: EdgeInsets.all(box.maxWidth < 520 ? 2 : 5),
         decoration: BoxDecoration(
           gradient: AppColors.goldGradient,
           borderRadius: BorderRadius.circular(10),
@@ -277,7 +286,9 @@ class _ChessBoardState extends State<ChessBoard>
                           },
                           child: IgnorePointer(
                             child: PieceView(sl.piece,
-                                size: size, pieceSet: pieces),
+                                size: size,
+                                pieceSet: pieces,
+                                turned: sl.piece.color == widget.turnedColor),
                           ),
                         ),
                       for (final e in widget.marks.entries)
@@ -464,12 +475,18 @@ class _ChessBoardState extends State<ChessBoard>
                 width: size * 1.15,
                 height: size * 1.15,
                 child: PieceView(piece,
-                    size: size * 1.15, lifted: true, pieceSet: pieces),
+                    size: size * 1.15,
+                    lifted: true,
+                    pieceSet: pieces,
+                    turned: piece.color == widget.turnedColor),
               ),
               childWhenDragging: const SizedBox.shrink(),
               child: Opacity(
                 opacity: hidden ? 0 : 1,
-                child: PieceView(piece, size: size, pieceSet: pieces),
+                child: PieceView(piece,
+                    size: size,
+                    pieceSet: pieces,
+                    turned: piece.color == widget.turnedColor),
               ),
             ),
           ),
@@ -553,7 +570,14 @@ class _ChessBoardState extends State<ChessBoard>
 /// Darstellung einer Figur (Bild aus assets/pieces).
 class PieceView extends StatelessWidget {
   const PieceView(this.piece,
-      {super.key, required this.size, this.lifted = false, this.pieceSet});
+      {super.key,
+      required this.size,
+      this.lifted = false,
+      this.pieceSet,
+      this.turned = false});
+
+  /// Um 180° gedreht (Tischmodus: Spieler sitzt gegenüber).
+  final bool turned;
 
   final Piece piece;
   final double size;
@@ -590,7 +614,7 @@ class PieceView extends StatelessWidget {
       filterQuality: FilterQuality.medium,
       gaplessPlayback: true,
     );
-    return Center(
+    final view = Center(
       child: SizedBox(
         width: size,
         height: size,
@@ -617,6 +641,7 @@ class PieceView extends StatelessWidget {
             : image,
       ),
     );
+    return turned ? RotatedBox(quarterTurns: 2, child: view) : view;
   }
 }
 

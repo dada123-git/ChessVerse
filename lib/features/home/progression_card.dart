@@ -22,9 +22,10 @@ class RoyalProgressionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = AppData.instance;
     final pub = publicRank(d.ratings);
-    final cat = pub?.$1 ?? RatingCategory.computer;
+    // Ränge gibt es nur online (gegen den Computer keine Elo).
+    final cat = pub?.$1 ?? RatingCategory.rapid;
     final state = d.ratings[cat];
-    final rank = pub?.$2 ?? rankOf(state);
+    final rank = pub?.$2;
     final achieved = d.unlocked.length;
     final edition = editionFor(achieved);
     final (p, missing) = rankProgress(state.rating);
@@ -54,8 +55,10 @@ class RoyalProgressionCard extends StatelessWidget {
                     ),
                     Text(
                       rank == null
-                          ? tx('${cat.label}: noch vorläufig – weiterspielen!',
-                              '${cat.label}: still provisional – keep playing!')
+                          ? (pub == null
+                              ? tx('Ränge gibt es für Online-Partien.', 'Ranks come from online games.')
+                              : tx('${cat.label}: noch vorläufig – weiterspielen!',
+                                  '${cat.label}: still provisional – keep playing!'))
                           : rank.next == null
                               ? tx('${cat.label}-Elo ${state.rating} · höchster Rang',
                                   '${cat.label} Elo ${state.rating} · top rank')

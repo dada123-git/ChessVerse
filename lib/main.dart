@@ -14,6 +14,7 @@ import 'features/puzzles/puzzle_service.dart';
 import 'features/academy/academy_service.dart';
 import 'features/coach/coach_service.dart';
 import 'features/library/library_service.dart';
+import 'features/flashcards/flashcards.dart';
 import 'features/career/career_service.dart';
 import 'features/competition/competition_service.dart';
 import 'features/online/online_models.dart';
@@ -21,6 +22,7 @@ import 'features/online/online_alerts.dart';
 import 'features/storage/backup.dart';
 import 'features/online/online_service.dart';
 import 'features/online/supabase_api.dart';
+import 'features/rivals/rival_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +38,8 @@ Future<void> main() async {
   await AppData.instance.load();
   AnalysisService.instance = AnalysisService(DeviceStore());
   await AnalysisService.instance.load();
+  RivalService.instance = RivalService(DeviceStore());
+  await RivalService.instance.load();
   PuzzleService.instance = PuzzleService(DeviceStore());
   await PuzzleService.instance.load();
   AcademyService.instance = AcademyService(DeviceStore());
@@ -44,6 +48,8 @@ Future<void> main() async {
   await CoachService.instance.load();
   LibraryService.instance = LibraryService(DeviceStore());
   await LibraryService.instance.load();
+  FlashcardService.instance = FlashcardService(DeviceStore());
+  await FlashcardService.instance.load();
   CareerService.instance = CareerService(DeviceStore());
   await CareerService.instance.load();
   CompetitionService.instance = CompetitionService(DeviceStore());

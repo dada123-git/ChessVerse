@@ -527,8 +527,8 @@ class GameAnalysis {
     } else if (cls == MoveClass.brilliant) {
       text = tx('Brillant! Ein mutiges Opfer, das sich lohnt.', 'Brilliant! A bold sacrifice that pays off.');
     } else if (cls == MoveClass.great) {
-      text = tx('Hervorragend! Du bestrafst den Fehler deines Gegners sofort.',
-          'Great! You punish your opponent\'s mistake right away.');
+      text = tx('Hervorragend! ${mover.label} bestraft den Fehler der Gegenseite sofort.',
+          'Great! ${mover.label} punishes the opponent\'s mistake right away.');
     }
 
     return MoveAnalysis(

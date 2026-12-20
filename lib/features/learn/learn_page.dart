@@ -12,6 +12,8 @@ import '../academy/academy_service.dart';
 import '../academy/academy_content.dart';
 import '../puzzles/puzzle_service.dart';
 import '../../core/widgets/feature_tile.dart';
+import '../treasury/treasury_widgets.dart';
+import '../flashcards/flashcards_page.dart';
 
 class LearnPage extends StatelessWidget {
   const LearnPage({super.key});
@@ -31,6 +33,12 @@ class LearnPage extends StatelessWidget {
     MenuEntry(tx('Partieanalyse', 'Game analysis'), Icons.analytics_outlined,
         subtitle: tx('Jeder Zug verständlich erklärt', 'Every move clearly explained'),
         page: (_) => const ImportGamePage()),
+    MenuEntry(tx('Schatzkammer', 'Treasury'), Icons.diamond_outlined,
+        subtitle: tx('Deine besten Züge als Bildkarten zum Teilen', 'Your best moves as picture cards to share'),
+        page: (_) => const TreasuryPage()),
+    MenuEntry(tx('Eröffnungs-Karteikarten', 'Opening flashcards'), Icons.style_outlined,
+        subtitle: tx('Eröffnungen lernen wie Vokabeln', 'Learn openings like vocabulary'),
+        page: (_) => const FlashcardsPage()),
     MenuEntry(tx('Bibliothek', 'Library'), Icons.menu_book_outlined,
         subtitle: tx('Eröffnungen, Begriffe, Klassiker, Repertoire',
             'Openings, terms, classics, repertoire'),

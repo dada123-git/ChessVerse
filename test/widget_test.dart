@@ -272,17 +272,16 @@ void main() {
     await tester.tap(find.byKey(const Key('level_2')));
     await tester.tap(find.byKey(const Key('color_white')));
     await tester.pump();
-    // Freie Partie: Zurücknehmen erlaubt.
-    await tester.ensureVisible(find.byKey(const Key('computer_rated')));
-    await tester.tap(find.byKey(const Key('computer_rated')));
-    await tester.pump();
+    // Gegen den Computer: keine Elo, Zurücknehmen erlaubt (kein Schalter).
+    expect(find.byKey(const Key('computer_rated')), findsNothing);
+    expect(find.byKey(const Key('computer_no_elo')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('start_game')));
     await tester.tap(find.byKey(const Key('start_game')));
     await tester.pumpAndSettle();
 
     expect(find.text('Gegen den Computer'), findsOneWidget);
     expect(find.byKey(const Key('computer_label')), findsOneWidget);
-    expect(find.text('Stufe 2 · Max'), findsOneWidget);
+    expect(find.text('Stufe 2 · 600 Elo · Royal Bronze'), findsOneWidget);
     expect(find.text('Du bist am Zug'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('square_e2')));
@@ -402,7 +401,7 @@ void main() {
     expect(find.textContaining('Gegen den Computer (Stufe 3'), findsOneWidget);
     await tester.tap(find.byKey(const Key('level_plus')));
     await tester.pump();
-    expect(find.textContaining('Stufe 4 · Jonas'), findsOneWidget);
+    expect(find.textContaining('Stufe 4 · 1200 Elo · Royal Silver'), findsOneWidget);
     await tester.tap(find.byKey(const Key('opp_local')));
     await tester.pump();
     expect(find.textContaining('Zu zweit an diesem Gerät'), findsOneWidget);

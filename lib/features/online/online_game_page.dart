@@ -1359,7 +1359,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           final wide = c.maxWidth >= 900;
           final size = wide
               ? (c.maxHeight - 150).clamp(320.0, 600.0).toDouble()
-              : narrowBoardSize(c, reserve: 200);
+              : narrowBoardSize(c, reserve: 170);
           final board = Center(
             child: SizedBox(
               width: size,

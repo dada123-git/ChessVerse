@@ -2,7 +2,9 @@
 /// Wochenplan, Second Chance. Alles regelbasiert, ohne KI-Dienst.
 library;
 
+import 'coach_analyst.dart';
 import 'dart:convert';
+
 
 import 'package:flutter/foundation.dart';
 
@@ -22,7 +24,9 @@ import 'chess_dna.dart';
 
 /// Trainerpersönlichkeiten.
 enum Persona {
+  emma('Coach Emma', 'Coach Emma', 'sanft und geduldig', 'gentle and patient'),
   leo('Coach Leo', 'Coach Leo', 'freundlich und geduldig', 'friendly and patient'),
+  sophie('Coach Sophie', 'Coach Sophie', 'fröhlich und klar', 'cheerful and clear'),
   vera('Meisterin Vera', 'Master Vera', 'streng und direkt', 'strict and direct'),
   bruno('Professor Bruno', 'Professor Bruno', 'witzig und neugierig', 'funny and curious'),
   nika('Nika', 'Nika', 'energiegeladen und mutig', 'energetic and bold'),
@@ -41,7 +45,7 @@ enum Persona {
   String greeting(int done, int total) {
     final all = total > 0 && done >= total;
     return switch (this) {
-      leo || ole => all
+      emma || leo || sophie || ole => all
           ? tx('Super, alles für heute geschafft! Ich bin stolz auf dich.',
               'Great, everything done for today! I am proud of you.')
           : done == 0
@@ -82,7 +86,8 @@ enum Persona {
           'Play a few games against the computer, then I can give you targeted tips.'),
     };
     return switch (this) {
-      leo => base,
+      emma || leo => base,
+      sophie => '${tx('Kleiner Tipp: ', 'Little tip: ')}$base',
       vera => '${tx('Klare Ansage: ', 'Straight talk: ')}$base',
       bruno => '$base ${tx('Mein Großvater sagte immer: Erst denken, dann ziehen!', 'My grandfather always said: think first, then move!')}',
       nika => '${tx('Volle Kraft voraus – aber: ', 'Full speed ahead – but: ')}$base',
@@ -190,6 +195,39 @@ class CoachService extends ChangeNotifier {
   }
   CoachGoal goal = CoachGoal.rating500;
 
+  /// Wiederkehrende Schwächen aus Trainerpartien (Name → Anzahl).
+  final Map<String, int> weakCounts = {};
+
+  /// Zuletzt gewählte Trainer-Elo je Trainer.
+  final Map<String, int> lastElo = {};
+
+  Future<void> recordWeaknesses(Iterable<Weakness> w) async {
+    if (w.isEmpty) return;
+    for (final x in w) {
+      weakCounts[x.name] = (weakCounts[x.name] ?? 0) + 1;
+    }
+    await _save();
+  }
+
+  Future<void> rememberElo(Persona p, int elo) async {
+    lastElo[p.name] = elo;
+    await _save();
+  }
+
+  /// Häufigste Schwäche (mindestens 2×), sonst null.
+  Weakness? get topWeakness {
+    Weakness? best;
+    var n = 1;
+    for (final w in Weakness.values) {
+      final c = weakCounts[w.name] ?? 0;
+      if (c > n) {
+        n = c;
+        best = w;
+      }
+    }
+    return best;
+  }
+
   /// Gespielte Second-Chance-Momente (ID → Datum).
   final Map<String, String> chancesPlayed = {};
 
@@ -203,6 +241,10 @@ class CoachService extends ChangeNotifier {
         goal = CoachGoal.values.where((g) => g.name == j['goal']).firstOrNull ?? goal;
         chancesPlayed.addAll((j['chances'] as Map? ?? const {})
             .map((k, v) => MapEntry(k as String, v as String)));
+        weakCounts.addAll((j['weak'] as Map? ?? const {})
+            .map((k, v) => MapEntry(k as String, (v as num).toInt())));
+        lastElo.addAll((j['elo'] as Map? ?? const {})
+            .map((k, v) => MapEntry(k as String, (v as num).toInt())));
       }
     } catch (e) {
       debugPrint('Trainer-Daten nicht lesbar: $e');
@@ -217,6 +259,8 @@ class CoachService extends ChangeNotifier {
         'beaten': beaten.toList(),
         'goal': goal.name,
         'chances': chancesPlayed,
+        'weak': weakCounts,
+        'elo': lastElo,
       }));
     } catch (e) {
       debugPrint('Trainer-Daten nicht gespeichert: $e');

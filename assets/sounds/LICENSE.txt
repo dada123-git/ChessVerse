@@ -1,7 +1,7 @@
 ChessVerse – Sounds
 ===================
 
-move.wav, capture.wav, check.wav, end.wav
+move.wav, capture.wav, check.wav, end.wav, win.wav, loss.wav, draw.wav
 
 Selbst erzeugt für ChessVerse (11.12.2026) mit dem Skript
 tool/make_sounds.py (reine Rechnung mit numpy, keine Aufnahmen,

@@ -8,6 +8,8 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/game_analysis_page.dart';
+import '../flashcards/flashcards.dart';
+import '../flashcards/flashcards_page.dart';
 import '../analysis/pgn_import.dart';
 import '../board/chess_position.dart';
 import '../coach/practice_page.dart';
@@ -240,6 +242,17 @@ class OpeningDetailPage extends StatelessWidget {
             icon: const Icon(Icons.playlist_add),
             label: Text(tx('Zu meinem Repertoire', 'Add to my repertoire')),
             onPressed: () => _addToRepertoire(context),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('opening_flashcard'),
+            icon: const Icon(Icons.style_outlined),
+            label: Text(tx('Als Karteikarte üben', 'Practise as a flashcard')),
+            onPressed: () {
+              final card = allFlashcards().firstWhere((c) => c.id == opening.favoriteId);
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => FlashcardDrillPage(cards: [card])));
+            },
           ),
           const SizedBox(height: 16),
           NoteCard(opening.favoriteId),

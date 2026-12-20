@@ -27,6 +27,8 @@ import '../competition/competition_page.dart';
 import '../achievements/achievements_page.dart';
 import 'progression_card.dart';
 import 'showcase_widgets.dart';
+import '../rivals/rivals_widgets.dart';
+import '../treasury/treasury_widgets.dart';
 
 /// Startseite: Hero mit Begrüßung und Kennzahlen, „Jetzt spielen“, Schnellzugriffe.
 class HomePage extends StatelessWidget {
@@ -54,6 +56,10 @@ class HomePage extends StatelessWidget {
     (tx('Schachbibliothek', 'Chess library'),
         tx('Eröffnungen und Klassiker', 'Openings and classics'),
         Icons.menu_book_outlined, (_) => const LibraryPage()),
+    (tx('Schatzkammer', 'Treasury'), tx('Deine Glanzzüge als Bildkarten', 'Your finest moves as picture cards'),
+        Icons.diamond_outlined, (_) => const TreasuryPage()),
+    (tx('Königsbriefe', 'Royal letters'), tx('Revanche gegen deine Bezwinger', 'Rematches against those who beat you'),
+        Icons.mark_email_unread_outlined, (_) => const RoyalLettersPage()),
   ];
 
   static String _dailySubtitle() {
@@ -104,6 +110,7 @@ class HomePage extends StatelessWidget {
                   _ResumeCard(saved: saved),
                   const SizedBox(height: 12),
                 ],
+                const RoyalLetterCard(),
                 GoldButton(
                   key: const Key('play_now_button'),
                   label: tx('Jetzt spielen', 'Play now'),
@@ -173,6 +180,15 @@ class HomePage extends StatelessWidget {
                 Center(
                   child: Text(
                     '${AppInfo.name} · ${AppInfo.version}',
+                    style: AppText.overline(color: AppColors.textMuted),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Center(
+                  child: Text(
+                    tx(AppInfo.copyright, AppInfo.copyrightEn),
+                    key: const Key('home_copyright'),
+                    textAlign: TextAlign.center,
                     style: AppText.overline(color: AppColors.textMuted),
                   ),
                 ),

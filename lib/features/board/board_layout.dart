@@ -21,9 +21,13 @@ enum BoardLayoutMode {
 class BoardLayout {
   const BoardLayout._(this.mode, this.boardSize, this.stripsBeside);
 
-  /// Platz unter dem Brett im Hochformat: Status, zwei Spielerzeilen,
-  /// Bedienleiste, Zugverlauf und Abstände.
-  static const double portraitReserve = 236;
+  /// Platz, der im Hochformat neben dem Brett sichtbar bleiben muss:
+  /// Status und die zwei Spielerzeilen. Knöpfe und Zugverlauf darunter
+  /// dürfen gescrollt werden (seit 0.84: Brett so breit wie möglich).
+  static const double portraitReserve = 150;
+
+  /// Rand links/rechts neben dem Brett im Hochformat (je Seite 2 px).
+  static const double portraitMargin = 4;
 
   /// Seitenleiste im Querformat mindestens so breit.
   static const double sideMinWidth = 270;
@@ -42,7 +46,7 @@ class BoardLayout {
           .toDouble();
       return BoardLayout._(BoardLayoutMode.side, size, beside);
     }
-    final byWidth = w - 8;
+    final byWidth = w - portraitMargin;
     final byHeight = h - portraitReserve;
     final size = (byWidth < byHeight ? byWidth : byHeight)
         .clamp(220.0, 760.0)
@@ -67,8 +71,8 @@ class BoardLayout {
 
 /// Brettgröße im Hochformat: fast volle Breite, aber [reserve] Pixel Höhe
 /// für alles andere frei lassen.
-double narrowBoardSize(BoxConstraints c, {double reserve = 236}) {
-  final byWidth = c.maxWidth - 8;
+double narrowBoardSize(BoxConstraints c, {double reserve = 150}) {
+  final byWidth = c.maxWidth - BoardLayout.portraitMargin;
   final h = c.maxHeight.isFinite ? c.maxHeight : 900.0;
   final byHeight = h - reserve;
   final size = (byWidth < byHeight ? byWidth : byHeight).clamp(220.0, 760.0);
@@ -170,6 +174,7 @@ class BoardPortraitLayout extends StatefulWidget {
     required this.tools,
     this.moveController,
     this.below = const [],
+    this.underBoard = const [],
     this.emptyMovesText,
   });
 
@@ -184,6 +189,9 @@ class BoardPortraitLayout extends StatefulWidget {
 
   /// Weitere Inhalte ganz unten (z. B. Chat).
   final List<Widget> below;
+
+  /// Direkt unter dem Brett (z. B. Lernbereich des Trainers).
+  final List<Widget> underBoard;
   final String? emptyMovesText;
 
   @override
@@ -197,7 +205,7 @@ class _BoardPortraitLayoutState extends State<BoardPortraitLayout> {
   Widget build(BuildContext context) {
     final size = widget.layout.boardSize;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(4, 6, 4, 16),
+      padding: const EdgeInsets.fromLTRB(2, 6, 2, 16),
       child: Center(
         child: SizedBox(
           width: size,
@@ -213,6 +221,7 @@ class _BoardPortraitLayoutState extends State<BoardPortraitLayout> {
               widget.board,
               const SizedBox(height: 4),
               widget.bottomStrip,
+              ...widget.underBoard,
               const SizedBox(height: 8),
               if (widget.tools.isNotEmpty) BoardToolRow(tools: widget.tools),
               const SizedBox(height: 6),

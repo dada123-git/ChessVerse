@@ -129,13 +129,8 @@ void main() {
       t.widget<Text>(find.byKey(const Key('elo_current'))).data,
       '1405',
     );
-    await t.tap(find.byKey(const Key('elo_tab_computer')));
-    await t.pumpAndSettle();
-    expect(
-      t.widget<Text>(find.byKey(const Key('elo_current'))).data,
-      '${d.rating}',
-    );
-    expect(find.text('Letzte Partien'), findsOneWidget);
+    // Gegen den Computer gibt es keine Elo mehr: kein Computer-Reiter.
+    expect(find.byKey(const Key('elo_tab_computer')), findsNothing);
   });
 
   testWidgets('Partie misst die Spielzeit', (t) async {

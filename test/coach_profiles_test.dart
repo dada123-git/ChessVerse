@@ -25,13 +25,13 @@ void main() {
     CoachService.instance = CoachService(MemoryStore());
   });
 
-  test('7 Trainer mit vollständigem Profil und allen Spezialgebieten', () {
-    expect(Persona.values, hasLength(7));
+  test('9 Trainer mit vollständigem Profil und allen Spezialgebieten', () {
+    expect(Persona.values, hasLength(9));
     final specs = {for (final p in Persona.values) p.profile.specialty};
     expect(specs, CoachSpecialty.values.toSet());
     for (final p in Persona.values) {
       final c = p.profile;
-      expect(c.elo, inInclusiveRange(1000, 2600));
+      expect(c.elo, inInclusiveRange(100, 2600));
       expect(c.level, inInclusiveRange(1, 9));
       expect(c.personality, isNotEmpty);
       expect(c.playStyle, isNotEmpty);
@@ -66,12 +66,13 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('Trainer als Gegner: Begrüßung, kein Tipp in gewerteter Partie', (t) async {
+  testWidgets('Trainer als Gegner: Begrüßung, immer Trainingspartie ohne Elo', (t) async {
+    // Seit 0.86 gibt es gegen Coaches keine Elo: auch „rated“ wird Training.
     await open(t, rated: true);
-    expect(find.byKey(const Key('coach_bubble')), findsOneWidget);
+    expect(find.byKey(const Key('coach_panel')), findsOneWidget);
     expect(find.byKey(const Key('coach_avatar_vera')), findsWidgets);
     expect(find.textContaining('Meisterin Vera'), findsWidgets);
-    expect(find.byKey(const Key('coach_hint')), findsNothing);
+    expect(find.byKey(const Key('coach_hint')), findsOneWidget);
   });
 
   testWidgets('Freie Partie: Trainer gibt einen Tipp', (t) async {
@@ -79,6 +80,6 @@ void main() {
     expect(find.byKey(const Key('coach_hint')), findsOneWidget);
     await t.tap(find.byKey(const Key('coach_hint')));
     await t.pumpAndSettle();
-    expect(find.textContaining('Mein Tipp'), findsOneWidget);
+    expect(find.textContaining('Hinweis 1/4'), findsOneWidget);
   });
 }

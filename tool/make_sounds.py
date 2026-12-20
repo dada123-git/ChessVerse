@@ -64,3 +64,9 @@ cap[start:] += second[: len(cap) - start]
 save("capture", cap)
 save("check", bell([880, 1318.5], 0.55, 0.16, delays=[0, 0.07]) + np.pad(wood(0.1, 200), (0, int(SR * 0.45))))
 save("end", bell([523.25, 659.25, 783.99, 1046.5], 1.4, 0.45, delays=[0, 0.12, 0.24, 0.36]))
+
+# Partieende (seit 0.88): Sieg = aufsteigender Dur-Akkord, Niederlage =
+# absteigende, gedämpfte Moll-Töne, Remis = zwei ruhige Töne.
+save("win", bell([523.25, 659.25, 783.99, 1046.5, 1318.5], 1.8, 0.55, delays=[0, 0.1, 0.2, 0.3, 0.42]))
+save("loss", bell([440.0, 349.23, 293.66, 220.0], 1.9, 0.6, gain=0.8, delays=[0, 0.22, 0.44, 0.7]))
+save("draw", bell([392.0, 523.25], 1.3, 0.5, delays=[0, 0.25]))

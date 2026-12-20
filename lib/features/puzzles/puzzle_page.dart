@@ -15,6 +15,7 @@ import '../board/chess_position.dart';
 import '../sound/sound_service.dart';
 import '../../core/widgets/royal_alert.dart';
 import 'puzzle.dart';
+import 'puzzle_explain.dart';
 import 'puzzle_service.dart';
 
 /// Wie die Rätsel ausgewählt werden.
@@ -62,6 +63,9 @@ class _PuzzlePageState extends State<PuzzlePage> {
   bool _busy = false;
   final Set<String> _seen = {};
   int _listIndex = 0;
+
+  /// Falsche Versuche dieses Rätsels: Stellung, Zug, erwarteter Zug.
+  final List<(ChessPosition, ChessMove, ChessMove)> _wrongTries = [];
 
   // Zeit-Challenge
   Timer? _timer;
@@ -115,6 +119,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
       _recorded = false;
       _delta = null;
       _busy = false;
+      _wrongTries.clear();
       if (p == null) {
         _run = null;
         return;
@@ -247,12 +252,20 @@ class _PuzzlePageState extends State<PuzzlePage> {
       return;
     }
     _record(false);
+    final exp = run.expected;
+    final why = exp == null
+        ? const <String>[]
+        : explainWrong(run.position, move, exp,
+            mateExpected: run.puzzle.theme.isMate, revealBest: false);
     setState(() {
+      if (exp != null) _wrongTries.add((run.position.copy(), move, exp));
       _tone = _Tone.bad;
       _message = tx(
         '${san(run.position.copy().notation(move))} ist nicht der beste Zug. '
+            '${why.isEmpty ? '' : '${why.first} '}'
             'Versuch es noch einmal oder nimm einen Tipp.',
         '${san(run.position.copy().notation(move))} is not the best move. '
+            '${why.isEmpty ? '' : '${why.first} '}'
             'Try again or take a hint.',
       );
     });
@@ -420,7 +433,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
       final wide = c.maxWidth >= 860;
       final boardSize = wide
           ? (c.maxHeight - 60).clamp(320.0, 600.0).toDouble()
-          : narrowBoardSize(c, reserve: 250);
+          : narrowBoardSize(c, reserve: 200);
       final info = <Widget>[
             if (_rush) _rushBar() else _infoBar(p),
             const SizedBox(height: 6),
@@ -494,6 +507,10 @@ class _PuzzlePageState extends State<PuzzlePage> {
                       SizedBox(width: double.infinity, child: message),
                       const SizedBox(height: 14),
                       if (!_rush) _buttons(run),
+                      if (!_rush) ...[
+                        const SizedBox(height: 14),
+                        SizedBox(width: double.infinity, child: _explainPanel(run)),
+                      ],
                     ],
                   ),
                 ),
@@ -513,10 +530,96 @@ class _PuzzlePageState extends State<PuzzlePage> {
             message,
             const SizedBox(height: 12),
             if (!_rush) _buttons(run),
+            if (!_rush && run.solved) ...[
+              const SizedBox(height: 12),
+              SizedBox(width: boardSize, child: _explainPanel(run)),
+            ],
           ],
         ),
       );
     });
+  }
+
+  /// Erklärung neben dem Brett: Motiv, falsche Versuche, nach dem Lösen die
+  /// komplette Lösung und warum naheliegende Alternativen schwächer sind.
+  Widget _explainPanel(PuzzleRun run) {
+    final p = run.puzzle;
+    final done = run.solved;
+    TextStyle head() => AppText.display(15, weight: 700);
+    const body = TextStyle(fontSize: 13.5, height: 1.4);
+    Widget line(String? move, String text, Color color, IconData icon) => Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  if (move != null)
+                    TextSpan(
+                        text: '$move  ',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: color)),
+                  TextSpan(text: text),
+                ]), style: body),
+              ),
+            ],
+          ),
+        );
+    final good = moveClassColor(MoveClass.good);
+    final bad = moveClassColor(MoveClass.blunder);
+    final children = <Widget>[
+      Text(tx('Erklärung', 'Explanation'), style: head()),
+      const SizedBox(height: 8),
+      line(null, '${p.theme.label}: ${p.theme.explanation}', AppColors.gold,
+          Icons.school_outlined),
+    ];
+    if (!done) {
+      for (final (pos, m, best) in _wrongTries) {
+        for (final w in explainWrong(pos, m, best,
+            mateExpected: p.theme.isMate, revealBest: false)) {
+          children.add(line(null, w, bad, Icons.close));
+        }
+      }
+    } else {
+      children
+        ..add(const SizedBox(height: 4))
+        ..add(Text(tx('Die Lösung Schritt für Schritt', 'The solution step by step'),
+            style: head()))
+        ..add(const SizedBox(height: 8));
+      for (final l in explainSolution(p)) {
+        children.add(line(
+            l.move,
+            l.text,
+            l.good ? good : l.opponent ? AppColors.textMuted : AppColors.gold,
+            l.good ? Icons.check_circle_outline : l.opponent ? Icons.reply : Icons.flag_outlined));
+      }
+      final tried = <String>{};
+      final whyNot = <Widget>[];
+      for (final (pos, m, best) in _wrongTries) {
+        final txt = san(pos.notation(m));
+        if (!tried.add(txt)) continue;
+        whyNot.add(line(txt,
+            explainWrong(pos, m, best, mateExpected: p.theme.isMate).join(' '),
+            bad, Icons.close));
+      }
+      for (final (txt, why) in explainAlternatives(p)) {
+        if (!tried.add(txt) || why.isEmpty) continue;
+        whyNot.add(line(txt, why.join(' '), AppColors.textMuted, Icons.help_outline));
+      }
+      if (whyNot.isNotEmpty) {
+        children
+          ..add(const SizedBox(height: 4))
+          ..add(Text(tx('Warum nicht …?', 'Why not …?'), style: head()))
+          ..add(const SizedBox(height: 8))
+          ..addAll(whyNot);
+      }
+    }
+    return LuxuryCard(
+      key: const Key('puzzle_explain'),
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
   }
 
   Widget _infoBar(Puzzle p) {

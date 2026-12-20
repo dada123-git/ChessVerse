@@ -120,15 +120,20 @@ class GameSettings {
     this.whiteName,
     this.blackName,
     this.autoRotate = false,
+    this.tableMode = false,
     this.allowUndo = true,
     this.rated = true,
     this.coach,
+    this.coachElo,
   });
 
   final GameMode mode;
 
   /// Gegen einen Trainer (Persona-Name), sonst null.
   final String? coach;
+
+  /// Trainerpartie: gewählte Spielstärke des Trainers.
+  final int? coachElo;
 
   /// Stufe 1–9 (nur gegen den Computer).
   final int? computerLevel;
@@ -154,6 +159,9 @@ class GameSettings {
   /// Zu zweit am Gerät: Brett dreht sich nach jedem Zug.
   final bool autoRotate;
 
+  /// Tischmodus: Figuren der oberen Seite stehen auf dem Kopf.
+  final bool tableMode;
+
   /// Zurücknehmen erlaubt.
   final bool allowUndo;
 
@@ -176,9 +184,11 @@ class GameSettings {
     if (whiteName != null) 'whiteName': whiteName,
     if (blackName != null) 'blackName': blackName,
     if (autoRotate) 'autoRotate': true,
+    if (tableMode) 'tableMode': true,
     if (!allowUndo) 'allowUndo': false,
     if (!rated) 'rated': false,
     if (coach != null) 'coach': coach,
+    if (coachElo != null) 'coachElo': coachElo,
   };
 
   factory GameSettings.fromJson(Map<String, Object?> j) => GameSettings(
@@ -193,9 +203,11 @@ class GameSettings {
     whiteName: j['whiteName'] as String?,
     blackName: j['blackName'] as String?,
     autoRotate: j['autoRotate'] == true,
+    tableMode: j['tableMode'] == true,
     allowUndo: j['allowUndo'] != false,
     rated: j['rated'] != false,
     coach: j['coach'] as String?,
+    coachElo: (j['coachElo'] as num?)?.toInt(),
   );
 }
 

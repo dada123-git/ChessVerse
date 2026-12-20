@@ -57,9 +57,7 @@ class StatsPage extends StatelessWidget {
                 overline: tx('Dein Profil', 'Your profile'),
                 title: tx('Statistiken', 'Statistics'),
                 subtitle:
-                    tx(
-                        'Computer-Elo ${data.rating} · ${c.games + l.games} Partien',
-                        'Computer Elo ${data.rating} · ${c.games + l.games} games'),
+                    tx('${c.games + l.games} Partien', '${c.games + l.games} games'),
               ),
               const SizedBox(height: 20),
               SectionHeader(tx('Elo-Wertungen', 'Elo ratings')),

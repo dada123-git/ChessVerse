@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../rating/rating_widgets.dart';
 import '../rating/ranks_page.dart';
-import '../rating/rating_book.dart';
 import '../rating/royal_rank.dart';
 import '../banner/banner_editor_page.dart';
 import '../banner/royal_banner.dart';
@@ -653,32 +652,24 @@ class _EloSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final book = data.ratings;
     final online = book.bestConfirmedOnline();
-    final c = book[RatingCategory.computer];
-    final cRank = rankOf(c);
     TextStyle line([Color? col]) =>
         TextStyle(color: col ?? AppColors.text, fontSize: 13.5, fontWeight: FontWeight.w600);
-    final note = provisionalText(c);
+    // Gegen den Computer gibt es keine Elo mehr – nur Online-Wertungen.
     return Column(
       key: const Key('profile_elo_summary'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (online != null)
           Text(tx('Online-Elo (${online.$1.label}): ${online.$2}',
-              'Online Elo (${online.$1.label}): ${online.$2}'), style: line()),
+              'Online Elo (${online.$1.label}): ${online.$2}'), style: line())
+        else
+          Text(tx('Noch keine Online-Elo', 'No online Elo yet'),
+              key: const Key('profile_no_online_elo'), style: line()),
         Text(
-          tx('Computer-Elo: ${c.rating}', 'Computer Elo: ${c.rating}'),
-          key: const Key('profile_computer_elo'),
-          style: line(),
+          tx('Elo gibt es nur in Online-Partien. Computer und Coaches sind zum Üben.',
+              'Elo comes only from online games. Computer and coaches are for practice.'),
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
         ),
-        Text(
-          c.provisional()
-              ? tx('Status: Vorläufige Wertung', 'Status: Provisional rating')
-              : tx('Computer-Rang: ${cRank!.title}', 'Computer rank: ${cRank.title}'),
-          key: const Key('profile_computer_status'),
-          style: TextStyle(color: c.provisional() ? AppColors.textMuted : cRank!.color, fontSize: 12.5),
-        ),
-        if (note.isNotEmpty)
-          Text(note, style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
       ],
     );
   }

@@ -6,9 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import '../coach/coach_service.dart';
 import '../coach/coach_voice.dart';
 import '../coach/coaches.dart';
+import '../coach/coach_analyst.dart';
+import '../coach/coach_elo.dart';
+import '../coach/coach_panel.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/calm_thinking.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/analysis_service.dart';
@@ -43,20 +47,27 @@ class GamePage extends StatefulWidget {
     this.whiteName,
     this.blackName,
     this.autoRotate = false,
+    this.tableMode = false,
     this.allowUndo = true,
     this.rated = true,
     this.coach,
+    this.coachElo,
   });
 
   /// Gegner ist ein Trainer (kommentiert die Partie).
   final Persona? coach;
+
+  /// Trainerpartie: gewählte Spielstärke (Elo) des Trainers.
+  final int? coachElo;
 
   /// Gespeicherte, unterbrochene Partie fortsetzen.
   factory GamePage.resume(SavedGame saved, {Key? key}) {
     final s = saved.settings;
     return GamePage(
       key: key,
-      computerLevel: s.computerLevel == null
+      computerLevel: s.coachElo != null
+          ? coachEngineLevel(s.coachElo!)
+          : s.computerLevel == null
           ? null
           : EngineLevel.all[(s.computerLevel! - 1).clamp(0, 8)],
       humanColor: s.humanColor,
@@ -72,9 +83,11 @@ class GamePage extends StatefulWidget {
       whiteName: s.whiteName,
       blackName: s.blackName,
       autoRotate: s.autoRotate,
+      tableMode: s.tableMode,
       allowUndo: s.allowUndo,
       rated: s.rated,
       coach: Persona.values.where((p) => p.name == s.coach).firstOrNull,
+      coachElo: s.coachElo,
     );
   }
 
@@ -105,12 +118,19 @@ class GamePage extends StatefulWidget {
   /// Zu zweit am Gerät: Brett dreht sich nach jedem Zug zur Seite am Zug.
   final bool autoRotate;
 
+  /// Tischmodus: Handy liegt zwischen zwei gegenüber sitzenden Spielern.
+  /// Nur die Figuren der oberen Seite werden um 180° gedreht.
+  final bool tableMode;
+
   /// Zurücknehmen erlaubt (gegen den Computer immer).
   final bool allowUndo;
 
   /// Gegen den Computer: gewertete Partie (ohne Zurücknehmen und Hilfen).
   /// Ungewertet = freie Partie, Zurücknehmen erlaubt.
   final bool rated;
+
+  /// Pause nach Partieende in ms (null = 3500, in Tests 0).
+  static int? endPauseMs;
 
   @override
   State<GamePage> createState() => _GamePageState();
@@ -148,10 +168,20 @@ class _GamePageState extends State<GamePage> {
   SavedGame? _resumeOnce;
   AppData get _data => AppData.instance;
   late bool _flipped = widget.humanColor == PieceColor.black;
-  late bool _autoRotate = widget.autoRotate;
+  late bool _autoRotate = widget.autoRotate && !widget.tableMode;
+  late bool _tableMode = widget.tableMode;
+
+  /// Tischmodus: Farbe, deren Figuren auf dem Kopf stehen (die obere Seite).
+  PieceColor? get _turnedColor => _vsComputer || !_tableMode
+      ? null
+      : (_flipped ? PieceColor.white : PieceColor.black);
 
   /// Gegen den Computer: Zug zurückgenommen = Partie ungewertet.
   bool _usedUndo = false;
+
+  /// Zurückgenommen, korrigiert oder Hinweis genutzt (zählt dann nicht
+  /// als „Coach besiegt“).
+  bool _helpUsed = false;
 
   /// Aktive Spielzeit (ohne Pause), für Statistik und Erfolge.
   final _playWatch = Stopwatch();
@@ -171,9 +201,33 @@ class _GamePageState extends State<GamePage> {
       widget.event == null && (_vsComputer ? _usedUndo : widget.allowUndo);
 
   /// Automatische Drehung: Die Seite am Zug sitzt unten.
-  void _applyAutoRotate() {
+  void _applyAutoRotate({bool animated = false}) {
     if (_vsComputer || !_autoRotate) return;
-    _flipped = _position.sideToMove == PieceColor.black;
+    final target = _position.sideToMove == PieceColor.black;
+    if (target == _flipped) {
+      _turning = false;
+      return;
+    }
+    if (animated) {
+      // Erst kurz den Zug zeigen, dann sanft ausblenden, drehen, einblenden.
+      _turning = true;
+    } else {
+      _turning = false;
+      _flipped = target;
+    }
+  }
+
+  /// Sanfte Drehung läuft (lokales Spiel zu zweit).
+  bool _turning = false;
+
+  void _finishTurn() {
+    if (!_turning || !mounted) return;
+    setState(() {
+      _turning = false;
+      if (!_vsComputer && _autoRotate) {
+        _flipped = _position.sideToMove == PieceColor.black;
+      }
+    });
   }
   final _moveScroll = ScrollController();
   // Rechnet im Hintergrund (Web Worker / Isolate), damit nichts ruckelt.
@@ -197,8 +251,15 @@ class _GamePageState extends State<GamePage> {
     _resumeOnce = widget.resume;
     _setupGame();
     if (_computerToMove) _startComputer();
-    if (widget.coach != null && widget.resume == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _coachSay(CoachMoment.start));
+    if (widget.coach != null) {
+      _coachEngine = EngineRunner();
+      _prepareCoach();
+      if (widget.resume == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _coachSay(CoachMoment.start);
+          if (_coachTraining && !_computerToMove) _giveAdvice(null, null);
+        });
+      }
     }
   }
 
@@ -206,7 +267,11 @@ class _GamePageState extends State<GamePage> {
     final resume = _resumeOnce;
     _resumeOnce = null;
     // Gewertet steht beim Start fest; Zurücknehmen gibt es nur in freien Partien.
-    _usedUndo = resume != null ? !resume.settings.rated : !widget.rated;
+    // Gegen Computer und Coach gibt es keine Elo mehr: Zurücknehmen ist
+    // immer erlaubt, die Partie zählt nie für die Wertung.
+    _usedUndo = _vsComputer ||
+        (resume != null ? !resume.settings.rated : !widget.rated);
+    _helpUsed = false;
     _playBase = resume?.playMs ?? 0;
     _playWatch.reset();
     if (resume != null) {
@@ -263,9 +328,11 @@ class _GamePageState extends State<GamePage> {
     whiteName: _vsComputer ? null : _whiteName,
     blackName: _vsComputer ? null : _blackName,
     autoRotate: !_vsComputer && _autoRotate,
+    tableMode: !_vsComputer && _tableMode,
     allowUndo: _vsComputer || widget.allowUndo,
     rated: !(_vsComputer && _usedUndo),
     coach: widget.coach?.name,
+    coachElo: widget.coachElo,
   );
 
   List<String> get _uciMoves => [for (final m in _game.moves) m.move.uci];
@@ -352,10 +419,30 @@ class _GamePageState extends State<GamePage> {
           : won
               ? CoachMoment.win
               : CoachMoment.loss);
-      if (won && !_usedUndo) CoachService.instance.recordBeaten(coach);
+      if (won && !_helpUsed) CoachService.instance.recordBeaten(coach);
     }
-    SoundService.instance.play(GameSound.end);
+    final humanSide = _vsComputer || widget.event != null;
+    SoundService.instance.play(outcome.winner == null
+        ? GameSound.draw
+        : !humanSide
+            ? GameSound.win
+            : outcome.winner == widget.humanColor
+                ? GameSound.win
+                : GameSound.loss);
     final record = await _persist();
+    // Erst den letzten Zug zeigen (3,5 s), dann das Ergebnis – antippen
+    // überspringt die Pause.
+    final byMove = outcome.reason != GameEndReason.resignation &&
+        outcome.reason != GameEndReason.agreement &&
+        _game.lastMove != null;
+    final pauseMs = GamePage.endPauseMs ??
+        (WidgetsBinding.instance.runtimeType.toString().contains('Test') ? 0 : 3500);
+    if (byMove && mounted && pauseMs > 0) {
+      final done = Completer<void>();
+      setState(() => _endPause = done);
+      await Future.any([done.future, Future<void>.delayed(Duration(milliseconds: pauseMs))]);
+      if (mounted) setState(() => _endPause = null);
+    }
     if (mounted) _showGameOver(outcome, record);
   }
 
@@ -372,8 +459,17 @@ class _GamePageState extends State<GamePage> {
       _finish(_game.outcome!);
       return;
     }
+    // Nur neu aufbauen, wenn sich die angezeigte Zeit ändert (meist 1x pro
+    // Sekunde statt 10x) – spart viel Rechenzeit auf schwachen Geräten.
+    final key = '${ChessClock.format(clock.timeLeft(PieceColor.white))}|'
+        '${ChessClock.format(clock.timeLeft(PieceColor.black))}|'
+        '${clock.isLow(PieceColor.white)}${clock.isLow(PieceColor.black)}';
+    if (key == _clockKey) return;
+    _clockKey = key;
     setState(() {}); // Anzeige aktualisieren
   }
+
+  String? _clockKey;
 
   /// Uhr nach einem Zug weiterschalten.
   void _clockAfterMove() {
@@ -414,6 +510,8 @@ class _GamePageState extends State<GamePage> {
     if (_game.outcome == null) Future.microtask(_persist);
     _searchId++;
     _engine.dispose();
+    _coachEngine?.dispose();
+    CoachVoice.instance.skip();
     _ticker?.cancel();
     _moveScroll.dispose();
     super.dispose();
@@ -455,52 +553,204 @@ class _GamePageState extends State<GamePage> {
     setState(() {
       _game.play(from, to, promotion: promotion);
       _selected = null;
-      if (_game.outcome == null) _applyAutoRotate();
+      if (_game.outcome == null) _applyAutoRotate(animated: true);
     });
     _afterMove();
   }
 
   // ── Trainer als Gegner ───────────────────────────────────────────
   String? _coachLine;
+
+  /// Pause nach Partieende, damit man den letzten Zug sieht.
+  Completer<void>? _endPause;
   ChessMove? _coachHint;
+  EngineRunner? _coachEngine;
+
+  /// Beste Fortsetzung für den Spieler in der aktuellen Stellung.
+  Future<EngineResult?>? _bestFuture;
+  String? _bestFen;
+  CoachFeedback? _feedback;
+  String? _ownMoveNote;
+  CoachHint? _hint;
+  bool _awaitCorrection = false;
+  bool _coachChecking = false;
+  int _ownMoveCount = 0;
+  String? _advice;
+  int? _badgeSquare;
+
+  /// Trainingspartie mit Trainer: Hinweise, Kommentare, Korrektur.
+  bool get _coachTraining => widget.coach != null && _usedUndo;
+  int get _studentElo => widget.coachElo ?? widget.coach?.profile.elo ?? 1200;
 
   void _coachSay(CoachMoment m) {
     final c = widget.coach;
     if (c == null || !mounted) return;
-    final text = coachComment(c, m, seed: _game.moves.length);
+    var text = coachComment(c, m, seed: _game.moves.length);
+    if (m == CoachMoment.start) {
+      final w = CoachService.instance.topWeakness;
+      if (w != null && _coachTraining) {
+        text += tx(' Heute achten wir besonders auf: ${w.label}.', ' Today we focus on: ${w.label}.');
+      }
+    }
     setState(() => _coachLine = text);
     CoachVoice.instance.say(text, c);
   }
 
-  void _coachReact() {
+  /// Rechnet im Hintergrund den besten Zug für den Spieler voraus
+  /// (für Hinweise und die Bewertung seines nächsten Zuges).
+  void _prepareCoach() {
+    final eng = _coachEngine;
+    if (eng == null || !_coachTraining || _game.outcome != null || _computerToMove) return;
+    final pos = _position;
+    if (_bestFen == pos.toFen() && _bestFuture != null) return;
+    _bestFen = pos.toFen();
+    _bestFuture = eng.findMove(pos, kAnalysisLevel, history: _game.positions);
+  }
+
+  Future<EngineResult?> _bestFor(ChessPosition pos) async {
+    if (_bestFen != pos.toFen() || _bestFuture == null) {
+      _bestFen = pos.toFen();
+      _bestFuture = _coachEngine!.findMove(pos, kAnalysisLevel, history: _game.positions);
+    }
+    return _bestFuture;
+  }
+
+  /// Nach einem Zug des Spielers: bewerten, kommentieren, ggf. Korrektur
+  /// anbieten. Erst danach zieht der Trainer.
+  Future<void> _reviewHumanMove() async {
+    final c = widget.coach!;
+    final played = _game.lastMove!.move;
+    final before = _game.positions[_game.positions.length - 2];
+    final after = _position;
+    final moveNo = _game.moves.length;
+    setState(() => _coachChecking = true);
+    EngineResult? best;
+    EngineResult? reply;
+    try {
+      best = await _bestFor(before);
+      if (!mounted || _game.moves.length != moveNo) return;
+      reply = await _coachEngine!.findMove(after, kAnalysisLevel, history: _game.positions);
+    } catch (_) {}
+    if (!mounted || _game.moves.length != moveNo) return;
+    final fb = reviewMove(
+      before: before,
+      played: played,
+      best: best,
+      reply: reply,
+      studentElo: _studentElo,
+      friendly: c.friendly,
+      seed: moveNo,
+    );
+    CoachService.instance.recordWeaknesses(fb.weaknesses);
+    setState(() {
+      _coachChecking = false;
+      _feedback = fb;
+      _badgeSquare = played.to;
+      _awaitCorrection = fb.offerCorrection && _game.outcome == null;
+    });
+    CoachVoice.instance.say(fb.spoken, c);
+    // Kurz Zeit zum Lesen, bevor der Coach antwortet.
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (!mounted || _game.moves.length != moveNo) return;
+    if (!_awaitCorrection && _computerToMove && _game.outcome == null) _startComputer();
+  }
+
+  /// Fehler korrigieren: letzten eigenen Zug zurücknehmen.
+  void _correctMove({bool withHint = false}) {
+    if (!_game.canUndo) return;
+    _helpUsed = true;
+    setState(() {
+      _game.undo();
+      _awaitCorrection = false;
+      _feedback = null;
+      _hint = null;
+      _coachHint = null;
+      _badgeSquare = null;
+      _selected = null;
+      final clock = _clock;
+      if (clock != null && _game.moves.isNotEmpty) clock.start(_position.sideToMove);
+    });
+    _persist();
+    if (withHint) _coachTip();
+  }
+
+  void _continueAfterMistake() {
+    setState(() => _awaitCorrection = false);
+    if (_computerToMove && _game.outcome == null) _startComputer();
+  }
+
+  /// Gestufter Hinweis – nur in Trainingspartien (ungewertet).
+  Future<void> _coachTip() async {
+    if (!_coachTraining || !_canInteract || _coachEngine == null) return;
+    _helpUsed = true;
+    final pos = _position;
+    final best = await _bestFor(pos);
+    if (!mounted || best == null || pos != _position) return;
+    final stage = ((_hint?.stage ?? 0) + 1).clamp(1, 4);
+    final h = hintFor(pos, best, stage);
+    setState(() {
+      _hint = h;
+      _coachHint = null;
+    });
+    CoachVoice.instance.say(h.text, widget.coach!);
+  }
+
+  /// Gewertete Trainerpartie: nur neutrale Kommentare, keine Hilfen.
+  void _coachReactRated() {
     final c = widget.coach;
     final played = _game.lastMove;
-    if (c == null || played == null) return;
+    if (c == null || played == null || _game.outcome != null) return;
     final byHuman = _position.sideToMove != widget.humanColor;
     final captured = played.move.captured;
-    if (_game.outcome != null) return;
     if (_position.isInCheck(_position.sideToMove) && !byHuman) {
       _coachSay(CoachMoment.check);
     } else if (captured != null && captured.type != PieceType.pawn) {
       _coachSay(byHuman ? CoachMoment.bigCapture : CoachMoment.lostPiece);
-    } else if (captured != null && _game.moves.length % 3 == 0) {
-      _coachSay(CoachMoment.capture);
     }
   }
 
-  /// Tipp vom Trainer – nur in freien (ungewerteten) Partien.
-  Future<void> _coachTip() async {
-    if (!_usedUndo || !_canInteract) return;
-    final r = await _engine.findMove(_position, EngineLevel.all[5],
-        history: _game.positions, maxTimeMs: 600);
-    if (!mounted || r == null) return;
-    setState(() => _coachHint = r.move);
-    _coachSay(CoachMoment.hint);
+  void _afterCoachMove(ChessPosition before, ChessMove m) {
+    final note = explainOwnMove(before, m);
+    _ownMoveCount++;
+    setState(() {
+      _ownMoveNote = note;
+      _advice = null;
+    });
+    if (_coachTraining) {
+      _giveAdvice(note, m);
+      return;
+    }
+    final notable = m.captured != null || m.isCastling || _position.isInCheck(_position.sideToMove);
+    if (note != null && widget.coach != null && (notable || _ownMoveCount % 3 == 0)) {
+      CoachVoice.instance.say(note, widget.coach!);
+    }
   }
+
+  /// Trainingspartie: Der Coach sagt an, worauf du jetzt achten solltest.
+  Future<void> _giveAdvice(String? note, ChessMove? last) async {
+    if (_coachEngine == null || _game.outcome != null) return;
+    final pos = _position;
+    final moveNo = _game.moves.length;
+    final best = await _bestFor(pos);
+    if (!mounted || _game.moves.length != moveNo) return;
+    final adv = adviceFor(pos, best, last, studentElo: _studentElo);
+    setState(() => _advice = adv);
+    final text = [if (note != null) '${tx('Mein Zug:', 'My move:')} $note', '${tx('Jetzt du:', 'Your turn:')} $adv'].join(' ');
+    CoachVoice.instance.say(text, widget.coach!, queue: true);
+  }
+
 
   void _afterMove() {
     _coachHint = null;
-    _coachReact();
+    _hint = null;
+    _advice = null;
+    final byHuman = _vsComputer && _game.lastMove != null &&
+        _position.sideToMove != widget.humanColor;
+    if (widget.coach != null && !byHuman && _game.moves.isNotEmpty) {
+      final mv = _game.lastMove!.move;
+      _afterCoachMove(_game.positions[_game.positions.length - 2], mv);
+    }
+    if (!_coachTraining) _coachReactRated();
     final last = _game.lastMove?.move;
     if (last != null && _game.outcome == null) {
       SoundService.instance.playForMove(
@@ -516,7 +766,13 @@ class _GamePageState extends State<GamePage> {
       _finish(outcome);
     } else {
       _persist();
-      if (_computerToMove) _startComputer();
+      if (_coachTraining && byHuman) {
+        _reviewHumanMove();
+      } else if (_computerToMove) {
+        _startComputer();
+      } else {
+        _prepareCoach();
+      }
     }
   }
 
@@ -669,8 +925,8 @@ class _GamePageState extends State<GamePage> {
             const SizedBox(height: 12),
             Text(
               tx(
-                'Freie Partie – zählt nicht für deine Elo.',
-                'Casual game – does not count for your Elo.',
+                'Gegen den Computer gibt es keine Elo. Elo zählt nur online.',
+                'Computer games do not count for Elo. Only online games do.',
               ),
               key: const Key('unrated_text'),
               textAlign: TextAlign.center,
@@ -744,6 +1000,7 @@ class _GamePageState extends State<GamePage> {
 
   void _undo() {
     if (!_game.canUndo) return;
+    _helpUsed = true;
     setState(() {
       if (_thinking) {
         // Computer rechnet noch: eigenen letzten Zug zurücknehmen.
@@ -755,6 +1012,13 @@ class _GamePageState extends State<GamePage> {
         if (_vsComputer && _computerToMove && _game.canUndo) _game.undo();
       }
       _selected = null;
+      _feedback = null;
+      _hint = null;
+      _coachHint = null;
+      _awaitCorrection = false;
+      _coachChecking = false;
+      _badgeSquare = null;
+      _advice = null;
       _applyAutoRotate();
       // Uhr: Die Restzeiten bleiben, es läuft die Seite am Zug.
       final clock = _clock;
@@ -767,7 +1031,11 @@ class _GamePageState extends State<GamePage> {
       }
     });
     _persist();
-    if (_computerToMove) _startComputer();
+    if (_computerToMove) {
+      _startComputer();
+    } else {
+      _prepareCoach();
+    }
   }
 
   /// Zu zweit: Die Seite am Zug bietet Remis an, die andere entscheidet.
@@ -866,10 +1134,36 @@ class _GamePageState extends State<GamePage> {
                     setSheet(() {});
                     setState(() {
                       _autoRotate = v;
+                      if (v) _tableMode = false;
                       _applyAutoRotate();
                     });
-                    SettingsService.instance
-                        .update((x) => x.copyWith(localAutoRotate: v));
+                    SettingsService.instance.update((x) => x.copyWith(
+                        localAutoRotate: v,
+                        localTableMode: v ? false : null));
+                    _persist();
+                  },
+                ),
+              if (!_vsComputer)
+                SwitchListTile(
+                  key: const Key('table_mode_toggle'),
+                  secondary: Icon(Icons.table_restaurant,
+                      color: AppColors.gold),
+                  title: Text(tx('Tischmodus', 'Table mode')),
+                  subtitle: Text(tx(
+                      'Handy liegt zwischen euch: Die Figuren der oberen Seite stehen auf dem Kopf.',
+                      'Phone lies between you: the pieces of the top side are upside down.')),
+                  value: _tableMode,
+                  activeThumbColor: AppColors.onGold,
+                  activeTrackColor: AppColors.gold,
+                  onChanged: (v) {
+                    setSheet(() {});
+                    setState(() {
+                      _tableMode = v;
+                      if (v) _autoRotate = false;
+                    });
+                    SettingsService.instance.update((x) => x.copyWith(
+                        localTableMode: v,
+                        localAutoRotate: v ? false : null));
                     _persist();
                   },
                 ),
@@ -913,10 +1207,13 @@ class _GamePageState extends State<GamePage> {
       color: color,
       localName: _vsComputer ? null : _localName(color),
       opponentName: widget.event?.opponent ??
-          (widget.coach == null ? null : '${widget.coach!.label} (${widget.coach!.profile.elo})'),
+          (widget.coach == null ? null : widget.coach!.label),
       isComputer: _vsComputer && color != widget.humanColor,
       isHuman: _vsComputer && color == widget.humanColor,
       level: level,
+      levelText: widget.coach != null && widget.coachElo != null
+          ? '${widget.coachElo} Elo · ${coachEloFor(widget.coachElo!).label}'
+          : null,
       active: outcome == null && _position.sideToMove == color,
       thinking: _thinking && _position.sideToMove == color,
       clockMs: _clock?.timeLeft(color),
@@ -927,7 +1224,8 @@ class _GamePageState extends State<GamePage> {
     final modeParts = [
       if (widget.chess960) 'Chess960 · Nr. $_number960',
       widget.timeControl?.longLabel ?? tx('Ohne Uhr', 'No clock'),
-      if (_vsComputer) _usedUndo ? tx('Frei (ungewertet)', 'Casual (unrated)') : tx('Gewertet', 'Rated'),
+      if (widget.coach != null && widget.coachElo != null) '${coachEloFor(widget.coachElo!).label} · ${widget.coachElo} Elo',
+      if (_vsComputer) widget.coach != null ? tx('Trainingspartie', 'Training game') : tx('Ohne Elo', 'No Elo'),
     ];
 
     return RoyalScaffold(
@@ -936,6 +1234,8 @@ class _GamePageState extends State<GamePage> {
         title: Text(
           widget.event != null
               ? widget.event!.title
+              : widget.coach != null
+              ? widget.coach!.label
               : _vsComputer
               ? tx('Gegen den Computer', 'Against the computer')
               : tx('Lokales Spiel', 'Local game'),
@@ -968,19 +1268,81 @@ class _GamePageState extends State<GamePage> {
             width: boardSize,
             child: Stack(
               children: [
-                ChessBoard(
+                AnimatedOpacity(
+                  key: const Key('board_turn_fade'),
+                  // Drehen: 0,35 s den Zug zeigen, dann ausblenden, drehen, einblenden.
+                  opacity: _turning ? 0 : 1,
+                  duration: Duration(milliseconds: _turning ? 600 : 250),
+                  curve: _turning
+                      ? const Interval(0.58, 1, curve: Curves.easeIn)
+                      : Curves.easeOut,
+                  onEnd: _finishTurn,
+                  child: ChessBoard(
                   key: const Key('chess_board'),
                   position: _position,
                   selected: _selected,
                   lastMove: _game.lastMove?.move,
                   moveCount: _game.moves.length,
                   flipped: _flipped,
+                  turnedColor: _turnedColor,
                   interactive: _canInteract,
                   hint: _coachHint,
+                  marks: {
+                    if (_hint?.mark != null) _hint!.mark!: AppColors.gold.withValues(alpha: 0.55),
+                    if (outcome?.reason == GameEndReason.checkmate &&
+                        _position.kingSquare(_position.sideToMove) != null)
+                      _position.kingSquare(_position.sideToMove)!: const Color(0xAAE06B5F),
+                  },
+                  arrows: [
+                    if (_hint?.arrow != null)
+                      BoardArrow(_hint!.arrow!.from, _hint!.arrow!.to, AppColors.gold),
+                    // Coach: grün = besserer Zug, rot = gefährliche Antwort.
+                    if (_hint?.arrow == null && _feedback != null && _feedback!.showArrows) ...[
+                      if (_feedback!.better != null)
+                        BoardArrow(_feedback!.better!.from, _feedback!.better!.to, const Color(0xFF6FBF73)),
+                      if (_feedback!.threat != null)
+                        BoardArrow(_feedback!.threat!.from, _feedback!.threat!.to, const Color(0xFFE06B5F)),
+                    ],
+                  ],
                   onSquareTap: _onSquareTap,
                   onDragStart: _onDragStart,
                   onDrop: _tryMove,
                 ),
+                ),
+                if (_badgeSquare != null && !_turning && _feedback?.quality != null)
+                  _MoveBadge(
+                    square: _badgeSquare!,
+                    flipped: _flipped,
+                    boardSize: boardSize,
+                    quality: _feedback!.quality!,
+                  ),
+                if (_endPause != null)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 8,
+                    child: Center(
+                      child: Material(
+                        color: AppColors.background.withValues(alpha: 0.88),
+                        borderRadius: BorderRadius.circular(20),
+                        child: InkWell(
+                          key: const Key('end_pause_banner'),
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () {
+                            final c = _endPause;
+                            if (c != null && !c.isCompleted) c.complete();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                            child: Text(
+                              '${outcome?.reason.label ?? ''} · ${tx('Tippen für das Ergebnis', 'Tap for the result')}',
+                              style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (_paused)
                   Positioned.fill(
                     child: GestureDetector(
@@ -1018,16 +1380,34 @@ class _GamePageState extends State<GamePage> {
               ],
             ),
           );
-          final coachBubble = widget.coach == null || _coachLine == null
+          final coachPanel = widget.coach == null
               ? null
-              : CoachBubble(persona: widget.coach!, text: _coachLine!);
+              : CoachPanel(
+                  persona: widget.coach!,
+                  elo: widget.coachElo,
+                  training: _coachTraining,
+                  greeting: _coachLine,
+                  feedback: _feedback,
+                  ownMove: _ownMoveNote,
+                  advice: _advice,
+                  hint: _hint,
+                  checking: _coachChecking,
+                  awaitCorrection: _awaitCorrection,
+                  focus: CoachService.instance.topWeakness,
+                  compact: layout.mode == BoardLayoutMode.portrait,
+                  maxHeight: layout.mode == BoardLayoutMode.portrait ? 320 : boardSize * 0.62,
+                  onHint: _coachTraining && _canInteract && (_hint?.stage ?? 0) < 4 ? _coachTip : null,
+                  onCorrect: () => _correctMove(),
+                  onCorrectWithHint: () => _correctMove(withHint: true),
+                  onContinue: _continueAfterMistake,
+                );
           final tools = <Widget>[
-            if (widget.coach != null && _usedUndo)
+            if (_coachTraining)
               BoardToolButton(
                 key: const Key('coach_hint'),
                 icon: Icons.lightbulb_outline,
-                label: tx('Tipp', 'Tip'),
-                onTap: _canInteract ? _coachTip : null,
+                label: tx('Hinweis', 'Hint'),
+                onTap: _canInteract && (_hint?.stage ?? 0) < 4 ? _coachTip : null,
               ),
             if (_undoAllowed)
               BoardToolButton(
@@ -1049,7 +1429,10 @@ class _GamePageState extends State<GamePage> {
               key: const Key('flip_button'),
               icon: Icons.swap_vert,
               label: tx('Drehen', 'Flip'),
-              onTap: () => setState(() => _flipped = !_flipped),
+              onTap: () => setState(() {
+                _turning = false;
+                _flipped = !_flipped;
+              }),
             ),
             if (!_vsComputer)
               BoardToolButton(
@@ -1091,7 +1474,7 @@ class _GamePageState extends State<GamePage> {
                 board: board,
                 topStrip: strip(topColor),
                 bottomStrip: strip(bottomColor),
-                header: [status, const SizedBox(height: 2), modeText, if (coachBubble != null) coachBubble],
+                header: [status, const SizedBox(height: 2), modeText, if (coachPanel != null) coachPanel],
                 moves: _game.moves,
                 moveTableKey: const Key('move_table'),
                 tools: tools,
@@ -1102,7 +1485,8 @@ class _GamePageState extends State<GamePage> {
                 board: board,
                 topStrip: strip(topColor),
                 bottomStrip: strip(bottomColor),
-                header: [status, modeText, if (coachBubble != null) coachBubble],
+                header: [status, modeText],
+                underBoard: [if (coachPanel != null) coachPanel],
                 moves: _game.moves,
                 moveController: _moveScroll,
                 tools: tools,
@@ -1121,6 +1505,7 @@ class _PlayerStrip extends StatelessWidget {
     required this.isComputer,
     required this.isHuman,
     required this.level,
+    this.levelText,
     required this.active,
     required this.thinking,
     this.clockMs,
@@ -1141,6 +1526,9 @@ class _PlayerStrip extends StatelessWidget {
   final bool isComputer;
   final bool isHuman;
   final EngineLevel? level;
+
+  /// Eigener Text für das Stärke-Schild (Coach: gewählte Elo + Rang).
+  final String? levelText;
   final bool active;
   final bool thinking;
 
@@ -1209,7 +1597,7 @@ class _PlayerStrip extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '${tx('Stufe', 'Level')} ${level!.number} · ${level!.name}',
+                        levelText ?? '${tx('Stufe', 'Level')} ${level!.number} · ${level!.name}',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: AppColors.gold,
@@ -1223,15 +1611,7 @@ class _PlayerStrip extends StatelessWidget {
               ],
             ),
           ),
-          if (thinking)
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.gold,
-              ),
-            ),
+          if (thinking) const CalmThinking(size: 16),
           if (clockMs != null) ...[
             const SizedBox(width: 10),
             _ClockFace(
@@ -1472,6 +1852,54 @@ class _ActionChip extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Bewertungs-Symbol am Zielfeld des letzten eigenen Zuges (Coach-Partie).
+class _MoveBadge extends StatelessWidget {
+  const _MoveBadge({
+    required this.square,
+    required this.flipped,
+    required this.boardSize,
+    required this.quality,
+  });
+  final int square;
+  final bool flipped;
+  final double boardSize;
+  final MoveQuality quality;
+
+  @override
+  Widget build(BuildContext context) {
+    final cell = boardSize / 8;
+    final col = flipped ? 7 - fileOf(square) : fileOf(square);
+    final row = flipped ? rankOf(square) : 7 - rankOf(square);
+    final (Color color, IconData icon) = switch (quality) {
+      MoveQuality.best => (const Color(0xFF4CAF7A), Icons.star),
+      MoveQuality.good => (const Color(0xFF6FBF73), Icons.thumb_up),
+      MoveQuality.inaccuracy => (const Color(0xFFE6C34A), Icons.priority_high),
+      MoveQuality.mistake => (const Color(0xFFE8A04A), Icons.help_outline),
+      MoveQuality.blunder => (const Color(0xFFE06B5F), Icons.close),
+    };
+    final size = (cell * 0.42).clamp(16.0, 30.0);
+    return Positioned(
+      key: const Key('move_badge'),
+      left: (col + 1) * cell - size * 0.8,
+      top: row * cell - size * 0.2,
+      child: IgnorePointer(
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 1.5),
+            boxShadow: const [BoxShadow(blurRadius: 4, color: Color(0x66000000))],
+          ),
+          child: Icon(icon, size: size * 0.66, color: Colors.white),
         ),
       ),
     );

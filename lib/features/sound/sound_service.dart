@@ -12,7 +12,10 @@ enum GameSound {
   move('sounds/move.wav'),
   capture('sounds/capture.wav'),
   check('sounds/check.wav'),
-  end('sounds/end.wav');
+  end('sounds/end.wav'),
+  win('sounds/win.wav'),
+  loss('sounds/loss.wav'),
+  draw('sounds/draw.wav');
 
   const GameSound(this.asset);
 

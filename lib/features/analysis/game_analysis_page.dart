@@ -68,11 +68,21 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
       _game,
       msPerPosition: _game.moves.isEmpty ? 2000 : null,
       persist: widget.persist,
+      stepwise: true,
     );
   }
 
   void _go(int ply) =>
       setState(() => _ply = ply.clamp(0, _game.moves.length).toInt());
+
+  /// Name einer Seite (ohne Namen: „Weiß“/„Schwarz“).
+  String _name(PieceColor c) =>
+      (c == PieceColor.white ? widget.white : widget.black) ?? c.label;
+
+  /// Wer hat gezogen? „Du (Weiß)“, „Computer 4 (Schwarz)“ …
+  String _who(PieceColor c) => widget.focus == c
+      ? tx('Du (${c.label})', 'You (${c.label})')
+      : '${_name(c)} (${c.label})';
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +147,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                     _ModeButtons(
                       deep: false,
                       onQuick: () => _service.request(widget.id, _game,
-                          persist: widget.persist),
+                          persist: widget.persist, stepwise: true),
                       onDeep: () => _service.request(widget.id, _game,
                           persist: widget.persist, mode: AnalysisMode.deep),
                     ),
@@ -147,6 +157,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                     _DepthLine(
                       deep: _service.isDeep(widget.id),
                       running: progress,
+                      onCancel: () => _service.cancel(widget.id),
                       onDeep: () => _service.request(widget.id, _game,
                           persist: widget.persist, mode: AnalysisMode.deep),
                     ),
@@ -155,8 +166,9 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                   if (_game.moves.isNotEmpty) ...[
                     _Summary(
                       analysis: analysis,
-                      white: widget.white ?? tx('Weiß', 'White'),
-                      black: widget.black ?? tx('Schwarz', 'Black'),
+                      white: _name(PieceColor.white),
+                      black: _name(PieceColor.black),
+                      focus: widget.focus,
                     ),
                     const SizedBox(height: 12),
                     _EvalBar(scoreWhite: analysis.evals[_ply.clamp(0, analysis.evals.length - 1).toInt()].scoreWhite),
@@ -166,6 +178,13 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                       moves: analysis.moves,
                       selectedPly: _ply,
                       onSelect: _go,
+                      focus: widget.focus,
+                    ),
+                    const SizedBox(height: 6),
+                    _PointCaption(
+                      analysis: analysis,
+                      ply: _ply,
+                      who: _who,
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -182,6 +201,8 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                   _MoveCard(
                     analysis: analysis,
                     ply: _ply,
+                    who: _who,
+                    focus: widget.focus,
                     showBest: _showBest,
                     onToggleBest: () => setState(() => _showBest = !_showBest),
                   ),
@@ -190,9 +211,9 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
                   _PlayerReport(
                     analysis: analysis,
                     color: widget.focus ?? PieceColor.white,
-                    name: widget.focus == null
-                        ? null
-                        : (widget.focus == PieceColor.white ? widget.white : widget.black),
+                    name: widget.focus == null ? _name(PieceColor.white) : null,
+                    opponentName: _name((widget.focus ?? PieceColor.white).opposite),
+                    who: _who,
                     onJump: _go,
                     onTrain: (list) => openPuzzles(context, PuzzleMode.own, list: list),
                     mistakePuzzles: () => _mistakePuzzles(analysis),
@@ -391,7 +412,8 @@ class _Progress extends StatelessWidget {
           Text(
             p == null
                 ? step
-                : '${p.deep ? tx('Gründliche Analyse', 'Deep analysis') : tx('Schnelle Analyse', 'Quick analysis')} · ${(p.value * 100).round()} %',
+                : '${p.stages > 1 ? '${tx('Stufe', 'Stage')} ${p.stage}/${p.stages} · ' : ''}'
+                    '${p.deep ? tx('Gründliche Analyse', 'Deep analysis') : p.stage == 1 && p.stages > 1 ? tx('Erster schneller Blick', 'First quick look') : tx('Schnelle Analyse', 'Quick analysis')} · ${(p.value * 100).round()} %',
             key: const Key('analysis_progress'),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
@@ -457,10 +479,14 @@ class _ModeButtons extends StatelessWidget {
 
 /// Zeigt, wie genau die Analyse ist, und bietet die gründliche an.
 class _DepthLine extends StatelessWidget {
-  const _DepthLine({required this.deep, required this.running, required this.onDeep});
+  const _DepthLine(
+      {required this.deep, required this.running, required this.onDeep, required this.onCancel});
   final bool deep;
   final AnalysisProgress? running;
   final VoidCallback onDeep;
+
+  /// Laufende genauere Analyse abbrechen (das bisherige Ergebnis bleibt).
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -468,8 +494,8 @@ class _DepthLine extends StatelessWidget {
     final text = deep
         ? tx('Gründliche Analyse', 'Deep analysis')
         : r != null
-            ? tx('Schnelle Analyse · gründliche läuft (${(r.value * 100).round()} %)',
-                'Quick analysis · deep running (${(r.value * 100).round()} %)')
+            ? tx('Erstes Ergebnis steht · Stufe ${r.stage}/${r.stages} rechnet genauer (${(r.value * 100).round()} %)',
+                'First result ready · stage ${r.stage}/${r.stages} refining (${(r.value * 100).round()} %)')
             : tx('Schnelle Analyse', 'Quick analysis');
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -488,6 +514,12 @@ class _DepthLine extends StatelessWidget {
             onPressed: onDeep,
             child: Text(tx('Gründlich prüfen', 'Analyse deeper')),
           ),
+        if (r != null)
+          TextButton(
+            key: const Key('analysis_cancel_refine'),
+            onPressed: onCancel,
+            child: Text(tx('Abbrechen', 'Cancel')),
+          ),
       ],
     );
   }
@@ -498,11 +530,13 @@ class _Summary extends StatelessWidget {
     required this.analysis,
     required this.white,
     required this.black,
+    this.focus,
   });
 
   final GameAnalysis analysis;
   final String white;
   final String black;
+  final PieceColor? focus;
 
   @override
   Widget build(BuildContext context) {
@@ -513,11 +547,38 @@ class _Summary extends StatelessWidget {
          padding: const EdgeInsets.symmetric(horizontal: 6),
          child: Column(
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: c == PieceColor.white
+                        ? const Color(0xFFF2ECDF)
+                        : const Color(0xFF1B1B1F),
+                    border: Border.all(color: AppColors.gold, width: 1),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
             Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+              focus == null
+                  ? c.label
+                  : focus == c
+                      ? tx('${c.label} · Du', '${c.label} · You')
+                      : tx('${c.label} · Gegner', '${c.label} · Opponent'),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
             ),
             const SizedBox(height: 2),
             Text(
@@ -543,6 +604,7 @@ class _Summary extends StatelessWidget {
                 ])
                   Text(
                     '${s.count(mc)} ${mc.label}',
+                    key: Key('count_${c.name}_${mc.name}'),
                     style: TextStyle(
                       color: moveClassColor(mc),
                       fontSize: 12.5,
@@ -550,6 +612,14 @@ class _Summary extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tx('${s.errors.length} Fehler von $name',
+                  '${s.errors.length} errors by $name'),
+              key: Key('errors_${c.name}'),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
             ),
           ],
         ),
@@ -578,10 +648,14 @@ class _MoveCard extends StatelessWidget {
     required this.ply,
     required this.showBest,
     required this.onToggleBest,
+    required this.who,
+    this.focus,
   });
 
   final GameAnalysis analysis;
   final int ply;
+  final String Function(PieceColor) who;
+  final PieceColor? focus;
   final bool showBest;
   final VoidCallback onToggleBest;
 
@@ -650,10 +724,34 @@ class _MoveCard extends StatelessWidget {
               ),
             ],
           ),
+          if (move != null && move.moveClass.isError) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('error_owner'),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: (focus == null || focus == move.mover
+                        ? moveClassColor(move.moveClass)
+                        : AppColors.gold)
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                focus == null
+                    ? tx('${move.moveClass.label} von ${who(move.mover)}',
+                        '${move.moveClass.label} by ${who(move.mover)}')
+                    : focus == move.mover
+                        ? tx('Dein Fehler', 'Your mistake')
+                        : tx('Fehler des Gegners – ${who(move.mover)}. Chance für dich!',
+                            'Opponent\'s mistake – ${who(move.mover)}. A chance for you!'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
           if (move != null) ...[
             const SizedBox(height: 8),
             Text(
-              '${move.mover.label}: ${plainMove(analysis.game.positions[move.ply], move.played, san(move.playedSan))}',
+              '${who(move.mover)}: ${plainMove(analysis.game.positions[move.ply], move.played, san(move.playedSan))}',
               key: const Key('played_plain'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
@@ -808,6 +906,8 @@ class _PlayerReport extends StatelessWidget {
     required this.analysis,
     required this.color,
     required this.name,
+    required this.opponentName,
+    required this.who,
     required this.onJump,
     required this.onTrain,
     required this.mistakePuzzles,
@@ -815,6 +915,8 @@ class _PlayerReport extends StatelessWidget {
   final GameAnalysis analysis;
   final PieceColor color;
   final String? name;
+  final String opponentName;
+  final String Function(PieceColor) who;
   final void Function(int ply) onJump;
   final void Function(List<Puzzle> list) onTrain;
   final List<Puzzle> Function() mistakePuzzles;
@@ -823,6 +925,7 @@ class _PlayerReport extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = analysis.summary(color);
     final errors = s.errors;
+    final oppErrors = analysis.summary(color.opposite).errors;
     final key = analysis.keyMoments();
     final train = mistakePuzzles();
     Widget stat(String label, int n, String k) => Column(children: [
@@ -851,7 +954,17 @@ class _PlayerReport extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(m.explanation, style: const TextStyle(fontSize: 13, height: 1.3)),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: '${who(m.mover)} · ${san(m.playedSan)}\n',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: m.mover == color ? AppColors.text : AppColors.textMuted)),
+                    TextSpan(text: m.explanation),
+                  ]),
+                  style: const TextStyle(fontSize: 13, height: 1.3),
+                ),
               ),
             ]),
           ),
@@ -897,8 +1010,24 @@ class _PlayerReport extends StatelessWidget {
         ],
         if (errors.isNotEmpty) ...[
           const SizedBox(height: 14),
-          Text(tx('Deine Fehler', 'Your mistakes'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(
+              name == null
+                  ? tx('Deine Fehler (${errors.length})', 'Your mistakes (${errors.length})')
+                  : tx('Fehler von $name (${errors.length})', 'Mistakes by $name (${errors.length})'),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
           for (final m in errors.take(8)) moveRow(m, 'error_ply'),
+        ],
+        if (oppErrors.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Text(
+              name == null
+                  ? tx('Fehler von $opponentName (${oppErrors.length}) – deine Chancen',
+                      'Mistakes by $opponentName (${oppErrors.length}) – your chances')
+                  : tx('Fehler von $opponentName (${oppErrors.length})',
+                      'Mistakes by $opponentName (${oppErrors.length})'),
+              key: const Key('opp_errors_title'),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          for (final m in oppErrors.take(8)) moveRow(m, 'opp_error_ply'),
         ],
         if (train.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -912,6 +1041,35 @@ class _PlayerReport extends StatelessWidget {
           ),
         ],
       ]),
+    );
+  }
+}
+
+/// Zeile unter dem Graphen: was am gewählten Punkt passiert ist.
+class _PointCaption extends StatelessWidget {
+  const _PointCaption({required this.analysis, required this.ply, required this.who});
+  final GameAnalysis analysis;
+  final int ply;
+  final String Function(PieceColor) who;
+
+  @override
+  Widget build(BuildContext context) {
+    final i = ply.clamp(0, analysis.evals.length - 1).toInt();
+    final eval = formatEval(analysis.evals[i].scoreWhite);
+    final m = i == 0 || i - 1 >= analysis.moves.length ? null : analysis.moves[i - 1];
+    final text = m == null
+        ? '${tx('Startstellung', 'Starting position')} · $eval'
+        : '${tx('Zug', 'Move')} ${m.ply ~/ 2 + 1}${m.mover == PieceColor.white ? '.' : '…'} '
+            '${san(m.playedSan)} · ${who(m.mover)} · ${m.moveClass.label} · $eval';
+    return Text(
+      text,
+      key: const Key('graph_caption'),
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: m != null && m.moveClass.isError ? moveClassColor(m.moveClass) : AppColors.textMuted,
+      ),
     );
   }
 }

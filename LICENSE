@@ -1,0 +1,34 @@
+ChessVerse (vorläufiger Name; geplanter Name: ChessRegent)
+Copyright (c) 2026 David Erdtmann. Alle Rechte vorbehalten.
+All rights reserved.
+
+Entwickler und Urheber: David Erdtmann
+
+Diese Software ist KEINE Open-Source-Software. Der gesamte Quellcode, das
+Design (u. a. „Royal Luxury“), die Texte, Lerninhalte, Rätsel und die
+eigene Schach-Engine dieses Projekts sind urheberrechtlich geschützt und
+Eigentum von David Erdtmann.
+
+Ohne vorherige schriftliche Erlaubnis von David Erdtmann ist es nicht
+gestattet, diese Software oder Teile davon zu kopieren, zu verändern, zu
+veröffentlichen, zu verbreiten, zu verkaufen, unterzulizenzieren oder
+darauf aufbauende Werke zu erstellen.
+
+-------------------------------------------------------------------------
+English summary: This software is proprietary. All source code, design,
+texts, learning content, puzzles and the chess engine of this project are
+the copyrighted property of David Erdtmann. No copying, modification,
+publication, distribution, sale or sublicensing, in whole or in part,
+without prior written permission of David Erdtmann.
+-------------------------------------------------------------------------
+
+Ausnahmen (Drittinhalte mit eigener Lizenz):
+Einige Bestandteile stammen von anderen Urhebern und stehen unter deren
+eigenen, freien Lizenzen. Für diese gilt die jeweilige Lizenz, nicht der
+Vorbehalt oben:
+  - Schachfiguren: siehe assets/pieces/LICENSE.txt und die LICENSE.txt in
+    den Unterordnern von assets/pieces/
+  - Sounds: siehe assets/sounds/LICENSE.txt
+  - Schriften: siehe assets/fonts/OFL-*.txt (SIL Open Font License)
+  - Flutter- und Dart-Pakete: siehe pubspec.yaml bzw. die Lizenzseite in
+    der App (Einstellungen > Über die App > Lizenzen)
