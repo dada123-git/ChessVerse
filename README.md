@@ -1,4 +1,4 @@
-# ChessVerse – Alpha 0.81.0
+# ChessRegent – Alpha 0.81.0
 
 All-in-One-Schach-App (Flutter/Dart), Design „Royal Luxury“.
 
@@ -196,7 +196,7 @@ Keine Open-Source-Software – Bedingungen siehe [LICENSE](LICENSE).
 - **Gegner**: 40 erfundene Spieler (650–2650) mit Charakter. Die Computer-Stufe richtet sich nach ihrer Wertung. Ihre Partien untereinander werden nach Elo-Wahrscheinlichkeit ausgewürfelt.
 - **Rivalen, Sponsoren, Weltrangliste, Schlagzeilen, Bilanz**. Alle Namen, Firmen und Taler sind erfunden bzw. virtuell.
 - **Titel**: CV-Vereinsspieler (1000), CV-Regionalmeister (1300), CV-Nationalmeister (1600), CV-Internationaler Meister (1950), CV-Großmeister (2300), CV-Weltmeister (Sieg im Weltfinale). Keine FIDE-Titel.
-- Turnierpartien zählen auch für deine ChessVerse-Wertung und den Verlauf. Zurücknehmen ist dort aus. Wer die Partie verlässt, kann sie neu starten.
+- Turnierpartien zählen auch für deine ChessRegent-Wertung und den Verlauf. Zurücknehmen ist dort aus. Wer die Partie verlässt, kann sie neu starten.
 - Speicher: `chessverse.career.v1`. Tests: `test/career_test.dart`.
 
 ## Lernplattform, Etappe 4 (Alpha 0.15.0) – Schachbibliothek
@@ -223,7 +223,7 @@ Keine Open-Source-Software – Bedingungen siehe [LICENSE](LICENSE).
 - **Prüfungen** ohne Tipps, bestanden ab 80 %. Dann gibt es ein **App-Zertifikat** (deutlich gekennzeichnet: kein offizieller Schachtitel).
 - **Wiederholen**: Schwache Themen (unter 75 % richtig, aus Akademie und Rätseln) mit passenden Lektionen und Rätseln.
 - Inhalte: `lib/features/academy/academy_content.dart` (eigene Texte und Stellungen, jede Stellung wird in `test/academy_test.dart` geprüft). Speicher: `chessverse.academy.v1`.
-- **Neue ChessVerse-Wertung** (Wunsch aus dem Test): Start bei 0. Am Anfang gibt es doppeltes Plus und nur ein Viertel Minus, ab 1000 Punkten normal, danach wird Plus kleiner. Siege gegen starke Stufen bringen mehr, gegen zu schwache wenig. Nach der Analyse kommt ein Bonus dazu (Genauigkeit ab 70/80/90 %: +2/+5/+8, dazu +1 je 3 beste Züge, max. +6). Die Wertung fällt nie unter 0. Alte Partien werden beim ersten Start automatisch nachgerechnet. Intern läuft die Elo-Schätzung weiter (Statistik-Seite).
+- **Neue ChessRegent-Wertung** (Wunsch aus dem Test): Start bei 0. Am Anfang gibt es doppeltes Plus und nur ein Viertel Minus, ab 1000 Punkten normal, danach wird Plus kleiner. Siege gegen starke Stufen bringen mehr, gegen zu schwache wenig. Nach der Analyse kommt ein Bonus dazu (Genauigkeit ab 70/80/90 %: +2/+5/+8, dazu +1 je 3 beste Züge, max. +6). Die Wertung fällt nie unter 0. Alte Partien werden beim ersten Start automatisch nachgerechnet. Intern läuft die Elo-Schätzung weiter (Statistik-Seite).
 
 ## Lernplattform, Etappe 1 (Alpha 0.12.0) – Rätsel und Taktik
 - **Rätsel-Übersicht** (Lernen → Taktikrätsel): Rätselwertung, gelöste Rätsel, Quote, beste Wertung, beste Serie, Tagesrätsel in Folge.
@@ -289,7 +289,7 @@ Geprüft am 11.12.2026 auf dem Linux-Testrechner: `flutter analyze` ohne Meldung
 
 ## Alpha 0.7.0 – Fundament-Update
 - **material_ui statt material.dart:** Flutter 3.50 hat `package:flutter/material.dart` als veraltet markiert. Alle Dateien nutzen jetzt das offizielle Nachfolgepaket `material_ui` (Herausgeber flutter.dev, Lizenz BSD-3-Clause, kostenlos auch kommerziell). Aussehen unverändert.
-- **App-ID:** `de.chessverse.app` (Android `namespace`/`applicationId`, Kotlin-Ordner `kotlin/de/chessverse/app/`), App-Name „ChessVerse“ in Android und im Browser. Name ist noch vorläufig: vor der ersten Store-Veröffentlichung final prüfen, danach lässt sich die ID nicht mehr ändern.
+- **App-ID:** `de.chessverse.app` (Android `namespace`/`applicationId`, Kotlin-Ordner `kotlin/de/chessverse/app/`), App-Name „ChessRegent“ in Android und im Browser (seit 0.92, vorher ChessVerse). App-ID, Paketname `chessverse` und Speicher-Schlüssel `chessverse.*.v1` bleiben bewusst gleich, damit gespeicherte Daten erhalten bleiben. App-ID vor der ersten Store-Veröffentlichung final festlegen, danach lässt sich die ID nicht mehr ändern.
 - **Engine im Hintergrund:** Der Computer rechnet nicht mehr im Bedien-Thread.
   - Browser: Web Worker `web/engine_worker.js` (erzeugt aus `tool/engine_worker.dart`)
   - Android/iOS/Desktop: eigenes Dart-Isolate
@@ -431,7 +431,7 @@ flutter test
 | Alpha 0.10.0 | 6.8 | Einstellungen und Personalisierung: Hell/Dunkel, 6 Bretter, 3 Figurensätze, Animationen, Sounds, Zug-Hinweise, Koordinaten, Auto-Dame, Deutsch/Englisch, große Schrift, hoher Kontrast |
 | Alpha 0.11.0 | 6.9/6.10 | Erste spielbare Alpha: Englisch komplett, Animationsfehler behoben, Robustheitstests (Zufallspartien, Chess960), Release-Build geprüft, CHANGELOG |
 | Alpha 0.12.0 | Lernplattform 1 | Rätsel: Tagesrätsel, Taktiktraining (adaptiv), Matt in 1–3, Zeit-Challenge, Rätsel aus eigenen Fehlern, Rekorde, eigener Rätsel-Generator |
-| Alpha 0.13.0 | Lernplattform 2 | Schachakademie (3 Lernpfade, 6 Kurse, 18 Lektionen, Einstufungstest, Prüfungen, App-Zertifikate, Wiederholung), neue ChessVerse-Wertung ab 0 mit Bonus für starke Züge |
+| Alpha 0.13.0 | Lernplattform 2 | Schachakademie (3 Lernpfade, 6 Kurse, 18 Lektionen, Einstufungstest, Prüfungen, App-Zertifikate, Wiederholung), neue ChessRegent-Wertung ab 0 mit Bonus für starke Züge |
 | Alpha 0.14.0 | Lernplattform 3 | Persönlicher Trainer (3 Persönlichkeiten, Tagesplan, Wochenziele, Ziele), Chess DNA, Second Chance, What If |
 | Alpha 0.15.0 | Lernplattform 4 | Schachbibliothek: 31 Eröffnungen, 52 Begriffe, 6 klassische Partien, eigenes Repertoire, Favoriten, Notizen |
 | Alpha 0.16.0 | Karriere | Karrieremodus offline: Spieler erstellen, 40 Computerspieler mit Charakter, 10 Turniere pro Saison (Schweizer System, Rundenturnier, Arena), Weltrangliste, Rivalen, Sponsoren, Wochenentscheidungen, virtuelle CV-Titel |
@@ -486,7 +486,7 @@ flutter test
 | Alpha 0.63.0 | Glicko Rating Update | Glicko-Wertung Bullet/Blitz/Rapid/Computer |
 | Alpha 0.64.0 | Statistics Update | Elo-Verlauf, Spielzeit, Serien |
 | Alpha 0.65.0 | Achievement Update | 20 Royal Achievements |
-| Alpha 0.66.0 | Royal Rank Update | Zehn Ränge von Royal Bronze bis ChessVerse Legend |
+| Alpha 0.66.0 | Royal Rank Update | Zehn Ränge von Royal Bronze bis ChessRegent Legend |
 | Alpha 0.67.0 | Royal Banner Update | Profil-Banner mit 10 Kollektionen, Rang-Rahmen und Editor |
 | Alpha 0.68.0 | Branding & App Icon Update | Eigenes Logo „Kronen-Turm“, neue App-Symbole und Store-Grafiken |
 | Alpha 0.69.0 | Quality & Performance Update | Kalibrierte Computer-Stufen, Datensicherung, kompakte Erfolge |

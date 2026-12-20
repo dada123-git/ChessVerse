@@ -1,0 +1,19 @@
+Alpha 0.91.0 – Anmeldung mit Konto. Diese 16 Dateien nach C:\dev\ChessVerse kopieren
+(setzt 0.90 Räuberschach voraus):
+supabase/019_accounts.sql
+lib/features/account/account_service.dart
+lib/features/account/account_pages.dart
+lib/features/account/account_card.dart
+lib/features/account/page_reload_stub.dart
+lib/features/account/page_reload_web.dart
+lib/features/online/online_api.dart
+lib/features/online/supabase_api.dart
+lib/features/online/online_service.dart
+lib/main.dart
+lib/app.dart
+lib/features/profile/profile_page.dart
+test/account_test.dart
+pubspec.yaml
+lib/core/app_info.dart
+CHANGELOG.md
+Danach in Supabase: SQL 019 ausführen und „Confirm email“ ausschalten.

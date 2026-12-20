@@ -1,4 +1,4 @@
-ChessVerse – Figurensatz "Fantasy"
+ChessRegent – Figurensatz "Fantasy"
 ==================================
 
 Figurensatz: "Fantasy" von Maurizio Monge
@@ -6,7 +6,7 @@ Quelle:      https://github.com/maurimo/chess-art
              (auch auf lichess.org als Satz "fantasy" verwendet)
 Lizenz:      MIT (siehe unten)
 
-Änderungen durch ChessVerse (11.12.2026):
+Änderungen durch ChessRegent (11.12.2026):
 - als PNG in 3 Auflösungen gerendert (96/192/288 px), mit weichem Schatten
 - Farben unverändert
 

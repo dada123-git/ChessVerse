@@ -49,15 +49,17 @@ String buildPgn({
   final start = game.positions.first;
   result ??= pgnResult(outcome);
   final tags = <String, String>{
-    'Event': 'ChessVerse',
-    'Site': site ?? 'ChessVerse App',
+    'Event': 'ChessRegent',
+    'Site': site ?? 'ChessRegent App',
     'Date': _date(date),
     'Round': '-',
     'White': white,
     'Black': black,
     'Result': result,
     if (start.chess960) 'Variant': 'Chess960',
-    if (start.chess960 || start.toFen() != ChessPosition.initialFen) ...{
+    if (start.antichess) 'Variant': 'Antichess',
+    if (start.chess960 ||
+        (!start.antichess && start.toFen() != ChessPosition.initialFen)) ...{
       'SetUp': '1',
       'FEN': start.toFen(),
     },

@@ -1,4 +1,4 @@
-# ChessVerse – „Nächstes Update“ (Alpha 0.71 bis 0.79)
+# ChessRegent – „Nächstes Update“ (Alpha 0.71 bis 0.79)
 
 Stand: 16.12.2026. Aufbauend auf 0.70, nichts neu gebaut, was schon lief.
 

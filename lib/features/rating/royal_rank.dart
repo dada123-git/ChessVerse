@@ -1,4 +1,4 @@
-/// Royal-Ränge: zehn Stufen von Royal Bronze bis ChessVerse Legend.
+/// Royal-Ränge: zehn Stufen von Royal Copper bis ChessRegent Legend.
 ///
 /// - Jede Wertungskategorie (Bullet, Blitz, Rapid, Computer) hat ihren
 ///   eigenen Rang. Vorläufige Wertungen haben noch keinen Rang.
@@ -18,8 +18,10 @@ import '../../core/l10n/strings.dart';
 import 'rating_book.dart';
 
 enum RoyalRank {
-  bronze(0, 'I', 'Royal Bronze', Color(0xFF9C6B3E), 'schlichter Bronzerahmen', 'plain bronze frame'),
-  copper(1000, 'II', 'Royal Copper', Color(0xFFC0714A), 'gravierter Kupferrahmen', 'engraved copper frame'),
+  // Reihenfolge seit 0.92 (Entscheidung M): Kupfer vor Bronze, weil Bronze
+  // eine Legierung aus Kupfer und Zinn ist.
+  copper(0, 'I', 'Royal Copper', Color(0xFFC0714A), 'schlichter Kupferrahmen', 'plain copper frame'),
+  bronze(1000, 'II', 'Royal Bronze', Color(0xFF9C6B3E), 'gravierter Bronzerahmen', 'engraved bronze frame'),
   silver(1200, 'III', 'Royal Silver', Color(0xFFC9CED6), 'eleganter Silberrahmen', 'elegant silver frame'),
   gold(1400, 'IV', 'Royal Gold', Color(0xFFD4B477), 'ornamentierter Goldrahmen', 'ornamented gold frame'),
   platinum(1600, 'V', 'Royal Platinum', Color(0xFFAFC2CC), 'Metallrahmen in Platin', 'platinum metal frame'),
@@ -27,7 +29,7 @@ enum RoyalRank {
   diamond(2000, 'VII', 'Royal Diamond', Color(0xFF9ED8F0), 'Kristallrahmen', 'crystal frame'),
   master(2200, 'VIII', 'Royal Master', Color(0xFF9A76D8), 'Obsidian mit violetten Ornamenten', 'obsidian with violet ornaments'),
   imperial(2400, 'IX', 'Royal Imperial', Color(0xFFC8494A), 'königliches Wappen mit Ornamenten', 'royal crest and ornaments'),
-  legend(2600, 'X', 'ChessVerse Legend', Color(0xFFF2D48A), 'Kronen-Design', 'crown design');
+  legend(2600, 'X', 'ChessRegent Legend', Color(0xFFF2D48A), 'Kronen-Design', 'crown design');
 
   const RoyalRank(this.minElo, this.numeral, this.title, this.color, this._rewardDe, this._rewardEn);
 
@@ -56,13 +58,13 @@ enum RoyalRank {
 
   /// Spanne als Text („1000–1199“, „unter 1000“, „ab 2600“).
   String get rangeText {
-    if (this == bronze) return tx('unter 1000', 'below 1000');
+    if (this == copper) return tx('unter 1000', 'below 1000');
     if (this == legend) return tx('ab 2600', '2600+');
     return '$minElo–${maxElo! - 1}';
   }
 
   static RoyalRank forElo(int elo) {
-    var r = bronze;
+    var r = copper;
     for (final x in values) {
       if (elo >= x.minElo) r = x;
     }
@@ -106,7 +108,7 @@ bool rankRewardUnlocked(RatingBook book, RoyalRank rank) {
   final r = RoyalRank.forElo(elo);
   final next = r.next;
   if (next == null) return (1, 0);
-  final lo = r == RoyalRank.bronze ? 600 : r.minElo;
+  final lo = r == RoyalRank.copper ? 600 : r.minElo;
   final span = next.minElo - lo;
   final p = ((elo - lo) / span).clamp(0.0, 1.0);
   return (p, max(0, next.minElo - elo));
@@ -117,10 +119,16 @@ bool rankRewardUnlocked(RatingBook book, RoyalRank rank) {
 /// Rang-Abzeichen. Jede Stufe hat eine eigene Form, nicht nur eine Farbe.
 /// [rank] null = noch ohne Rang (vorläufig).
 class RankBadge extends StatelessWidget {
-  const RankBadge({super.key, required this.rank, this.size = 40, this.locked = false});
+  const RankBadge({super.key, required this.rank, this.size = 40, this.locked = false, this.tint, this.label});
 
   final RoyalRank? rank;
   final double size;
+
+  /// Andere Farbe bei gleicher Form (für die Computer-Stufen Holz und Eisen).
+  final Color? tint;
+
+  /// Name für Vorlesehilfen, falls abweichend vom Rang.
+  final String? label;
 
   /// Ausgegraut (noch nicht erreicht).
   final bool locked;
@@ -128,21 +136,22 @@ class RankBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: rank?.title ?? tx('Ohne Rang', 'Unranked'),
+      label: label ?? rank?.title ?? tx('Ohne Rang', 'Unranked'),
       child: SizedBox(
         width: size,
         height: size * 1.12,
-        child: CustomPaint(painter: _RankPainter(rank, locked)),
+        child: CustomPaint(painter: _RankPainter(rank, locked, tint)),
       ),
     );
   }
 }
 
 class _RankPainter extends CustomPainter {
-  _RankPainter(this.rank, this.locked);
+  _RankPainter(this.rank, this.locked, [this.tint]);
 
   final RoyalRank? rank;
   final bool locked;
+  final Color? tint;
 
   static const _ink = Color(0xFF101114);
 
@@ -163,7 +172,7 @@ class _RankPainter extends CustomPainter {
       _unranked(canvas, w, h);
       return;
     }
-    final base = _c(r.color);
+    final base = _c(tint ?? r.color);
     final dark = Color.lerp(base, _ink, 0.55)!;
     final light = Color.lerp(base, const Color(0xFFFFFFFF), 0.35)!;
     final body = _bodyPath(r, w, h);
@@ -183,9 +192,9 @@ class _RankPainter extends CustomPainter {
     canvas.drawPath(body, stroke);
 
     switch (r) {
-      case RoyalRank.bronze:
-        break;
       case RoyalRank.copper:
+        break;
+      case RoyalRank.bronze:
         // Gravur: zweite, feine Innenlinie.
         canvas.drawPath(
           _shield(w, h, inset: w * 0.12),
@@ -379,5 +388,5 @@ class _RankPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RankPainter old) => old.rank != rank || old.locked != locked;
+  bool shouldRepaint(_RankPainter old) => old.rank != rank || old.locked != locked || old.tint != tint;
 }

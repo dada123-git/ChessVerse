@@ -100,7 +100,8 @@ class HomePage extends StatelessWidget {
                 _Hero(
                   greeting: _greeting(DateTime.now()),
                   name: data.profile.displayName,
-                  rating: data.rating,
+                  // Elo gibt es nur online (seit 0.86 keine Computer-Elo).
+                  rating: data.ratings.bestConfirmedOnline()?.$2,
                   level: data.level,
                   streak: data.streakDays(),
                   newcomer: data.history.isEmpty,
@@ -294,11 +295,11 @@ class _Hero extends StatelessWidget {
     this.newcomer = false,
   });
 
-  /// Noch keine Partie gespielt: „Willkommen bei ChessVerse“ statt „zurück“.
+  /// Noch keine Partie gespielt: „Willkommen bei ChessRegent“ statt „zurück“.
   final bool newcomer;
   final String greeting;
   final String name;
-  final int rating;
+  final int? rating;
   final int level;
   final int streak;
 
@@ -326,7 +327,7 @@ class _Hero extends StatelessWidget {
                   const SizedBox(height: 10),
                   Text(
                     newcomer
-                        ? tx('Willkommen bei ChessVerse!', 'Welcome to ChessVerse!')
+                        ? tx('Willkommen bei ChessRegent!', 'Welcome to ChessRegent!')
                         : name == 'Spieler'
                         ? tx('Willkommen zurück!', 'Welcome back!')
                         : tx('Willkommen zurück, $name!', 'Welcome back, $name!'),
@@ -356,7 +357,7 @@ class _Hero extends StatelessWidget {
                     child: IntrinsicHeight(
                       child: Row(
                         children: [
-                          _Stat('$rating', tx('Computer-Elo', 'Computer Elo'), Icons.trending_up),
+                          _Stat(rating == null ? '–' : '$rating', tx('Online-Elo', 'Online Elo'), Icons.trending_up),
                           const _StatDivider(),
                           _Stat('$level', 'Level', Icons.star_outline),
                           const _StatDivider(),

@@ -1,8 +1,66 @@
-# Changelog – ChessVerse
+# Changelog – ChessRegent
 
 © 2026 David Erdtmann. Alle Rechte vorbehalten. Entwickelt von David Erdtmann.
 
 Alle wichtigen Änderungen, neueste zuerst.
+
+## Alpha 0.92.0 – 20.12.2026
+
+Neuer Name ChessRegent und eindeutige Computer-Stufen.
+
+### Neuer App-Name: ChessRegent
+- Überall sichtbar umbenannt: Startseite, Logo-Schriftzug, Browser-Tab, Web-App, Android-Name, Zertifikate, Shop, Online, Karriere, PGN-Kopf, Lizenztexte, README.
+- Rang X heißt jetzt „ChessRegent Legend“. Karriere-Titel heißen „CR-…“ (z. B. CR-Großmeister) statt „CV-…“.
+- Logo-Bilder mit Schriftzug neu erzeugt (design/brand: logo-horizontal, logo-horizontal-dark, play-store-feature).
+- Bewusst NICHT geändert, damit nichts verloren geht: App-ID de.chessverse.app, Paketname chessverse, Speicher-Schlüssel chessverse.*.v1. Alte Sicherungen („ChessVerse“) lassen sich weiter laden.
+
+### Computer und Coach: jede Stufe mit eigenem Rang
+- Computer: 300 Royal Holz, 600 Royal Eisen, 900 Royal Copper, 1200 Royal Bronze, 1450 Royal Silver, 1550 Royal Gold, 1750 Royal Platinum, 1850 Royal Emerald, 1950 Royal Diamond. Spielstärke unverändert.
+- Neue Stufen-Abzeichen: Royal Holz (braun) und Royal Eisen (grau), die übrigen in der Form des jeweiligen Rangs.
+- Coach: 100 Royal Holz, 300 Royal Eisen, 500 Royal Copper, 800 Royal Bronze, 1000 Royal Silver, 1200 Royal Gold, 1500 Royal Platinum, 1800 Royal Emerald, 2000 Royal Diamond.
+- Royal Master, Royal Imperial und ChessRegent Legend gibt es nur online.
+- Profil-Ränge: Kupfer kommt jetzt vor Bronze (Bronze ist eine Legierung aus Kupfer und Zinn): I Royal Copper (unter 1000, schlichter Rahmen), II Royal Bronze (1000–1199, gravierter Rahmen). Elo-Grenzen gleich.
+- Test: test/level_names_test.dart.
+
+### Startseite
+- Statt „Computer-Elo“ steht dort jetzt „Online-Elo“ (oder „–“, solange es noch keine bestätigte Online-Elo gibt). Gegen den Computer gibt es seit 0.86 keine Elo.
+
+## Alpha 0.91.0 – 20.12.2026
+
+Anmelden mit Konto: E-Mail, Login-Name und Spielstand in der Cloud.
+
+### Startbildschirm
+- Beim ersten Start: „Konto erstellen“, „Anmelden“ oder „Als Gast spielen“. Als Gast bleibt alles wie bisher (Spielstand nur auf dem Gerät).
+- Ohne Online-Server (ohne online.json) startet die App wie bisher direkt.
+
+### Konto erstellen
+- Login-Name (3–20 Zeichen: Buchstaben, Ziffern, _; eindeutig, wird live geprüft), E-Mail, Passwort (mind. 8 Zeichen, zweimal), Land, Spielstärke (Anfänger/Fortgeschritten/Erfahren), Farbe, Häkchen „mindestens 13 Jahre“.
+- Ein Gast wird beim Registrieren zum Konto: gleiche Online-ID, Online-Wertung, Freunde und Clan bleiben.
+- Der Login-Name wird auch Anzeigename (online und im Profil).
+
+### Spielstand im Konto
+- Alles aus der Datensicherung (Partien, Elo, Erfolge, Rätsel, Akademie, Einstellungen …) wird automatisch ins Konto gespeichert: alle 2 Minuten bei Änderungen und wenn die App in den Hintergrund geht. Dazu „Jetzt speichern“ im Profil.
+- Anmelden auf einem neuen Gerät lädt den Spielstand aus dem Konto (Browser lädt danach kurz neu). Hat das Gerät schon eigene Partien, fragt die App, welcher Spielstand gelten soll. Vorher wird nichts überschrieben.
+- Profil: neue Karte „Konto“ (Gast: Konto erstellen/Anmelden; mit Konto: Name, E-Mail, zuletzt gespeichert, Jetzt speichern, Abmelden).
+- Passwort vergessen: kommt später (braucht einen eigenen Mail-Versand).
+
+### Technik
+- Neue SQL-Datei supabase/019_accounts.sql (profiles.username + skill, Funktion username_available, Tabelle cloud_saves nur für den Besitzer). Konto löschen löscht den Cloud-Spielstand mit.
+- In Supabase muss „Confirm email“ aus sein (Authentication → Sign In / Providers → Email), sonst wartet jedes neue Konto auf eine Bestätigungs-Mail (Gratis-Mailversand: nur 2 Mails pro Stunde).
+- Neue Dateien: lib/features/account/ (account_service, account_pages, account_card, page_reload_*), test/account_test.dart.
+
+## Alpha 0.90.0 – 20.12.2026
+
+Neuer Spielmodus: Räuberschach (auch Schlagschach oder Antichess genannt).
+
+### Räuberschach
+- Neu unter Spielen → Schachvarianten (dort mit Regel-Erklärung) und beim Einrichten jeder Partie als Schalter „Räuberschach“ neben Chess960.
+- Gegen den Computer (alle 9 Stufen, eigene Räuberschach-Suche) und zu zweit am Gerät (mit Drehen, Tischmodus, Namen, Uhr wie gewohnt). Mit einem Coach nicht möglich, die Coaches kennen nur normales Schach.
+- Regeln wie bei großen Schachseiten: Kannst du schlagen, MUSST du schlagen (bei mehreren Schlagzügen freie Wahl). Der König ist eine normale Figur: kein Schach, kein Matt, er darf geschlagen werden. Keine Rochade. Bauern dürfen auch in einen König umwandeln. Wer keine Figuren mehr hat oder nicht mehr ziehen kann, gewinnt.
+- Über dem Brett steht in Gold „Schlagpflicht!“, sobald geschlagen werden muss. Das Brett lässt dann nur Schlagzüge zu.
+- Partien werden gespeichert und lassen sich fortsetzen und nachspielen; im PGN steht [Variant "Antichess"]. Sie zählen nicht für Erfolge, Königsbriefe, Schatzkammer und die automatische Analyse (die kennt nur normales Schach).
+- Computer denkt höchstens etwa 4 Sekunden pro Zug.
+- Neue Dateien: lib/features/engine/antichess_engine.dart, lib/features/play/variants_page.dart, test/antichess_test.dart. web/engine_worker.js neu erzeugt.
 
 ## Alpha 0.89.0 – 19.12.2026
 

@@ -15,7 +15,7 @@ Kurze Übersicht und die wichtigsten Entscheidungen. Stand: Alpha 0.70.0.
   300, 650, 950, 1200, 1450, 1550, 1750, 1850, 1950. Feste RD 60.
 
 ## Ränge
-I Royal Bronze (unter 1000) … X ChessVerse Legend (ab 2600), je 200 Punkte.
+I Royal Copper (unter 1000), II Royal Bronze … X ChessRegent Legend (ab 2600), je 200 Punkte.
 Öffentlicher Rang = höchster bestätigter Online-Rang. Computer-Rang separat.
 Belohnungen richten sich nach dem höchsten je bestätigten Rang (alle
 Kategorien, auch Computer – damit sie offline erreichbar sind) und bleiben

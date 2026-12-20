@@ -41,7 +41,7 @@ class CertificatePage extends StatelessWidget {
               children: [
                 Icon(Icons.workspace_premium, size: 56, color: AppColors.gold),
                 const SizedBox(height: 10),
-                Text('CHESSVERSE ACADEMY',
+                Text('CHESSREGENT ACADEMY',
                     style: AppText.overline(color: AppColors.gold)),
                 const SizedBox(height: 14),
                 Text(tx('Zertifikat', 'Certificate'),
@@ -72,9 +72,9 @@ class CertificatePage extends StatelessWidget {
                 Text(date, style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 22),
                 Text(
-                  tx('ChessVerse-App-Zertifikat. Kein offizieller Schachtitel und '
+                  tx('ChessRegent-App-Zertifikat. Kein offizieller Schachtitel und '
                           'keine Bewertung eines Schachverbands.',
-                      'ChessVerse app certificate. Not an official chess title and '
+                      'ChessRegent app certificate. Not an official chess title and '
                           'not a rating from any chess federation.'),
                   key: const Key('certificate_note'),
                   textAlign: TextAlign.center,

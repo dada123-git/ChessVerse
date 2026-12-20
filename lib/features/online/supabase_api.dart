@@ -23,7 +23,14 @@ bool get onlineConfigured => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
 
 class SupabaseOnlineApi implements OnlineApi {
   SupabaseOnlineApi(String url, String key, this._store)
-    : _client = SupabaseClient(url, key),
+    : _client = SupabaseClient(
+        url,
+        key,
+        // Kein PKCE: Das bräuchte einen eigenen Speicher für den Prüfcode,
+        // sonst stürzt „E-Mail setzen“ ab (Null check …). Wir nutzen keine
+        // Links aus Mails (Confirm email ist aus), daher reicht „implicit“.
+        authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
+      ),
       _fixedUser = null;
 
   /// Nur für Tests ohne Anmelde-Server: fester Zugangs-Token.
@@ -86,9 +93,8 @@ class SupabaseOnlineApi implements OnlineApi {
     }
   }
 
-  @override
-  Future<String> signIn() => _guard(() async {
-    if (_fixedUser != null) return _fixedUser;
+  /// Jede neue Anmeldung (auch erneuerte Tokens) auf dem Gerät merken.
+  void _listenAuth() {
     _authSub ??= _client.auth.onAuthStateChange.listen((s) {
       final session = s.session;
       if (session != null) {
@@ -97,6 +103,12 @@ class SupabaseOnlineApi implements OnlineApi {
         _store.remove(keySession);
       }
     });
+  }
+
+  @override
+  Future<String> signIn() => _guard(() async {
+    if (_fixedUser != null) return _fixedUser;
+    _listenAuth();
     if (_client.auth.currentUser != null) return _client.auth.currentUser!.id;
     final saved = await _store.read(keySession);
     if (saved != null) {
@@ -111,6 +123,148 @@ class SupabaseOnlineApi implements OnlineApi {
     final r = await _client.auth.signInAnonymously();
     return r.user?.id ??
         (throw const OnlineException('Anmeldung fehlgeschlagen'));
+  });
+
+  /// Anmelde-Fehler von Supabase in verständlichen Text übersetzen.
+  static OnlineException authError(AuthException e) {
+    final code = e.code ?? '';
+    final m = e.message.toLowerCase();
+    if (code == 'email_exists' || code == 'user_already_exists' || m.contains('already been registered')) {
+      return const OnlineException('Diese E-Mail hat schon ein Konto. Bitte anmelden.');
+    }
+    if (code == 'invalid_credentials' || m.contains('invalid login credentials')) {
+      return const OnlineException('E-Mail oder Passwort falsch.');
+    }
+    if (code == 'email_not_confirmed') {
+      return const OnlineException('Bitte zuerst den Link in der Bestätigungs-Mail anklicken.');
+    }
+    if (code == 'weak_password' || m.contains('password should')) {
+      return const OnlineException('Passwort zu schwach: mindestens 8 Zeichen.');
+    }
+    if (code == 'email_address_invalid' || m.contains('invalid format')) {
+      return const OnlineException('Bitte eine gültige E-Mail-Adresse eingeben');
+    }
+    if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || m.contains('rate limit')) {
+      return const OnlineException('Zu viele Versuche. Bitte in ein paar Minuten nochmal.');
+    }
+    if (code == 'signup_disabled' || code == 'email_provider_disabled') {
+      return const OnlineException('Anmelden mit E-Mail ist in Supabase ausgeschaltet.');
+    }
+    if (m.contains('anonymous')) {
+      return const OnlineException(
+        'Gast-Anmeldung ist in Supabase ausgeschaltet (Authentication → Sign In / Providers).',
+      );
+    }
+    return OnlineException('Anmeldung: ${e.message}');
+  }
+
+  @override
+  bool get isGuest => _fixedUser == null && (_client.auth.currentUser?.isAnonymous ?? true);
+
+  @override
+  String? get email => _client.auth.currentUser?.email;
+
+  @override
+  Future<bool> usernameAvailable(String name) => _guard(() async {
+    final r = await _client.rpc('username_available', params: {'p_name': name.trim()});
+    return r == true;
+  });
+
+  @override
+  Future<void> upgradeGuest({required String email, required String password}) => _guard(() async {
+    final problem = credentialsProblem(email, password);
+    if (problem != null) throw OnlineException(problem);
+    final user = _client.auth.currentUser;
+    if (user == null) throw const OnlineException('Nicht angemeldet');
+    if (!user.isAnonymous) throw const OnlineException('Du hast schon ein Konto.');
+    try {
+      final r = await _client.auth.updateUser(UserAttributes(email: email.trim()));
+      if (r.user?.isAnonymous ?? true) {
+        // „Confirm email“ ist in Supabase an: erst nach dem Klick auf den Link
+        // in der Mail ist das Konto fertig.
+        throw const OnlineException(
+          'Wir haben dir eine Bestätigungs-Mail geschickt. Bitte den Link darin '
+          'anklicken und danach hier nochmal „Konto erstellen“ tippen.',
+        );
+      }
+      await _client.auth.updateUser(UserAttributes(password: password));
+      await _client.auth.refreshSession();
+    } on AuthException catch (e) {
+      throw authError(e);
+    }
+  });
+
+  @override
+  Future<String> signInWithEmail({required String email, required String password}) => _guard(() async {
+    _listenAuth();
+    try {
+      final r = await _client.auth.signInWithPassword(email: email.trim(), password: password);
+      return r.user?.id ?? (throw const OnlineException('Anmeldung fehlgeschlagen'));
+    } on AuthException catch (e) {
+      throw authError(e);
+    }
+  });
+
+  @override
+  Future<void> signOut() => _guard(() async {
+    try {
+      await _client.auth.signOut();
+    } catch (e) {
+      debugPrint('Abmelden am Server fehlgeschlagen: $e');
+    }
+    await _store.remove(keySession);
+  });
+
+  @override
+  Future<void> setAccount({required String username, String? skill}) => _guard(() async {
+    final problem = usernameProblem(username);
+    if (problem != null) throw OnlineException(problem);
+    if (skill != null && !kSkills.contains(skill)) throw const OnlineException('Unbekannte Spielstärke');
+    try {
+      await _client.from('profiles').update({
+        'username': username.trim(),
+        'skill': ?skill,
+      }).eq('id', _uid);
+    } on PostgrestException catch (e) {
+      if (e.code == '23505') throw const OnlineException('Dieser Login-Name ist schon vergeben.');
+      rethrow;
+    }
+  });
+
+  @override
+  Future<CloudSave?> loadCloudSave() => _guard(() async {
+    final r = await _client.from('cloud_saves').select().eq('user_id', _uid).maybeSingle();
+    if (r == null) return null;
+    return CloudSave(
+      data: r['data'] as String,
+      appVersion: r['app_version'] as String? ?? '',
+      updatedAt: DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal(),
+    );
+  });
+
+  @override
+  Future<void> storeCloudSave(String data, {required String appVersion}) => _guard(() async {
+    await _client.from('cloud_saves').upsert(
+      {'user_id': _uid, 'data': data, 'app_version': appVersion},
+      onConflict: 'user_id',
+    );
+  });
+
+  @override
+  Future<Set<String>> myEntitlements() => _guard(() async {
+    final rows = await _client.rpc('my_entitlements');
+    return {for (final r in rows as List) (r as Map)['product_id'] as String};
+  });
+
+  @override
+  Future<String> grantPremium(String name, {int months = 0}) => _guard(() async {
+    try {
+      final r = await _client.rpc('admin_grant_premium', params: {'p_name': name.trim(), 'p_months': months});
+      return r as String;
+    } on PostgrestException catch (e) {
+      if (e.code == '42501') throw const OnlineException('Nur der Besitzer darf Premium verschenken.');
+      throw OnlineException(e.message);
+    }
   });
 
   Map<String, dynamic> _map(Object? o) => (o as Map).cast<String, dynamic>();

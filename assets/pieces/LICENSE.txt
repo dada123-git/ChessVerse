@@ -1,4 +1,4 @@
-ChessVerse – Schachfiguren
+ChessRegent – Schachfiguren
 ==========================
 
 Figurensatz: "Celtic" von Maurizio Monge
@@ -6,7 +6,7 @@ Quelle:      https://github.com/maurimo/chess-art
              (auch auf lichess.org als Satz "celtic" verwendet)
 Lizenz:      MIT (siehe unten)
 
-Änderungen durch ChessVerse (11.12.2026):
+Änderungen durch ChessRegent (11.12.2026):
 - Farben an das Design "Royal Luxury" angepasst
   (Weiß: Elfenbein/Creme mit dunkelbrauner Kontur,
    Schwarz: Tiefschwarz mit goldener Kontur)

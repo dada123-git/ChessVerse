@@ -40,7 +40,7 @@ Future<String> exportBackup(KeyValueStore store, {required String appVersion, Da
     if (v != null) data[k] = v;
   }
   return const JsonEncoder.withIndent(' ').convert({
-    'app': 'ChessVerse',
+    'app': 'ChessRegent',
     'format': kBackupFormat,
     'version': appVersion,
     'created': (now ?? DateTime.now()).toUtc().toIso8601String(),
@@ -49,7 +49,7 @@ Future<String> exportBackup(KeyValueStore store, {required String appVersion, Da
 }
 
 /// Prüft eine Sicherung, ohne etwas zu schreiben. Liefert die Einträge.
-/// Wirft [FormatException], wenn der Text keine ChessVerse-Sicherung ist.
+/// Wirft [FormatException], wenn der Text keine ChessRegent-Sicherung ist.
 Map<String, String> parseBackup(String text) {
   final Object? j;
   try {
@@ -57,8 +57,8 @@ Map<String, String> parseBackup(String text) {
   } catch (_) {
     throw const FormatException('Kein gültiger Text (JSON).');
   }
-  if (j is! Map || j['app'] != 'ChessVerse' || j['data'] is! Map) {
-    throw const FormatException('Das ist keine ChessVerse-Sicherung.');
+  if (j is! Map || !const {'ChessRegent', 'ChessVerse'}.contains(j['app']) || j['data'] is! Map) {
+    throw const FormatException('Das ist keine ChessRegent-Sicherung.');
   }
   final f = j['format'];
   if (f is! int || f > kBackupFormat) {

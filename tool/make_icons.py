@@ -1,4 +1,4 @@
-"""Erzeugt Logo und App-Symbole von ChessVerse (Web, PWA, Android, Stores).
+"""Erzeugt Logo und App-Symbole von ChessRegent (Web, PWA, Android, Stores).
 
 Zeichen: „Kronen-Turm“ – ein eigener, flacher Art-Déco-Turm mit Krone und
 Raute, in einem achteckigen Rahmen. Schwarz + Champagner-Gold, Elfenbein nur
@@ -100,7 +100,7 @@ def _font(px: int) -> ImageFont.FreeTypeFont:
     return font
 
 
-def wordmark(height: int, text: str = 'CHESSVERSE', color=GOLD, tracking: float = 0.22) -> Image.Image:
+def wordmark(height: int, text: str = 'CHESSREGENT', color=GOLD, tracking: float = 0.22) -> Image.Image:
     font = _font(int(height * 0.8))
     widths = [font.getlength(ch) for ch in text]
     gap = height * tracking
@@ -162,7 +162,7 @@ def svg_mark() -> str:
         for a, b in rays())
     gold = '\n'.join(f'  <polygon points="{pts(s)}" fill="{HEX[GOLD]}"/>' for s in GOLD_SHAPES)
     return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="1024" height="1024">
-  <title>ChessVerse – Kronen-Turm</title>
+  <title>ChessRegent – Kronen-Turm</title>
   <polygon points="{pts(octagon(0))}" fill="{HEX[BLACK]}" stroke="{HEX[GOLD]}" stroke-width="2"/>
   <polygon points="{pts(octagon(4))}" fill="none" stroke="{HEX[GOLD]}" stroke-width="0.8"/>
 {rays_svg}

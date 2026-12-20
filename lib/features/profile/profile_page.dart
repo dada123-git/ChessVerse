@@ -27,6 +27,7 @@ import '../coach/dna_page.dart';
 import '../achievements/achievements_page.dart';
 import '../online/online_hub_page.dart';
 import '../home/showcase_widgets.dart';
+import '../account/account_card.dart';
 
 /// Profil: Name/Avatar, Spielstärke, Level, Statistik und Menü.
 class ProfilePage extends StatelessWidget {
@@ -49,7 +50,7 @@ class ProfilePage extends StatelessWidget {
     MenuEntry(
       tx('Ränge', 'Ranks'),
       Icons.workspace_premium_outlined,
-      subtitle: tx('Royal Bronze bis ChessVerse Legend', 'Royal Bronze to ChessVerse Legend'),
+      subtitle: tx('Royal Copper bis ChessRegent Legend', 'Royal Copper to ChessRegent Legend'),
       page: (_) => const RanksPage(),
     ),
     MenuEntry(
@@ -109,6 +110,8 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 22),
               const _BannerBlock(),
               const SizedBox(height: 14),
+              const AccountCard(),
+              if (OnlineService.instance.configured) const SizedBox(height: 14),
               if (c.maxWidth >= 860)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -74,8 +74,8 @@ class OnlinePreviewPage extends StatelessWidget {
         Icons.leaderboard_outlined,
         tx('Globale Rangliste', 'Global ranking'),
         tx(
-          'Alle Spieler weltweit nach ChessVerse-Wertung.',
-          'All players worldwide by ChessVerse rating.',
+          'Alle Spieler weltweit nach ChessRegent-Wertung.',
+          'All players worldwide by ChessRegent rating.',
         ),
       ),
     ];
@@ -89,7 +89,7 @@ class OnlinePreviewPage extends StatelessWidget {
         children: [
           PageHeader(
             overline: tx('Vorschau', 'Preview'),
-            title: tx('ChessVerse Online', 'ChessVerse Online'),
+            title: tx('ChessRegent Online', 'ChessRegent Online'),
             subtitle: tx(
               'Diese Funktionen sind vorbereitet, aber noch nicht verbunden. '
                   'Es gibt noch kein Konto und keinen Server.',

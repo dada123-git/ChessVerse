@@ -194,7 +194,7 @@ class AnalysisService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Bonus für starke Züge in die ChessVerse-Wertung eintragen.
+  /// Bonus für starke Züge in die ChessRegent-Wertung eintragen.
   Future<void> _applyBonus(String id) async {
     try {
       final record =
@@ -301,19 +301,22 @@ class AnalysisService extends ChangeNotifier {
             record.startFen,
             record.moves,
             chess960: record.settings.chess960,
+        antichess: record.settings.antichess,
           ),
         )
       : null;
 
   /// Nach Partie-Ende automatisch einreihen.
   void onGameFinished(GameRecord record) {
-    if (!autoAnalyze) return;
+    // Räuberschach hat andere Ziele; die Analyse kennt nur normales Schach.
+    if (!autoAnalyze || record.settings.antichess) return;
     request(
       record.id,
       replayGame(
         record.startFen,
         record.moves,
         chess960: record.settings.chess960,
+        antichess: record.settings.antichess,
       ),
       deepAfter: true,
     );

@@ -1,4 +1,4 @@
-ChessVerse – Figurensatz "Chessnut"
+ChessRegent – Figurensatz "Chessnut"
 ===================================
 
 Figurensatz: "Chessnut" von Alexis Luengas
@@ -6,7 +6,7 @@ Quelle:      https://github.com/LexLuengas/chessnut-pieces
              (auch auf lichess.org als Satz "chessnut" verwendet)
 Lizenz:      Apache License 2.0 (vollständiger Text unten)
 
-Änderungen durch ChessVerse (11.12.2026):
+Änderungen durch ChessRegent (11.12.2026):
 - als PNG in 3 Auflösungen gerendert (96/192/288 px), mit weichem Schatten
 - Farben unverändert
 

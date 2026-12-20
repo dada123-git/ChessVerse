@@ -18,7 +18,7 @@ void main() {
       ]),
     ));
     expect(find.byType(BrandMark), findsNWidgets(12));
-    expect(find.text('CHESSVERSE'), findsOneWidget);
+    expect(find.text('CHESSREGENT'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

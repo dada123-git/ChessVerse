@@ -20,10 +20,10 @@ void main() {
   });
 
   test('Grenzen laut Tabelle', () {
-    expect(RoyalRank.forElo(0), RoyalRank.bronze);
-    expect(RoyalRank.forElo(999), RoyalRank.bronze);
-    expect(RoyalRank.forElo(1000), RoyalRank.copper);
-    expect(RoyalRank.forElo(1199), RoyalRank.copper);
+    expect(RoyalRank.forElo(0), RoyalRank.copper);
+    expect(RoyalRank.forElo(999), RoyalRank.copper);
+    expect(RoyalRank.forElo(1000), RoyalRank.bronze);
+    expect(RoyalRank.forElo(1199), RoyalRank.bronze);
     expect(RoyalRank.forElo(1200), RoyalRank.silver);
     expect(RoyalRank.forElo(1400), RoyalRank.gold);
     expect(RoyalRank.forElo(1600), RoyalRank.platinum);
@@ -36,8 +36,8 @@ void main() {
     expect(RoyalRank.forElo(3200), RoyalRank.legend);
     expect([for (final r in RoyalRank.values) r.numeral],
         ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']);
-    expect(RoyalRank.copper.rangeText, '1000–1199');
-    expect(RoyalRank.legend.title, 'ChessVerse Legend');
+    expect(RoyalRank.bronze.rangeText, '1000–1199');
+    expect(RoyalRank.legend.title, 'ChessRegent Legend');
   });
 
   test('Fortschritt zum nächsten Rang', () {

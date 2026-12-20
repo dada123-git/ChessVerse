@@ -1,7 +1,7 @@
 /// Inhalte des Karrieremodus: Computerspieler, Turniere, Titel, Sponsoren.
 ///
 /// Alle Personen, Firmen und Turniere sind frei erfunden. Titel sind
-/// virtuelle ChessVerse-Titel (Kürzel „CV“), keine offiziellen FIDE-Titel.
+/// virtuelle ChessRegent-Titel (Kürzel „CR“), keine offiziellen FIDE-Titel.
 library;
 
 import '../../core/l10n/strings.dart';
@@ -149,7 +149,7 @@ const careerCalendar = <CareerEvent>[
       EventTier.international, TournamentFormat.swiss, 5, 14, 0, entryFee: 400),
   CareerEvent('masters', 'Masters-Rundenturnier', 'Masters Round Robin',
       EventTier.international, TournamentFormat.roundRobin, 5, 6, 200, entryFee: 600),
-  CareerEvent('world_final', 'ChessVerse-Weltfinale', 'ChessVerse World Final', EventTier.elite,
+  CareerEvent('world_final', 'ChessRegent-Weltfinale', 'ChessRegent World Final', EventTier.elite,
       TournamentFormat.roundRobin, 5, 6, 250, entryFee: 1000),
 ];
 
@@ -164,19 +164,19 @@ class CareerTitle {
   String get label => tx(_de, _en);
 }
 
-/// Virtuelle Titel. Bewusst „CV-…“, damit sie nicht mit FIDE-Titeln
+/// Virtuelle Titel. Bewusst „CR-…“, damit sie nicht mit FIDE-Titeln
 /// (GM, IM, FM) verwechselt werden.
 const careerTitles = <CareerTitle>[
   CareerTitle('', 'Amateur', 'Amateur', 0),
-  CareerTitle('CV-V', 'CV-Vereinsspieler', 'CV Club Player', 1000),
-  CareerTitle('CV-R', 'CV-Regionalmeister', 'CV Regional Master', 1300),
-  CareerTitle('CV-N', 'CV-Nationalmeister', 'CV National Master', 1600),
-  CareerTitle('CV-IM', 'CV-Internationaler Meister', 'CV International Master', 1950),
-  CareerTitle('CV-GM', 'CV-Großmeister', 'CV Grandmaster', 2300),
+  CareerTitle('CR-V', 'CR-Vereinsspieler', 'CR Club Player', 1000),
+  CareerTitle('CR-R', 'CR-Regionalmeister', 'CR Regional Master', 1300),
+  CareerTitle('CR-N', 'CR-Nationalmeister', 'CR National Master', 1600),
+  CareerTitle('CR-IM', 'CR-Internationaler Meister', 'CR International Master', 1950),
+  CareerTitle('CR-GM', 'CR-Großmeister', 'CR Grandmaster', 2300),
 ];
 
 /// Wird zusätzlich vergeben, wenn du das Weltfinale gewinnst.
-String get worldChampionTitle => tx('CV-Weltmeister', 'CV World Champion');
+String get worldChampionTitle => tx('CR-Weltmeister', 'CR World Champion');
 
 class Sponsor {
   const Sponsor(this.id, this.name, this.minFame, this.perEvent, this.winBonus,

@@ -38,7 +38,7 @@ void main() {
     expect([for (final s in BannerStyle.values) if (s.unlocked(fresh)) s],
         [BannerStyle.royalLuxury, BannerStyle.classic]);
     // Niedrige Elo, aber fleißig: 16 Erfolge, 7-Tage-Serie, Siege.
-    final busy = _p(ach: 16, games: 300, wins: 120, streak: 7, rank: RoyalRank.bronze);
+    final busy = _p(ach: 16, games: 300, wins: 120, streak: 7, rank: RoyalRank.copper);
     expect(BannerStyle.imperial.unlocked(busy), isTrue);
     expect(BannerStyle.obsidian.unlocked(busy), isTrue);
     expect(BannerStyle.legend.unlocked(busy), isFalse);
@@ -47,9 +47,9 @@ void main() {
     expect(BannerStyle.legend.unlocked(_p(rank: RoyalRank.legend)), isTrue);
   });
 
-  test('Rahmen: Bronze immer, sonst höchster je erreichter Rang', () {
-    expect(frameUnlocked(RoyalRank.bronze, _p()), isTrue);
-    expect(frameUnlocked(RoyalRank.copper, _p()), isFalse);
+  test('Rahmen: Kupfer immer, sonst höchster je erreichter Rang', () {
+    expect(frameUnlocked(RoyalRank.copper, _p()), isTrue);
+    expect(frameUnlocked(RoyalRank.bronze, _p()), isFalse);
     expect(frameUnlocked(RoyalRank.gold, _p(rank: RoyalRank.platinum)), isTrue);
     expect(frameUnlocked(RoyalRank.emerald, _p(rank: RoyalRank.platinum)), isFalse);
   });
@@ -108,7 +108,7 @@ void main() {
         theme: AppTheme.current,
         home: ListView(children: [
           for (final s in BannerStyle.values)
-            for (final r in [RoyalRank.bronze, RoyalRank.values[s.index]])
+            for (final r in [RoyalRank.copper, RoyalRank.values[s.index]])
               RoyalBanner(
                 banner: ResolvedBanner(
                   style: s,
@@ -150,7 +150,7 @@ void main() {
     await tester.tap(find.byKey(const Key('motif_king')));
     await tester.pump();
     expect(AppData.instance.banner.motif, BannerMotif.king);
-    expect(AppData.instance.resolvedBanner.frame, RoyalRank.bronze);
+    expect(AppData.instance.resolvedBanner.frame, RoyalRank.copper);
     expect(find.text('Noch keine Erfolge. Spiel eine Partie, dann kannst du hier welche zeigen.'),
         findsOneWidget);
     expect(AppData.instance.ratings[RatingCategory.computer].games, 0);

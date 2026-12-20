@@ -36,6 +36,9 @@ class OnlineProfile {
     this.avatar = '',
     this.bio = '',
     this.favoriteOpening = '',
+    this.username,
+    this.skill,
+    this.isAdmin = false,
   });
 
   final String id;
@@ -59,6 +62,15 @@ class OnlineProfile {
   /// Lieblingseröffnung (ID aus library_content), '' = keine.
   final String favoriteOpening;
 
+  /// Eindeutiger Login-Name (null = Gast ohne Konto).
+  final String? username;
+
+  /// Spielstärke laut Anmeldung: beginner, improver, advanced (null = keine).
+  final String? skill;
+
+  /// Besitzer-Konto (nur per SQL setzbar, siehe 021).
+  final bool isAdmin;
+
   static const avatars = ['', 'king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
   static const bioMax = 140;
 
@@ -73,6 +85,9 @@ class OnlineProfile {
     avatar: j['avatar'] as String? ?? '',
     bio: j['bio'] as String? ?? '',
     favoriteOpening: j['favorite_opening'] as String? ?? '',
+    username: j['username'] as String?,
+    skill: j['skill'] as String?,
+    isAdmin: j['is_admin'] == true,
   );
 
   static const _keep = Object();
@@ -86,6 +101,8 @@ class OnlineProfile {
     String? avatar,
     String? bio,
     String? favoriteOpening,
+    Object? username = _keep,
+    Object? skill = _keep,
   }) =>
       OnlineProfile(
         id: id,
@@ -98,7 +115,49 @@ class OnlineProfile {
         avatar: avatar ?? this.avatar,
         bio: bio ?? this.bio,
         favoriteOpening: favoriteOpening ?? this.favoriteOpening,
+        username: identical(username, _keep) ? this.username : username as String?,
+        skill: identical(skill, _keep) ? this.skill : skill as String?,
+        isAdmin: isAdmin,
       );
+}
+
+/// Login-Name: 3–20 Zeichen. Erlaubt: Buchstaben (auch Umlaute und ß),
+/// Ziffern, Leerzeichen, _ . und -. Kein Leerzeichen am Anfang/Ende und
+/// keine zwei Leerzeichen hintereinander (wie SQL 020).
+final kUsernamePattern = RegExp(r'^[A-Za-z0-9À-ÖØ-öø-ÿ_ .\-]{3,20}$');
+
+/// Spielstärken zur Auswahl bei der Anmeldung.
+const kSkills = ['beginner', 'improver', 'advanced'];
+
+/// Prüft einen Login-Namen. Liefert einen Fehlertext oder null.
+String? usernameProblem(String name) {
+  final n = name.trim();
+  if (n.length < 3) return 'Mindestens 3 Zeichen';
+  if (n.length > 20) return 'Höchstens 20 Zeichen';
+  if (n.contains('  ')) return 'Keine zwei Leerzeichen hintereinander';
+  if (!kUsernamePattern.hasMatch(n)) {
+    return 'Erlaubt sind Buchstaben, Ziffern, Leerzeichen und _ . -';
+  }
+  return null;
+}
+
+/// Prüft E-Mail und Passwort vor dem Senden. Liefert einen Fehlertext oder null.
+String? credentialsProblem(String email, String password) {
+  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
+    return 'Bitte eine gültige E-Mail-Adresse eingeben';
+  }
+  if (password.length < 8) return 'Passwort: mindestens 8 Zeichen';
+  return null;
+}
+
+/// Gespeicherter Spielstand im Konto.
+class CloudSave {
+  const CloudSave({required this.data, required this.appVersion, this.updatedAt});
+
+  /// Gleiches Format wie die Datensicherung (exportBackup).
+  final String data;
+  final String appVersion;
+  final DateTime? updatedAt;
 }
 
 /// Neue Profilwerte prüfen (wie der Server, 001/014). Wirft [OnlineException].
@@ -831,6 +890,42 @@ abstract class OnlineApi {
   /// Anmelden (gespeichertes Konto weiterverwenden oder Gast-Konto anlegen).
   Future<String> signIn();
 
+  /// true = angemeldet, aber nur als Gast (ohne E-Mail).
+  bool get isGuest;
+
+  /// E-Mail des Kontos (null bei Gästen).
+  String? get email;
+
+  /// Ist der Login-Name noch frei? (der eigene zählt als frei)
+  Future<bool> usernameAvailable(String name);
+
+  /// Aus dem aktuellen Gast-Konto ein echtes Konto machen (gleiche ID,
+  /// alle Online-Daten bleiben). Wirft [OnlineException], z. B. wenn die
+  /// E-Mail schon ein Konto hat.
+  Future<void> upgradeGuest({required String email, required String password});
+
+  /// Mit E-Mail und Passwort anmelden (ersetzt ein Gast-Konto auf diesem Gerät).
+  Future<String> signInWithEmail({required String email, required String password});
+
+  /// Abmelden (Anmeldung auf diesem Gerät vergessen).
+  Future<void> signOut();
+
+  /// Login-Name und Spielstärke setzen.
+  Future<void> setAccount({required String username, String? skill});
+
+  /// Spielstand aus dem Konto (null = noch keiner gespeichert).
+  Future<CloudSave?> loadCloudSave();
+
+  /// Spielstand ins Konto schreiben (ersetzt den alten).
+  Future<void> storeCloudSave(String data, {required String appVersion});
+
+  /// Aktive Käufe/Geschenke vom Server (Produkt-IDs, z. B. premium_year).
+  Future<Set<String>> myEntitlements();
+
+  /// Nur Besitzer: Premium an einen Spieler (Login-Name oder Freundescode)
+  /// verschenken. months: 1, 12 oder 0 (für immer). Liefert den Namen.
+  Future<String> grantPremium(String name, {int months = 0});
+
   Future<OnlineProfile> myProfile();
   Future<void> updateName(String name);
 
@@ -1046,6 +1141,15 @@ class FakeArenaPlayer {
 
 class FakeOnlineServer {
   final profiles = <String, OnlineProfile>{};
+
+  /// Konten mit E-Mail (Schlüssel: E-Mail klein geschrieben).
+  final accounts = <String, ({String id, String password})>{};
+
+  /// Gespeicherte Spielstände je Spieler.
+  final saves = <String, CloudSave>{};
+
+  /// Geschenktes Premium (wie Tabelle purchases).
+  final gifts = <({String user, String product, DateTime? expires})>[];
   final friendships = <String, ({String a, String b, bool accepted})>{};
   final clans = <String, OnlineClan>{};
   final members = <String, ({String clan, String role})>{};
@@ -1156,6 +1260,91 @@ class FakeOnlineApi implements OnlineApi {
       friendCode: code,
     );
     return _me = id;
+  }
+
+  @override
+  bool get isGuest => _me != null && !server.accounts.values.any((a) => a.id == _me);
+
+  @override
+  String? get email {
+    for (final MapEntry(:key, :value) in server.accounts.entries) {
+      if (value.id == _me) return key;
+    }
+    return null;
+  }
+
+  @override
+  Future<bool> usernameAvailable(String name) async => !server.profiles.values.any(
+      (p) => p.id != _me && p.username?.toLowerCase() == name.trim().toLowerCase());
+
+  @override
+  Future<void> upgradeGuest({required String email, required String password}) async {
+    final problem = credentialsProblem(email, password);
+    if (problem != null) throw OnlineException(problem);
+    final e = email.trim().toLowerCase();
+    if (!isGuest) throw const OnlineException('Du hast schon ein Konto.');
+    if (server.accounts.containsKey(e)) {
+      throw const OnlineException('Diese E-Mail hat schon ein Konto. Bitte anmelden.');
+    }
+    server.accounts[e] = (id: _uid, password: password);
+  }
+
+  @override
+  Future<String> signInWithEmail({required String email, required String password}) async {
+    final a = server.accounts[email.trim().toLowerCase()];
+    if (a == null || a.password != password) {
+      throw const OnlineException('E-Mail oder Passwort falsch.');
+    }
+    return _me = a.id;
+  }
+
+  @override
+  Future<void> signOut() async => _me = null;
+
+  @override
+  Future<void> setAccount({required String username, String? skill}) async {
+    final problem = usernameProblem(username);
+    if (problem != null) throw OnlineException(problem);
+    if (skill != null && !kSkills.contains(skill)) throw const OnlineException('Unbekannte Spielstärke');
+    if (!await usernameAvailable(username)) {
+      throw const OnlineException('Dieser Login-Name ist schon vergeben.');
+    }
+    server.profiles[_uid] = server.profiles[_uid]!.copyWith(username: username.trim(), skill: skill);
+  }
+
+  @override
+  Future<CloudSave?> loadCloudSave() async => server.saves[_uid];
+
+  @override
+  Future<void> storeCloudSave(String data, {required String appVersion}) async {
+    if (isGuest) throw const OnlineException('Nur mit Konto möglich.');
+    server.saves[_uid] = CloudSave(data: data, appVersion: appVersion, updatedAt: server.now());
+  }
+
+  @override
+  Future<Set<String>> myEntitlements() async => {
+        for (final g in server.gifts)
+          if (g.user == _uid && (g.expires == null || g.expires!.isAfter(server.now()))) g.product,
+      };
+
+  @override
+  Future<String> grantPremium(String name, {int months = 0}) async {
+    if (!(server.profiles[_uid]?.isAdmin ?? false)) {
+      throw const OnlineException('Nur der Besitzer darf Premium verschenken.');
+    }
+    if (![0, 1, 12].contains(months)) throw const OnlineException('Dauer: 1, 12 oder 0 (für immer)');
+    final n = name.trim().toLowerCase();
+    final target = server.profiles.values
+        .where((p) => p.username?.toLowerCase() == n || p.friendCode == name.trim().toUpperCase())
+        .firstOrNull;
+    if (target == null) throw OnlineException('Spieler nicht gefunden: $name');
+    final now = server.now();
+    server.gifts.add((
+      user: target.id,
+      product: months == 1 ? 'premium_month' : 'premium_year',
+      expires: months == 0 ? null : DateTime(now.year, now.month + months, now.day),
+    ));
+    return target.username ?? target.name;
   }
 
   @override

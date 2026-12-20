@@ -46,6 +46,7 @@ bool isRivalGame(GameRecord r) =>
     r.settings.coach == null &&
     r.settings.coachElo == null &&
     r.settings.computerLevel != null &&
+    !r.settings.antichess &&
     r.isValid;
 
 /// Ergebnis der Auswertung des Verlaufs.

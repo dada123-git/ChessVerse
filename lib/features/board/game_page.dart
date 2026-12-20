@@ -42,6 +42,7 @@ class GamePage extends StatefulWidget {
     this.thinkTime = ThinkTime.normal,
     this.timeControl,
     this.chess960 = false,
+    this.antichess = false,
     this.resume,
     this.event,
     this.whiteName,
@@ -79,6 +80,7 @@ class GamePage extends StatefulWidget {
           ? null
           : TimeControl(s.timeBase!, s.timeIncrement ?? 0),
       chess960: s.chess960,
+      antichess: s.antichess,
       resume: saved,
       whiteName: s.whiteName,
       blackName: s.blackName,
@@ -105,6 +107,9 @@ class GamePage extends StatefulWidget {
 
   /// Chess960 (zufällige Startstellung).
   final bool chess960;
+
+  /// Räuberschach: Schlagen ist Pflicht, wer alle Figuren los ist, gewinnt.
+  final bool antichess;
 
   final SavedGame? resume;
 
@@ -283,11 +288,15 @@ class _GamePageState extends State<GamePage> {
         resume.startFen,
         resume.moves,
         chess960: resume.settings.chess960,
+        antichess: resume.settings.antichess,
       );
     } else {
       _gameId = newId();
       _startedAt = DateTime.now();
-      if (widget.chess960) {
+      if (widget.antichess) {
+        _number960 = null;
+        _game = ChessGame(ChessPosition.antichessStart());
+      } else if (widget.chess960) {
         _number960 = Random().nextInt(960);
         _game = ChessGame(ChessPosition.chess960(_number960!));
       } else {
@@ -333,6 +342,7 @@ class _GamePageState extends State<GamePage> {
     rated: !(_vsComputer && _usedUndo),
     coach: widget.coach?.name,
     coachElo: widget.coachElo,
+    variant: widget.antichess ? 'antichess' : null,
   );
 
   List<String> get _uciMoves => [for (final m in _game.moves) m.move.uci];
@@ -351,8 +361,8 @@ class _GamePageState extends State<GamePage> {
           : widget.event != null
           ? '${widget.event!.opponent} (${tx('Computer, Stufe', 'computer, level')} ${level.number})'
           : tx(
-              'ChessVerse Computer (Stufe ${level.number})',
-              'ChessVerse Computer (level ${level.number})',
+              'ChessRegent Computer (Stufe ${level.number})',
+              'ChessRegent Computer (level ${level.number})',
             );
       final white = _vsComputer
           ? (widget.humanColor == PieceColor.white ? name : computer!)
@@ -950,7 +960,7 @@ class _GamePageState extends State<GamePage> {
                 label: tx('Brett ansehen', 'View board'),
                 onTap: () => Navigator.of(context).pop(),
               ),
-              if (record != null)
+              if (record != null && !widget.antichess)
                 _ActionChip(
                   key: const Key('dialog_analysis'),
                   icon: Icons.query_stats,
@@ -1221,7 +1231,10 @@ class _GamePageState extends State<GamePage> {
       clockLow: _clock?.isLow(color) ?? false,
     );
 
+    final mustCapture = widget.antichess && outcome == null && _position.mustCapture;
     final modeParts = [
+      if (mustCapture) tx('Schlagpflicht!', 'You must capture!'),
+      if (widget.antichess) tx('Räuberschach', 'Antichess'),
       if (widget.chess960) 'Chess960 · Nr. $_number960',
       widget.timeControl?.longLabel ?? tx('Ohne Uhr', 'No clock'),
       if (widget.coach != null && widget.coachElo != null) '${coachEloFor(widget.coachElo!).label} · ${widget.coachElo} Elo',
@@ -1262,7 +1275,9 @@ class _GamePageState extends State<GamePage> {
             key: const Key('mode_text'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+            style: mustCapture
+                ? TextStyle(color: AppColors.gold, fontSize: 12.5, fontWeight: FontWeight.w700)
+                : TextStyle(color: AppColors.textMuted, fontSize: 12.5),
           );
           final board = SizedBox(
             width: boardSize,

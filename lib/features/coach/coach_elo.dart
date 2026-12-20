@@ -17,13 +17,13 @@ class CoachElo {
 }
 
 const kCoachElos = <CoachElo>[
-  CoachElo(100, 'Royal Bronze', 'Royal Bronze'),
-  CoachElo(300, 'Royal Bronze', 'Royal Bronze'),
-  CoachElo(500, 'Royal Bronze', 'Royal Bronze'),
+  CoachElo(100, 'Royal Holz', 'Royal Wood'),
+  CoachElo(300, 'Royal Eisen', 'Royal Iron'),
+  CoachElo(500, 'Royal Copper', 'Royal Copper'),
   CoachElo(800, 'Royal Bronze', 'Royal Bronze'),
-  CoachElo(1000, 'Royal Copper', 'Royal Copper'),
-  CoachElo(1200, 'Royal Silver', 'Royal Silver'),
-  CoachElo(1500, 'Royal Gold', 'Royal Gold'),
+  CoachElo(1000, 'Royal Silver', 'Royal Silver'),
+  CoachElo(1200, 'Royal Gold', 'Royal Gold'),
+  CoachElo(1500, 'Royal Platinum', 'Royal Platinum'),
   CoachElo(1800, 'Royal Emerald', 'Royal Emerald'),
   CoachElo(2000, 'Royal Diamond', 'Royal Diamond'),
 ];

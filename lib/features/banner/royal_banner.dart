@@ -687,9 +687,9 @@ class _FramePainter extends CustomPainter {
       ..color = col;
 
     switch (rank) {
-      case RoyalRank.bronze:
-        canvas.drawRRect(outer, s(3, c));
       case RoyalRank.copper:
+        canvas.drawRRect(outer, s(3, c));
+      case RoyalRank.bronze:
         canvas.drawRRect(outer, s(3, c));
         // Gravur: Strichlinie innen.
         final p = Path()..addRRect(inner);

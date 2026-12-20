@@ -1,4 +1,4 @@
-/// Eigene Schach-Engine von ChessVerse (keine Fremd-Engine, kein Stockfish).
+/// Eigene Schach-Engine von ChessRegent (keine Fremd-Engine, kein Stockfish).
 ///
 /// Suche: Principal-Variation-Search (Alpha-Beta) mit Iterative Deepening
 /// und Zeitlimit, Transpositionstabelle (Zobrist), Nullzug-Pruning,
@@ -18,6 +18,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../board/chess_position.dart';
+import 'antichess_engine.dart';
 import 'search_board.dart';
 import '../../core/l10n/strings.dart';
 
@@ -76,8 +77,8 @@ class EngineLevel {
   static const List<EngineLevel> all = [
     EngineLevel(
       number: 1,
-      name: '300 Elo · Royal Bronze',
-      nameEn: '300 Elo · Royal Bronze',
+      name: '300 Elo · Royal Holz',
+      nameEn: '300 Elo · Royal Wood',
       description: 'Übersieht noch viel und probiert gern aus. Ideal für die ersten Partien.',
       descriptionEn: 'Still misses a lot and likes to experiment. Ideal for your first games.',
       maxDepth: 1,
@@ -88,8 +89,8 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 2,
-      name: '600 Elo · Royal Bronze',
-      nameEn: '600 Elo · Royal Bronze',
+      name: '600 Elo · Royal Eisen',
+      nameEn: '600 Elo · Royal Iron',
       description: 'Greift gern an, lässt aber öfter Figuren stehen.',
       descriptionEn: 'Likes to attack but often leaves pieces hanging.',
       maxDepth: 2,
@@ -99,8 +100,8 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 3,
-      name: '900 Elo · Royal Bronze',
-      nameEn: '900 Elo · Royal Bronze',
+      name: '900 Elo · Royal Copper',
+      nameEn: '900 Elo · Royal Copper',
       description: 'Schlägt jede ungedeckte Figur, denkt 3 Halbzüge voraus.',
       descriptionEn: 'Grabs every loose piece, thinks 3 plies ahead.',
       maxDepth: 3,
@@ -110,8 +111,8 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 4,
-      name: '1200 Elo · Royal Silver',
-      nameEn: '1200 Elo · Royal Silver',
+      name: '1200 Elo · Royal Bronze',
+      nameEn: '1200 Elo · Royal Bronze',
       description: 'Spielt ruhig und sicher, rechnet 3 Halbzüge voraus.',
       descriptionEn: 'Plays calm and safe, calculates 3 plies ahead.',
       maxDepth: 3,
@@ -121,8 +122,8 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 5,
-      name: '1450 Elo · Royal Gold',
-      nameEn: '1450 Elo · Royal Gold',
+      name: '1450 Elo · Royal Silver',
+      nameEn: '1450 Elo · Royal Silver',
       description: 'Baut die Stellung geduldig auf und patzt kaum.',
       descriptionEn: 'Builds the position patiently and rarely blunders.',
       maxDepth: 5,
@@ -165,8 +166,8 @@ class EngineLevel {
     ),
     EngineLevel(
       number: 9,
-      name: '1950 Elo · Royal Emerald',
-      nameEn: '1950 Elo · Royal Emerald',
+      name: '1950 Elo · Royal Diamond',
+      nameEn: '1950 Elo · Royal Diamond',
       description: 'Volle Stärke ohne Gnade, bis zu 12 Sekunden je Zug.',
       descriptionEn: 'Full strength, no mercy, up to 12 seconds per move.',
       maxDepth: 64,
@@ -208,6 +209,7 @@ class ChessEngine {
   ChessEngine({Random? random}) : _random = random ?? Random();
 
   final Random _random;
+  AntichessEngine? _antichess;
 
   static const int mateScore = 30000;
   static const int _inf = 32000;
@@ -250,6 +252,15 @@ class ChessEngine {
     int? maxTimeMs,
     bool Function()? isCancelled,
   }) async {
+    // Räuberschach hat eigene Regeln und Ziele: eigene Suche.
+    if (position.antichess) {
+      return (_antichess ??= AntichessEngine(random: _random)).findMove(
+          position, level,
+          history: history,
+          thinkTime: thinkTime,
+          maxTimeMs: maxTimeMs,
+          isCancelled: isCancelled);
+    }
     final legal = position.legalMoves;
     if (legal.isEmpty) return null;
     _isCancelled = isCancelled ?? _never;

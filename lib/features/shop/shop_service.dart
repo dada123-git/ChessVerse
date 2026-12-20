@@ -116,8 +116,8 @@ const kShopProducts = <ShopProduct>[
     kind: ProductKind.support,
     priceCents: 99,
     grants: {'supporter'},
-    titleDe: 'Ein Kaffee für ChessVerse',
-    titleEn: 'A coffee for ChessVerse',
+    titleDe: 'Ein Kaffee für ChessRegent',
+    titleEn: 'A coffee for ChessRegent',
     textDe: 'Freiwillige Unterstützung. Du erhältst das Unterstützer-Abzeichen.',
     textEn: 'Voluntary support. You get the supporter badge.',
   ),
@@ -270,13 +270,25 @@ class ShopService extends ChangeNotifier {
   /// Aktive Freischaltungen.
   Set<String> get grants {
     final now = _clock();
-    final out = <String>{};
+    final out = <String>{..._serverGrants};
     for (final p in _purchases) {
       final prod = productById(p.productId);
       if (prod != null && p.activeAt(now)) out.addAll(prod.grants);
     }
     return out;
   }
+
+  /// Freischaltungen vom Server (geschenktes Premium, Besitzer-Konto).
+  Set<String> _serverGrants = const {};
+
+  void setServerGrants(Set<String> g) {
+    if (setEquals(g, _serverGrants)) return;
+    _serverGrants = Set.unmodifiable(g);
+    notifyListeners();
+  }
+
+  /// Besitzer-Konto (alles frei, darf Premium verschenken).
+  bool get owner => grants.contains('owner');
 
   bool get premium => grants.contains('premium');
   bool get supporter => grants.contains('supporter');

@@ -125,9 +125,17 @@ class GameSettings {
     this.rated = true,
     this.coach,
     this.coachElo,
+    this.variant,
   });
 
   final GameMode mode;
+
+  /// Schachvariante ohne eigene Startnummer: 'antichess' = Räuberschach.
+  /// null = normales Schach (bzw. Chess960 über [chess960Number]).
+  final String? variant;
+
+  /// Räuberschach (Schlagen ist Pflicht, wer alles los ist, gewinnt).
+  bool get antichess => variant == 'antichess';
 
   /// Gegen einen Trainer (Persona-Name), sonst null.
   final String? coach;
@@ -189,6 +197,7 @@ class GameSettings {
     if (!rated) 'rated': false,
     if (coach != null) 'coach': coach,
     if (coachElo != null) 'coachElo': coachElo,
+    if (variant != null) 'variant': variant,
   };
 
   factory GameSettings.fromJson(Map<String, Object?> j) => GameSettings(
@@ -208,6 +217,7 @@ class GameSettings {
     rated: j['rated'] != false,
     coach: j['coach'] as String?,
     coachElo: (j['coachElo'] as num?)?.toInt(),
+    variant: j['variant'] as String?,
   );
 }
 
@@ -331,7 +341,7 @@ class GameRecord {
   /// Gesammelte Erfahrungspunkte nach dieser Partie (insgesamt).
   final int xpAfter;
 
-  /// Änderung der ChessVerse-Wertung durch das Ergebnis (nur gegen den
+  /// Änderung der ChessRegent-Wertung durch das Ergebnis (nur gegen den
   /// Computer, sonst null).
   final int? pointsDelta;
 
@@ -418,8 +428,10 @@ ChessGame replayGame(
   String startFen,
   List<String> moves, {
   bool chess960 = false,
+  bool antichess = false,
 }) {
-  final game = ChessGame(ChessPosition.fromFen(startFen, chess960: chess960));
+  final game = ChessGame(ChessPosition.fromFen(startFen,
+      chess960: chess960, antichess: antichess));
   for (final uci in moves) {
     if (uci.length < 4) break;
     final from = parseSquare(uci.substring(0, 2));
@@ -430,6 +442,7 @@ ChessGame replayGame(
             'r' => PieceType.rook,
             'b' => PieceType.bishop,
             'n' => PieceType.knight,
+            'k' => PieceType.king,
             _ => null,
           }
         : null;

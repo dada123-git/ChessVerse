@@ -1,4 +1,4 @@
-/// Schachlogik von ChessVerse (eigene Umsetzung, ohne Zusatzpakete).
+/// Schachlogik von ChessRegent (eigene Umsetzung, ohne Zusatzpakete).
 ///
 /// Vollständiges Regelwerk (Phase 6.3): alle Figurenzüge, Rochade,
 /// En passant, Bauernumwandlung mit Auswahl, Schach, Matt, Patt,
@@ -139,12 +139,17 @@ class ChessPosition {
     required this.fullmoveNumber,
     List<int>? rookFiles,
     this.chess960 = false,
+    this.antichess = false,
   }) : rookFiles = rookFiles ?? [7, 0, 7, 0];
 
   static const String initialFen =
       'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
   factory ChessPosition.initial() => ChessPosition.fromFen(initialFen);
+
+  /// Startstellung für Räuberschach (normale Grundstellung, ohne Rochade).
+  factory ChessPosition.antichessStart() =>
+      ChessPosition.fromFen(initialFen, antichess: true);
 
   /// Chess960-Startstellung Nr. [number] (0–959, Nr. 518 = normale Grundstellung).
   factory ChessPosition.chess960(int number) {
@@ -196,7 +201,8 @@ class ChessPosition {
   }
 
   /// Stellung aus FEN-Text (Standard-Schreibweise für Schachstellungen).
-  factory ChessPosition.fromFen(String fen, {bool chess960 = false}) {
+  factory ChessPosition.fromFen(String fen,
+      {bool chess960 = false, bool antichess = false}) {
     final parts = fen.trim().split(RegExp(r'\s+'));
     final board = List<Piece?>.filled(64, null);
     final rows = parts[0].split('/');
@@ -217,7 +223,8 @@ class ChessPosition {
     final castling = [false, false, false, false];
     final rookFiles = [7, 0, 7, 0];
     var is960 = chess960;
-    for (final ch in c.split('')) {
+    // Räuberschach kennt keine Rochade.
+    for (final ch in antichess ? const <String>[] : c.split('')) {
       if (ch == '-') continue;
       final whiteSide = ch == ch.toUpperCase();
       final rank = whiteSide ? 0 : 7;
@@ -262,6 +269,7 @@ class ChessPosition {
       castling: castling,
       rookFiles: rookFiles,
       chess960: is960,
+      antichess: antichess,
       epSquare:
           (parts.length > 3 && parts[3] != '-') ? parseSquare(parts[3]) : null,
       halfmoveClock: parts.length > 4 ? int.parse(parts[4]) : 0,
@@ -294,6 +302,12 @@ class ChessPosition {
   /// Chess960-Partie? Dann wird zur Rochade der König auf den Turm gezogen.
   final bool chess960;
 
+  /// Räuberschach (Antichess, „Schlagschach“): Schlagen ist Pflicht, der
+  /// König ist eine normale Figur (kein Schach, kein Matt, darf geschlagen
+  /// werden), keine Rochade, Bauern dürfen auch in einen König umwandeln.
+  /// Wer keine Figuren mehr hat oder nicht mehr ziehen kann, GEWINNT.
+  final bool antichess;
+
   /// Feld, auf dem gerade en passant geschlagen werden könnte.
   int? epSquare;
 
@@ -309,6 +323,7 @@ class ChessPosition {
         castling: List.of(castling),
         rookFiles: List.of(rookFiles),
         chess960: chess960,
+        antichess: antichess,
         epSquare: epSquare,
         halfmoveClock: halfmoveClock,
         fullmoveNumber: fullmoveNumber,
@@ -321,10 +336,27 @@ class ChessPosition {
   List<ChessMove>? _legalCache;
 
   /// Alle erlaubten Züge der Seite, die am Zug ist.
-  List<ChessMove> get legalMoves => _legalCache ??= [
-        for (final m in _pseudoMoves())
-          if (!_leavesKingInCheck(m)) m,
-      ];
+  List<ChessMove> get legalMoves => _legalCache ??= antichess
+      ? _antichessMoves()
+      : [
+          for (final m in _pseudoMoves())
+            if (!_leavesKingInCheck(m)) m,
+        ];
+
+  /// Räuberschach: Kann geschlagen werden, MUSS geschlagen werden.
+  List<ChessMove> _antichessMoves() {
+    final all = _pseudoMoves();
+    final captures = [for (final m in all) if (m.captured != null) m];
+    return captures.isNotEmpty ? captures : all;
+  }
+
+  /// Räuberschach: Gibt es gerade eine Schlagpflicht?
+  bool get mustCapture =>
+      antichess && legalMoves.isNotEmpty && legalMoves.first.captured != null;
+
+  /// Anzahl der Figuren von [color] (alle, auch König).
+  int pieceCount(PieceColor color) =>
+      _board.where((p) => p != null && p.color == color).length;
 
   /// Erlaubte Zielfelder der Figur auf [from].
   List<int> legalTargets(int from) =>
@@ -358,8 +390,9 @@ class ChessPosition {
   /// Neue Stellung nach dem (erlaubten) Zug [m]; diese Stellung bleibt gleich.
   ChessPosition after(ChessMove m) => copy().._apply(m);
 
-  /// Steht der König von [color] im Schach?
+  /// Steht der König von [color] im Schach? (Im Räuberschach nie.)
   bool isInCheck(PieceColor color) {
+    if (antichess) return false;
     final king = kingSquare(color);
     return king != null && isAttacked(king, color.opposite);
   }
@@ -502,7 +535,7 @@ class ChessPosition {
           for (final d in _kingDirs) {
             if (onBoard(f + d[0], r + d[1])) add(squareOf(f + d[0], r + d[1]));
           }
-          _addCastling(from, result);
+          if (!antichess) _addCastling(from, result);
         case PieceType.knight:
           for (final d in _knightDirs) {
             if (onBoard(f + d[0], r + d[1])) add(squareOf(f + d[0], r + d[1]));
@@ -528,12 +561,20 @@ class ChessPosition {
 
     void addPawn(int to, {Piece? captured, bool ep = false}) {
       if (rankOf(to) == lastRank) {
-        for (final t in const [
-          PieceType.queen,
-          PieceType.rook,
-          PieceType.bishop,
-          PieceType.knight,
-        ]) {
+        for (final t in antichess
+            ? const [
+                PieceType.queen,
+                PieceType.rook,
+                PieceType.bishop,
+                PieceType.knight,
+                PieceType.king,
+              ]
+            : const [
+                PieceType.queen,
+                PieceType.rook,
+                PieceType.bishop,
+                PieceType.knight,
+              ]) {
           result.add(ChessMove(from, to, captured: captured, promotion: t));
         }
       } else {
@@ -611,6 +652,8 @@ class ChessPosition {
   /// Kein Matt mehr möglich: K–K, K+L–K, K+S–K, oder nur Läufer
   /// auf Feldern derselben Farbe.
   bool get isInsufficientMaterial {
+    // Räuberschach: Material reicht immer (es geht ums Loswerden).
+    if (antichess) return false;
     final others = <int>[];
     for (var sq = 0; sq < 64; sq++) {
       final p = _board[sq];
@@ -634,6 +677,7 @@ class ChessPosition {
   /// (gleiche Regeln wie lichess): nur König, König + Springer gegen
   /// König (+ Damen), oder nur gleichfarbige Läufer ohne Bauern/Springer.
   bool cannotMate(PieceColor side) {
+    if (antichess) return false;
     var ownKnights = 0, ownBishops = 0, ownOther = 0;
     var oppNonKingNonQueen = 0, anyPawnOrKnight = false;
     final bishopColors = <bool>{};
@@ -793,6 +837,8 @@ enum GameEndReason {
   seventyFiveMoves('75-Züge-Regel', '75-move rule'),
   fivefold('Fünffache Stellungswiederholung', 'Fivefold repetition'),
   insufficientMaterial('Ungenügendes Material', 'Insufficient material'),
+  antichessNoPieces('Alle Figuren losgeworden', 'All pieces given away'),
+  antichessNoMoves('Kein Zug mehr möglich', 'No moves left'),
   timeout('Zeit abgelaufen', 'Time out'),
   timeoutDraw('Zeit abgelaufen, aber der Gegner kann nicht mattsetzen',
       'Time out, but the opponent cannot checkmate'),
@@ -918,6 +964,16 @@ class ChessGame {
   GameOutcome? get outcome {
     if (_forced != null) return _forced;
     final p = position;
+    if (p.antichess) {
+      // Wer am Zug ist und nicht mehr ziehen kann, hat gewonnen.
+      if (p.legalMoves.isEmpty) {
+        return GameOutcome(
+            p.pieceCount(p.sideToMove) == 0
+                ? GameEndReason.antichessNoPieces
+                : GameEndReason.antichessNoMoves,
+            winner: p.sideToMove);
+      }
+    }
     if (p.isCheckmate) {
       return GameOutcome(GameEndReason.checkmate,
           winner: p.sideToMove.opposite);

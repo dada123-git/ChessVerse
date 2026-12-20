@@ -190,7 +190,7 @@ void main() {
         await c.recordGame(1);
       }
       expect(c.peakRating, greaterThanOrEqualTo(1300));
-      expect(c.title.short, 'CV-R');
+      expect(c.title.short, 'CR-R');
       expect(c.news.any((n) => n.de.contains('kein offizieller FIDE-Titel')), isTrue);
 
       c.fame = 25;

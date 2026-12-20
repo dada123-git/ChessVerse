@@ -1,0 +1,269 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/l10n/strings.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/luxury_card.dart';
+import '../../core/widgets/royal_alert.dart';
+import '../online/online_api.dart';
+import '../online/online_service.dart';
+import 'account_pages.dart';
+import 'account_service.dart';
+
+/// Konto im Profil: Gast -> Konto erstellen/Anmelden; mit Konto -> Name,
+/// E-Mail, letzte Speicherung, „Jetzt speichern“ und „Abmelden“.
+class AccountCard extends StatelessWidget {
+  const AccountCard({super.key});
+
+  String _time(DateTime d) {
+    final now = DateTime.now();
+    final hm = '${d.hour}:${d.minute.toString().padLeft(2, '0')}';
+    if (d.year == now.year && d.month == now.month && d.day == now.day) {
+      return tx('heute, $hm', 'today, $hm');
+    }
+    return '${d.day}.${d.month}.${d.year}, $hm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final online = OnlineService.instance;
+    final account = AccountService.instance;
+    if (!online.configured) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: Listenable.merge([online, account]),
+      builder: (context, _) {
+        final me = online.me;
+        if (!online.hasAccount) {
+          return LuxuryCard(
+            key: const Key('account_card_guest'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.person_outline, color: AppColors.gold),
+                    const SizedBox(width: 10),
+                    Text(tx('Du spielst als Gast', 'You are playing as a guest'),
+                        style: AppText.display(18)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tx('Mit einem Konto ist dein Spielstand sicher gespeichert und du kannst auf jedem Gerät weiterspielen.',
+                      'With an account your progress is saved safely and you can continue on any device.'),
+                  style: TextStyle(color: AppColors.textMuted, height: 1.4),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      key: const Key('account_register'),
+                      icon: const Icon(Icons.person_add_alt_1),
+                      label: Text(tx('Konto erstellen', 'Create account')),
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => const RegisterPage())),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('account_login'),
+                      icon: const Icon(Icons.login),
+                      label: Text(tx('Anmelden', 'Sign in')),
+                      onPressed: () => Navigator.of(context)
+                          .push(MaterialPageRoute<void>(builder: (_) => const LoginPage())),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        }
+        final saved = account.lastSaved;
+        return LuxuryCard(
+          key: const Key('account_card'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.verified_user_outlined, color: AppColors.gold),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      tx('Konto: ${me?.username ?? me?.name ?? ''}', 'Account: ${me?.username ?? me?.name ?? ''}'),
+                      style: AppText.display(18),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              if (me?.isAdmin ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    tx('👑 Besitzer · alles freigeschaltet · Premium', '👑 Owner · everything unlocked · premium'),
+                    key: const Key('account_owner'),
+                    style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Text(online.email ?? '', style: TextStyle(color: AppColors.textMuted)),
+              const SizedBox(height: 4),
+              Text(
+                account.saving
+                    ? tx('Speichert …', 'Saving …')
+                    : account.saveError != null
+                        ? tx('Speichern fehlgeschlagen. Wird später nochmal versucht.',
+                            'Saving failed. Will retry later.')
+                        : saved == null
+                            ? tx('Spielstand wird automatisch im Konto gespeichert.',
+                                'Progress is saved to your account automatically.')
+                            : tx('Im Konto gespeichert: ${_time(saved)}', 'Saved to account: ${_time(saved)}'),
+                key: const Key('account_saved'),
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('account_save_now'),
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    label: Text(tx('Jetzt speichern', 'Save now')),
+                    onPressed: account.saving ? null : () => account.saveNow(),
+                  ),
+                  if (me?.isAdmin ?? false)
+                    FilledButton.icon(
+                      key: const Key('account_gift'),
+                      icon: const Icon(Icons.card_giftcard),
+                      label: Text(tx('Premium verschenken', 'Gift premium')),
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => const GiftPremiumDialog(),
+                      ),
+                    ),
+                  TextButton.icon(
+                    key: const Key('account_logout'),
+                    icon: const Icon(Icons.logout),
+                    label: Text(tx('Abmelden', 'Sign out')),
+                    onPressed: () async {
+                      final ok = await confirmRoyal(
+                        context,
+                        icon: Icons.logout,
+                        title: tx('Abmelden?', 'Sign out?'),
+                        content: tx(
+                            'Dein Spielstand wird vorher im Konto gespeichert. Danach siehst du wieder den Startbildschirm.',
+                            'Your progress is saved to your account first. Then you will see the start screen again.'),
+                        yesLabel: tx('Abmelden', 'Sign out'),
+                        noLabel: tx('Abbrechen', 'Cancel'),
+                        yesKey: const Key('account_logout_yes'),
+                      );
+                      if (!ok) return;
+                      await account.logout();
+                      if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+/// Nur Besitzer: Premium an einen Spieler verschenken.
+class GiftPremiumDialog extends StatefulWidget {
+  const GiftPremiumDialog({super.key});
+
+  @override
+  State<GiftPremiumDialog> createState() => _GiftPremiumDialogState();
+}
+
+class _GiftPremiumDialogState extends State<GiftPremiumDialog> {
+  final _name = TextEditingController();
+  int _months = 0;
+  bool _busy = false;
+  String? _result;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_name.text.trim().isEmpty) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _result = null;
+    });
+    try {
+      final who = await OnlineService.instance.grantPremium(_name.text, months: _months);
+      if (mounted) {
+        setState(() => _result = tx('$who hat jetzt Premium.', '$who now has premium.'));
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = e is OnlineException ? e.message : '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(tx('Premium verschenken', 'Gift premium'), style: AppText.display(22)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            key: const Key('gift_name'),
+            controller: _name,
+            decoration: InputDecoration(
+              labelText: tx('Login-Name oder Freundescode', 'Username or friend code'),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (m, de, en) in const [(1, '1 Monat', '1 month'), (12, '1 Jahr', '1 year'), (0, 'Für immer', 'Forever')])
+                ChoiceChip(
+                  key: Key('gift_months_$m'),
+                  label: Text(tx(de, en)),
+                  selected: _months == m,
+                  onSelected: (_) => setState(() => _months = m),
+                ),
+            ],
+          ),
+          if (_result != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(_result!, key: const Key('gift_ok'), style: const TextStyle(color: Color(0xFF81C784))),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(_error!, style: const TextStyle(color: Color(0xFFE57373))),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Schließen', 'Close'))),
+        FilledButton(
+          key: const Key('gift_send'),
+          onPressed: _busy ? null : _send,
+          child: Text(tx('Verschenken', 'Gift')),
+        ),
+      ],
+    );
+  }
+}

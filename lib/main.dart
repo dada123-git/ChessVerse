@@ -23,6 +23,7 @@ import 'features/storage/backup.dart';
 import 'features/online/online_service.dart';
 import 'features/online/supabase_api.dart';
 import 'features/rivals/rival_service.dart';
+import 'features/account/account_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +61,10 @@ Future<void> main() async {
   OnlineService.instance = OnlineService(onlineConfigured
       ? () => SupabaseOnlineApi(supabaseUrl, supabaseKey, DeviceStore())
       : null);
+  // Konto: Startbildschirm erledigt? Spielstand automatisch ins Konto.
+  AccountService.instance = AccountService(DeviceStore());
+  await AccountService.instance.load();
+  AccountService.instance.startAutoSave();
   // Wer online schon angemeldet war, bekommt Hinweise (am Zug, Anfragen)
   // gleich beim Start, ohne erst den Online-Bereich zu öffnen.
   if (onlineConfigured &&
@@ -78,7 +83,7 @@ void _registerLicenses() {
         'assets/pieces/fantasy/LICENSE.txt',
     'Figuren „Chessnut“ (Alexis Luengas, Apache 2.0)':
         'assets/pieces/chessnut/LICENSE.txt',
-    'Sounds (ChessVerse, CC0)': 'assets/sounds/LICENSE.txt',
+    'Sounds (ChessRegent, CC0)': 'assets/sounds/LICENSE.txt',
   };
   LicenseRegistry.addLicense(() async* {
     for (final MapEntry(key: name, value: path) in files.entries) {

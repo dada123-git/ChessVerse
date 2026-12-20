@@ -1,4 +1,4 @@
-# ChessVerse Online – Konzept (Stand 11.12.2026)
+# ChessRegent Online – Konzept (Stand 11.12.2026)
 
 **Status (12.12.2026, Alpha 0.20.0):** Supabase-Projekt (Free, EU Irland) ist angelegt, Datenbank `supabase/001_online.sql` eingespielt, Gast-Anmeldung an. Online-Partien, Freunde, Clans und Rangliste sind eingebaut. Kosten: 0 €. Zugangsdaten nur in `online.json` (nicht im Repo).
 In der App (ab Alpha 0.17.0) sind die Online-Teile als Oberfläche und Datenmodell vorbereitet und mit „Bald online“ markiert.
@@ -11,7 +11,7 @@ In der App (ab Alpha 0.17.0) sind die Online-Teile als Oberfläche und Datenmode
 | Clans / Vereine | Gruppe mit Name, Kürzel, Motto, Farbe; Clan-Rangliste, Clan-Turniere |
 | Freunde | Per Freundescode hinzufügen, herausfordern |
 | Chat | Nur unter Freunden und im Clan, Wortfilter, Melden-Knopf, Sperren |
-| Globale Rangliste | Alle Spieler nach ChessVerse-Wertung |
+| Globale Rangliste | Alle Spieler nach ChessRegent-Wertung |
 | Sync | Profil, Partien, Rätsel- und Akademie-Fortschritt auf mehreren Geräten |
 
 ## 2. Technik-Vorschlag: Supabase (Free-Plan)
@@ -62,7 +62,7 @@ Sicherheit: **Row Level Security** (Zeilen-Schutz) auf jeder Tabelle. Beispiel: 
 
 ## 6. Nächste Schritte (je ein Mini-Schritt, erst wenn du willst)
 
-1. Du entscheidest, ob ChessVerse online gehen soll (Website-Hosting zuerst, z. B. Cloudflare Pages Free).
+1. Du entscheidest, ob ChessRegent online gehen soll (Website-Hosting zuerst, z. B. Cloudflare Pages Free).
 2. **Du** legst selbst ein kostenloses Supabase-Konto an (eigene E-Mail, Passwort nur bei dir).
 3. Neues Projekt in Region EU (Frankfurt) anlegen.
 4. Tabellen aus Abschnitt 3 anlegen (SQL-Datei liefere ich).

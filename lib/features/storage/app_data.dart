@@ -13,6 +13,7 @@ import '../../core/l10n/strings.dart';
 import '../achievements/royal_achievements.dart';
 import '../banner/banner_model.dart';
 import '../rating/rating_book.dart';
+import '../rating/royal_rank.dart';
 import 'key_value_store.dart';
 import 'lifetime_stats.dart';
 import 'models.dart';
@@ -51,8 +52,40 @@ class AppData extends ChangeNotifier {
   /// Gespeicherte Banner-Auswahl (roh, kann Gesperrtes enthalten).
   BannerConfig get banner => _banner;
 
+  bool _owner = false;
+
+  /// Besitzer-Konto: alle Erfolge, Kollektionen, Rahmen, Motive, Wappen und
+  /// Editionen frei (vom Server bestätigt, siehe SQL 021).
+  bool get owner => _owner;
+
+  /// Besitzer an/aus. Beim Einschalten werden alle Royal Achievements
+  /// dauerhaft freigeschaltet.
+  Future<void> setOwner(bool value, {DateTime? now}) async {
+    if (value == _owner) return;
+    _owner = value;
+    if (value) {
+      final t = now ?? DateTime.now();
+      final missing = [for (final a in kRoyalAchievements) if (!_unlocked.containsKey(a.id)) a];
+      if (missing.isNotEmpty) {
+        _unlocked = {..._unlocked, for (final a in missing) a.id: t};
+        await _write(keyAchievements, {
+          for (final e in _unlocked.entries) e.key: e.value.toUtc().toIso8601String(),
+        });
+      }
+    }
+    notifyListeners();
+  }
+
   /// Stand für Banner-Freischaltungen.
-  BannerProgress get bannerProgress => BannerProgress.from(
+  BannerProgress get bannerProgress => _owner
+      ? BannerProgress(
+          achievements: kRoyalAchievements.length,
+          games: 1 << 20,
+          wins: 1 << 20,
+          bestStreak: 1 << 20,
+          reachedRank: RoyalRank.values.last,
+        )
+      : BannerProgress.from(
     unlocked: _unlocked,
     lifetime: _lifetime,
     ratings: _ratings,
@@ -210,7 +243,7 @@ class AppData extends ChangeNotifier {
     await _write(keyProfile, _profile.toJson());
   }
 
-  /// ChessVerse-Wertung (startet bei 0, siehe rating.dart).
+  /// ChessRegent-Wertung (startet bei 0, siehe rating.dart).
   int get points => _pointsAfter(null);
 
   /// Wertung nach der Partie [id] (oder insgesamt bei null).
@@ -249,7 +282,7 @@ class AppData extends ChangeNotifier {
     await _write(keyHistory, [for (final r in _history) r.toJson()]);
   }
 
-  /// Ältere Partien (vor Version 0.13.0) haben noch keine ChessVerse-
+  /// Ältere Partien (vor Version 0.13.0) haben noch keine ChessRegent-
   /// Wertung: nachrechnen, von der ältesten zur neuesten.
   bool _migratePoints() {
     var changed = false;

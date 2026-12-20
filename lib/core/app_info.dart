@@ -4,8 +4,8 @@
 class AppInfo {
   AppInfo._();
 
-  static const String name = 'ChessVerse';
-  static const String version = 'Alpha 0.89.0';
+  static const String name = 'ChessRegent';
+  static const String version = 'Alpha 0.92.0';
   static const String phase = 'Shop';
 
   /// Entwickler und Urheber der App.

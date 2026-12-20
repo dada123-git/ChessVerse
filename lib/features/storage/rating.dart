@@ -1,6 +1,6 @@
-/// ChessVerse-Wertung, Spielstärke-Schätzung (Elo-ähnlich) und Level.
+/// ChessRegent-Wertung, Spielstärke-Schätzung (Elo-ähnlich) und Level.
 ///
-/// Sichtbar ist die **ChessVerse-Wertung**: Sie startet bei 0. Am Anfang
+/// Sichtbar ist die **ChessRegent-Wertung**: Sie startet bei 0. Am Anfang
 /// gibt es viel Plus und wenig Minus, mit steigender Wertung wird es
 /// schwerer. Siege gegen starke Computer-Stufen bringen mehr. Nach der
 /// Analyse gibt es einen Bonus für hohe Genauigkeit und beste Züge.
@@ -75,7 +75,7 @@ int levelForXp(int xp) {
   return (left, need);
 }
 
-/// Start der ChessVerse-Wertung.
+/// Start der ChessRegent-Wertung.
 const int kStartPoints = 0;
 
 /// Plus-Faktor: 2,0 bei 0 Punkten, 1,0 bei 1000, sinkt bis 0,6 (ab 2000).
@@ -86,7 +86,7 @@ double gainFactor(int points) => points < 1000
 /// Minus-Faktor: 0,25 bei 0 Punkten, volles Minus ab 1500.
 double lossFactor(int points) => min(1.0, 0.25 + points / 2000);
 
-/// Änderung der ChessVerse-Wertung nach einer Partie gegen Stufe [level].
+/// Änderung der ChessRegent-Wertung nach einer Partie gegen Stufe [level].
 /// [points] = Wertung vorher, [elo] = Elo-Schätzung vorher,
 /// [score] = 1 Sieg, 0.5 Remis, 0 Niederlage.
 int pointsFor({

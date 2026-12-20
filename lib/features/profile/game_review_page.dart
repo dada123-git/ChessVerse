@@ -28,6 +28,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
     widget.record.startFen,
     widget.record.moves,
     chess960: widget.record.settings.chess960,
+        antichess: widget.record.settings.antichess,
   );
   late int _ply = _game.moves.length;
   late bool _flipped =
@@ -186,6 +187,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
                   runSpacing: 10,
                   alignment: WrapAlignment.center,
                   children: [
+                    if (!r.settings.antichess)
                     FilledButton.icon(
                       key: const Key('open_analysis'),
                       onPressed: () => openRecordAnalysis(context, r),

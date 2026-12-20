@@ -1,14 +1,14 @@
 {
     "id": "/",
-    "name": "ChessVerse",
-    "short_name": "ChessVerse",
+    "name": "ChessRegent",
+    "short_name": "ChessRegent",
     "start_url": ".",
     "scope": ".",
     "lang": "de",
     "display": "standalone",
     "background_color": "#101114",
     "theme_color": "#101114",
-    "description": "ChessVerse – Schach spielen, lernen und besser werden.",
+    "description": "ChessRegent – Schach spielen, lernen und besser werden.",
     "orientation": "any",
     "categories": [
         "games",

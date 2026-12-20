@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../shop/shop_service.dart';
 import '../storage/app_data.dart';
 import 'online_api.dart';
 
@@ -38,6 +39,17 @@ class OnlineService extends ChangeNotifier {
     try {
       _api ??= _factory!();
       await _api!.signIn();
+      await _loadMe();
+      _state = OnlineState.ready;
+    } catch (e) {
+      error = e.toString();
+      _state = OnlineState.error;
+    }
+    notifyListeners();
+  }
+
+  /// Eigenes Profil laden und den Namen mit dem App-Profil abgleichen.
+  Future<void> _loadMe() async {
       var p = await _api!.myProfile();
       // Beim ersten Mal den Namen aus dem Profil der App übernehmen.
       final local = AppData.instance.profile.name.trim();
@@ -53,11 +65,92 @@ class OnlineService extends ChangeNotifier {
         await AppData.instance.updateProfile(name: p.name);
       }
       me = p;
-      _state = OnlineState.ready;
+      await _applyPerks();
+  }
+
+  /// Besitzer-Konto und geschenktes Premium in der App freischalten.
+  Future<void> _applyPerks() async {
+    final p = me;
+    final grants = <String>{};
+    if (p != null && p.isAdmin && !api.isGuest) grants.addAll({...kPremiumGrants, 'owner'});
+    try {
+      for (final id in await api.myEntitlements()) {
+        grants.addAll(productById(id)?.grants ?? const {});
+      }
     } catch (e) {
-      error = e.toString();
-      _state = OnlineState.error;
+      debugPrint('Freischaltungen nicht geladen: $e');
     }
+    ShopService.instance.setServerGrants(grants);
+    await AppData.instance.setOwner(grants.contains('owner'));
+  }
+
+  /// Nur Besitzer: Premium verschenken.
+  Future<String> grantPremium(String name, {int months = 0}) => api.grantPremium(name, months: months);
+
+  // ---------------------------------------------------------------- Konto
+
+  /// Angemeldet mit E-Mail (nicht nur als Gast).
+  bool get hasAccount => ready && !api.isGuest;
+
+  /// E-Mail des Kontos (null bei Gästen oder offline).
+  String? get email => ready ? api.email : null;
+
+  /// Neues Konto: macht aus dem Gast-Konto auf diesem Gerät ein echtes Konto
+  /// (Online-Wertung, Freunde usw. bleiben) und setzt Login-Name und Profil.
+  Future<void> register({
+    required String email,
+    required String password,
+    required String username,
+    String? country,
+    int? avatarColor,
+    String? skill,
+  }) async {
+    final problem = usernameProblem(username) ?? credentialsProblem(email, password);
+    if (problem != null) throw OnlineException(problem);
+    await connect();
+    if (!ready) throw OnlineException(error ?? 'Keine Verbindung zum Server');
+    // Schon Konto (z. B. zweiter Versuch, Name war vergeben): nur Profil.
+    if (api.isGuest) {
+      if (!await api.usernameAvailable(username)) {
+        throw const OnlineException('Dieser Login-Name ist schon vergeben.');
+      }
+      await api.upgradeGuest(email: email, password: password);
+    }
+    await api.setAccount(username: username, skill: skill);
+    await api.updateProfile(name: username.trim(), country: country, avatarColor: avatarColor);
+    await AppData.instance.updateProfile(name: username.trim());
+    await refreshMe();
+  }
+
+  /// Mit E-Mail und Passwort anmelden.
+  Future<void> login({required String email, required String password}) async {
+    if (!configured) throw const OnlineException('Online ist nicht eingerichtet.');
+    await _connecting;
+    _api ??= _factory!();
+    _state = OnlineState.connecting;
+    error = null;
+    notifyListeners();
+    try {
+      await _api!.signInWithEmail(email: email, password: password);
+      await _loadMe();
+      _state = OnlineState.ready;
+      notifyListeners();
+    } catch (e) {
+      // Fehlversuch: vorige Anmeldung (Gast) bleibt gültig.
+      _state = _api!.userId != null ? OnlineState.ready : OnlineState.idle;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Abmelden. Lokale Daten bleiben auf dem Gerät.
+  Future<void> logout() async {
+    if (_api != null) await _api!.signOut();
+    _api = null;
+    me = null;
+    _state = OnlineState.idle;
+    ShopService.instance.setServerGrants(const {});
+    await AppData.instance.setOwner(false);
     notifyListeners();
   }
 
@@ -65,6 +158,7 @@ class OnlineService extends ChangeNotifier {
     if (!ready) return;
     try {
       me = await api.myProfile();
+      await _applyPerks();
       notifyListeners();
     } catch (e) {
       debugPrint('Profil nicht aktualisiert: $e');
@@ -96,6 +190,8 @@ class OnlineService extends ChangeNotifier {
     await api.deleteAccount();
     _api = null;
     me = null;
+    ShopService.instance.setServerGrants(const {});
+    await AppData.instance.setOwner(false);
     _state = OnlineState.idle;
     notifyListeners();
   }

@@ -38,7 +38,7 @@ void main() {
     await tester.pumpWidget(const ChessVerseApp());
 
     // Startseite (neuer Nutzer ohne Partien)
-    expect(find.text('Willkommen bei ChessVerse!'), findsOneWidget);
+    expect(find.text('Willkommen bei ChessRegent!'), findsOneWidget);
     expect(find.byKey(const Key('first_steps')), findsOneWidget);
     expect(find.byKey(const Key('first_step_2')), findsOneWidget);
     expect(find.byKey(const Key('play_now_button')), findsOneWidget);
@@ -281,7 +281,7 @@ void main() {
 
     expect(find.text('Gegen den Computer'), findsOneWidget);
     expect(find.byKey(const Key('computer_label')), findsOneWidget);
-    expect(find.text('Stufe 2 · 600 Elo · Royal Bronze'), findsOneWidget);
+    expect(find.text('Stufe 2 · 600 Elo · Royal Eisen'), findsOneWidget);
     expect(find.text('Du bist am Zug'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('square_e2')));
@@ -367,6 +367,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Schachvarianten'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('chess960_local')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('more_times')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('tc_custom')));
@@ -401,7 +403,7 @@ void main() {
     expect(find.textContaining('Gegen den Computer (Stufe 3'), findsOneWidget);
     await tester.tap(find.byKey(const Key('level_plus')));
     await tester.pump();
-    expect(find.textContaining('Stufe 4 · 1200 Elo · Royal Silver'), findsOneWidget);
+    expect(find.textContaining('Stufe 4 · 1200 Elo · Royal Bronze'), findsOneWidget);
     await tester.tap(find.byKey(const Key('opp_local')));
     await tester.pump();
     expect(find.textContaining('Zu zweit an diesem Gerät'), findsOneWidget);
@@ -535,7 +537,9 @@ void main() {
     expect(find.text('Willkommen zurück, M!'), findsOneWidget);
     // Nach der ersten Partie verschwinden die „Ersten Schritte“.
     expect(find.byKey(const Key('first_steps')), findsNothing);
-    expect(find.text('${AppData.instance.rating}'), findsWidgets);
+    // Elo gibt es nur online: ohne Online-Partie steht dort „–“.
+    expect(find.text('ONLINE-ELO'), findsOneWidget);
+    expect(find.text('–'), findsWidgets);
   });
 
   testWidgets('Partieverlauf: Filter nach Spielart', (tester) async {

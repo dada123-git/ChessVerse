@@ -1,6 +1,6 @@
 /// Trainer-Profile: Name, Charakter, Elo, Spielstil, Spezialgebiet,
 /// Art zu sprechen, Stimme und Porträt (eigene Vektor-Zeichnung im
-/// einheitlichen ChessVerse-Stil, keine fremden Bilder).
+/// einheitlichen ChessRegent-Stil, keine fremden Bilder).
 library;
 
 import 'dart:math';

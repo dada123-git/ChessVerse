@@ -1,4 +1,3 @@
-import '../rating/royal_rank.dart';
 import '../storage/rating.dart';
 import 'dart:math';
 
@@ -20,6 +19,7 @@ import '../board/chess_clock.dart';
 import '../board/chess_position.dart';
 import '../board/game_page.dart';
 import '../engine/chess_engine.dart';
+import '../engine/level_badge.dart';
 import '../../core/l10n/strings.dart';
 import '../settings/settings_service.dart';
 
@@ -37,7 +37,11 @@ class GameSetupPage extends StatefulWidget {
     super.key,
     this.opponent = Opponent.computer,
     this.chess960 = false,
+    this.antichess = false,
   });
+
+  /// Räuberschach vorauswählen (z. B. aus „Schachvarianten“).
+  final bool antichess;
 
   /// Vorauswahl des Gegners.
   final Opponent opponent;
@@ -61,7 +65,8 @@ class _GameSetupPageState extends State<GameSetupPage> {
       coachEloFor(CoachService.instance.lastElo[p.name] ?? p.profile.elo).elo;
   _ColorChoice _color = _ColorChoice.white;
   ThinkTime _thinkTime = ThinkTime.normal;
-  late bool _chess960 = widget.chess960;
+  late bool _chess960 = widget.chess960 && !widget.antichess;
+  late bool _antichess = widget.antichess;
 
   /// null = ohne Uhr
   TimeControl? _timeControl;
@@ -133,6 +138,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
         thinkTime: _thinkTime,
         timeControl: _effectiveTc,
         chess960: _chess960,
+        antichess: _antichess,
         whiteName: _vsComputer || white.isEmpty ? null : white,
         blackName: _vsComputer || black.isEmpty ? null : black,
         autoRotate: !_vsComputer && _autoRotate,
@@ -333,8 +339,35 @@ class _GameSetupPageState extends State<GameSetupPage> {
                 ..._timeStep(),
                 const SizedBox(height: 18),
                 _VariantSwitch(
+                  switchKey: const Key('variant_960'),
+                  icon: Icons.shuffle,
+                  title: 'Chess960',
+                  subtitle: tx('Variante mit zufälliger Grundreihe', 'Variant with a random back rank'),
                   value: _chess960,
-                  onChanged: (v) => setState(() => _chess960 = v),
+                  onChanged: (v) => setState(() {
+                    _chess960 = v;
+                    if (v) _antichess = false;
+                  }),
+                ),
+                const SizedBox(height: 8),
+                _VariantSwitch(
+                  switchKey: const Key('variant_antichess'),
+                  icon: Icons.local_fire_department_outlined,
+                  title: tx('Räuberschach', 'Antichess'),
+                  subtitle: _isCoach
+                      ? tx('Schlagen ist Pflicht, wer alles los ist, gewinnt. Mit Coach nicht möglich: Einschalten wechselt zum Computer.',
+                          'Capturing is compulsory, lose all your pieces to win. Not with a coach: switching on picks the computer.')
+                      : tx('Schlagen ist Pflicht, wer zuerst alle Figuren los ist, gewinnt.',
+                          'Capturing is compulsory, the first to lose all pieces wins.'),
+                  value: _antichess,
+                  onChanged: (v) => setState(() {
+                    _antichess = v;
+                    if (v) {
+                      _chess960 = false;
+                      // Der Coach kennt nur normales Schach.
+                      if (_isCoach) _opponent = Opponent.computer;
+                    }
+                  }),
                 ),
                 if (_vsComputer) ...[
                   const SizedBox(height: 8),
@@ -396,6 +429,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
         },
       tc == null ? tx('Ohne Uhr', 'No clock') : tc.longLabel,
       if (_chess960) 'Chess960',
+      if (_antichess) tx('Räuberschach', 'Antichess'),
     ];
     return parts.join(' · ');
   }
@@ -417,7 +451,10 @@ class _GameSetupPageState extends State<GameSetupPage> {
           subtitle: tx('Trainingspartie mit Erklärungen, Hinweisen und Zugkorrektur',
               'Training game with explanations, hints and move correction'),
           selected: _opponent == Opponent.coach,
-          onTap: () => setState(() => _opponent = Opponent.coach),
+          onTap: () => setState(() {
+            _opponent = Opponent.coach;
+            _antichess = false; // Coaches spielen nur normales Schach.
+          }),
         ),
         const SizedBox(height: 10),
         _OpponentCard(
@@ -745,7 +782,7 @@ class _LevelPicker extends StatelessWidget {
                       key: const Key('level_elo'),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        RankBadge(rank: RoyalRank.forElo(kComputerRating[n] ?? 1200), size: 16),
+                        levelBadge(n, size: 16),
                         const SizedBox(width: 6),
                         Text(
                           tx('ca. ${kComputerRating[n]} Elo', 'approx. ${kComputerRating[n]} Elo'),
@@ -1144,8 +1181,19 @@ class _OptionSwitch extends StatelessWidget {
 }
 
 class _VariantSwitch extends StatelessWidget {
-  const _VariantSwitch({required this.value, required this.onChanged});
+  const _VariantSwitch({
+    required this.switchKey,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
 
+  final Key switchKey;
+  final IconData icon;
+  final String title;
+  final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -1160,23 +1208,23 @@ class _VariantSwitch extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.shuffle, color: AppColors.gold, size: 20),
+          Icon(icon, color: AppColors.gold, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Chess960',
+                Text(title,
                     style: TextStyle(
                         color: AppColors.text, fontWeight: FontWeight.w700)),
-                Text(tx('Variante mit zufälliger Grundreihe', 'Variant with a random back rank'),
+                Text(subtitle,
                     style:
                         TextStyle(color: AppColors.textMuted, fontSize: 12)),
               ],
             ),
           ),
           Switch(
-            key: const Key('variant_960'),
+            key: switchKey,
             value: value,
             onChanged: onChanged,
             activeThumbColor: AppColors.onGold,

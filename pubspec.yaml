@@ -1,7 +1,7 @@
 name: chessverse
-description: "ChessVerse – All-in-One-Schach-App (Alpha). Entwickelt von David Erdtmann. © 2026 David Erdtmann, alle Rechte vorbehalten."
+description: "ChessRegent – All-in-One-Schach-App (Alpha). Entwickelt von David Erdtmann. © 2026 David Erdtmann, alle Rechte vorbehalten."
 publish_to: 'none'
-version: 0.89.0+95
+version: 0.92.0+98
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

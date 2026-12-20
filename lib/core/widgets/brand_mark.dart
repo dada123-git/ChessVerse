@@ -1,4 +1,4 @@
-/// ChessVerse-Zeichen „Kronen-Turm“ (gleiche Formen wie tool/make_icons.py).
+/// ChessRegent-Zeichen „Kronen-Turm“ (gleiche Formen wie tool/make_icons.py).
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +40,7 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'ChessVerse',
+      label: 'ChessRegent',
       child: SizedBox(
         width: size,
         height: size,
@@ -101,7 +101,7 @@ class _BrandPainter extends CustomPainter {
   bool shouldRepaint(_BrandPainter old) => old.framed != framed;
 }
 
-/// Schriftzug CHESSVERSE (Art Déco: Versalien, weit gesperrt).
+/// Schriftzug CHESSREGENT (Art Déco: Versalien, weit gesperrt).
 class BrandWordmark extends StatelessWidget {
   const BrandWordmark({super.key, this.size = 20, this.color});
 
@@ -111,7 +111,7 @@ class BrandWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(
-      'CHESSVERSE',
+      'CHESSREGENT',
       maxLines: 1,
       style: AppText.display(size, weight: 700, color: color ?? AppColors.gold)
           .copyWith(letterSpacing: size * 0.22),

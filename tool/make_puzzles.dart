@@ -1,4 +1,4 @@
-/// Erzeugt Schachrätsel mit der eigenen ChessVerse-Engine.
+/// Erzeugt Schachrätsel mit der eigenen ChessRegent-Engine.
 ///
 /// Die Engine spielt Partien gegen sich selbst (mit absichtlichen Fehlern)
 /// und sucht Stellungen, in denen es genau einen klar besten Zug gibt:

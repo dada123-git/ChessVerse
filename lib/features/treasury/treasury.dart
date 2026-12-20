@@ -69,7 +69,8 @@ class Gem {
 }
 
 /// Partien, deren Züge in die Schatzkammer dürfen (nicht zu zweit am Gerät).
-bool _counts(GameRecord r) => r.mode != GameMode.local && r.isValid;
+bool _counts(GameRecord r) =>
+    r.mode != GameMode.local && r.isValid && !r.settings.antichess;
 
 final Map<String, (String, List<Gem>)> _cache = {};
 
@@ -96,7 +97,8 @@ List<Gem> collectGems(List<GameRecord> history, {AnalysisService? analysis}) {
 List<Gem> _gemsOf(GameRecord r, AnalysisService service) {
   try {
     final me = r.settings.humanColor;
-    final game = replayGame(r.startFen, r.moves, chess960: r.settings.chess960);
+    final game = replayGame(r.startFen, r.moves,
+        chess960: r.settings.chess960, antichess: r.settings.antichess);
     final positions = game.positions;
     final played = game.moves;
     final gems = <int, Gem>{};

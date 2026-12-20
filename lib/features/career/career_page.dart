@@ -15,7 +15,7 @@ import '../tournament/tournament_view.dart';
 import 'career_content.dart';
 import 'career_service.dart';
 
-/// Karrieremodus (offline): vom Amateur zum virtuellen CV-Großmeister.
+/// Karrieremodus (offline): vom Amateur zum virtuellen CR-Großmeister.
 class CareerPage extends StatelessWidget {
   const CareerPage({super.key, this.pushed = false});
 
@@ -146,8 +146,8 @@ class _CareerIntro extends StatelessWidget {
                   Expanded(
                     child: Text(
                       tx(
-                        'Alles offline. Titel und Taler sind virtuell (CV-Titel, keine FIDE-Titel, kein echtes Geld).',
-                        'Fully offline. Titles and coins are virtual (CV titles, not FIDE titles, no real money).',
+                        'Alles offline. Titel und Taler sind virtuell (CR-Titel, keine FIDE-Titel, kein echtes Geld).',
+                        'Fully offline. Titles and coins are virtual (CR titles, not FIDE titles, no real money).',
                       ),
                       style: TextStyle(
                         color: AppColors.textMuted,
@@ -1058,8 +1058,8 @@ class RankingPage extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: Text(
                 tx(
-                  'Virtuelle ChessVerse-Weltrangliste (Karriere-Wertung). Keine echte FIDE-Liste.',
-                  'Virtual ChessVerse world ranking (career rating). Not a real FIDE list.',
+                  'Virtuelle ChessRegent-Weltrangliste (Karriere-Wertung). Keine echte FIDE-Liste.',
+                  'Virtual ChessRegent world ranking (career rating). Not a real FIDE list.',
                 ),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
               ),
@@ -1337,8 +1337,8 @@ class CareerRecordPage extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             tx(
-              'Alle Titel sind virtuelle ChessVerse-Titel (CV) und keine offiziellen Titel des Weltschachbunds FIDE.',
-              'All titles are virtual ChessVerse (CV) titles, not official titles of the world chess federation FIDE.',
+              'Alle Titel sind virtuelle ChessRegent-Titel (CR) und keine offiziellen Titel des Weltschachbunds FIDE.',
+              'All titles are virtual ChessRegent (CR) titles, not official titles of the world chess federation FIDE.',
             ),
             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
           ),

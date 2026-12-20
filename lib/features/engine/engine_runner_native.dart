@@ -41,7 +41,7 @@ class IsolateEngineRunner implements EngineRunner {
         p?.complete(msg);
       }
     });
-    Isolate.spawn(_engineMain, inbox.sendPort, debugName: 'ChessVerse-Engine')
+    Isolate.spawn(_engineMain, inbox.sendPort, debugName: 'ChessRegent-Engine')
         .then<void>((iso) {
       // Wurde inzwischen abgebrochen, das neue Isolate gleich wieder beenden.
       if (identical(_inbox, inbox)) {

@@ -21,6 +21,7 @@ String encodeEngineRequest(
     jsonEncode({
       'fen': position.toFen(),
       'chess960': position.chess960,
+      if (position.antichess) 'antichess': true,
       'history': [
         for (final p in history)
           if (!identical(p, position)) p.toFen(),
@@ -39,10 +40,12 @@ Future<String> handleEngineRequest(ChessEngine engine, String request) async {
   try {
     final r = jsonDecode(request) as Map<String, dynamic>;
     final is960 = r['chess960'] as bool;
-    final position = ChessPosition.fromFen(r['fen'] as String, chess960: is960);
+    final anti = r['antichess'] == true;
+    final position = ChessPosition.fromFen(r['fen'] as String,
+        chess960: is960, antichess: anti);
     final history = [
       for (final f in (r['history'] as List).cast<String>())
-        ChessPosition.fromFen(f, chess960: is960),
+        ChessPosition.fromFen(f, chess960: is960, antichess: anti),
     ];
     final lv = r['lv'] as List?;
     final level = lv == null

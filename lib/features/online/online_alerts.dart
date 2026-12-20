@@ -15,7 +15,7 @@ import 'puzzle_ranking_page.dart';
 ///
 /// Fragt alle 30 Sekunden beim Server nach (nur wenn verbunden). Die Zahlen
 /// erscheinen als roter Punkt auf „Spielen“, „Online spielen“, „Freunde“
-/// und „Clans“ und im Browser-Tab („(2) ChessVerse“).
+/// und „Clans“ und im Browser-Tab („(2) ChessRegent“).
 class OnlineAlerts extends ChangeNotifier {
   OnlineAlerts();
 
@@ -144,7 +144,7 @@ class OnlineAlerts extends ChangeNotifier {
     if (kIsWeb) {
       SystemChrome.setApplicationSwitcherDescription(
         ApplicationSwitcherDescription(
-          label: total > 0 ? '($total) ChessVerse' : 'ChessVerse',
+          label: total > 0 ? '($total) ChessRegent' : 'ChessRegent',
           primaryColor: 0xFF101114,
         ),
       );

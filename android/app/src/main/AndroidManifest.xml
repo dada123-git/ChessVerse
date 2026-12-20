@@ -2,7 +2,7 @@
     <!-- Online-Funktionen (Supabase) brauchen Internet. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="ChessVerse"
+        android:label="ChessRegent"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

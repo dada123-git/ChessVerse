@@ -30,6 +30,7 @@ Future<void> openRecordAnalysis(BuildContext context, GameRecord record) {
           record.startFen,
           record.moves,
           chess960: record.settings.chess960,
+        antichess: record.settings.antichess,
         ),
         white: white,
         black: black,

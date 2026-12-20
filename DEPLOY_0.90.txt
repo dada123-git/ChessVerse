@@ -1,0 +1,24 @@
+Alpha 0.90.0 – Räuberschach. Diese 23 Dateien nach C:\dev\ChessVerse kopieren:
+lib/features/achievements/achievements.dart
+lib/features/analysis/analysis_service.dart
+lib/features/analysis/open_analysis.dart
+lib/features/board/chess_position.dart
+lib/features/board/game_page.dart
+lib/features/engine/chess_engine.dart
+lib/features/engine/engine_protocol.dart
+lib/features/play/game_setup_page.dart
+lib/features/play/play_page.dart
+lib/features/profile/game_labels.dart
+lib/features/profile/game_review_page.dart
+lib/features/rivals/rival_service.dart
+lib/features/storage/models.dart
+lib/features/storage/pgn.dart
+lib/features/treasury/treasury.dart
+web/engine_worker.js
+test/widget_test.dart
+lib/features/engine/antichess_engine.dart
+lib/features/play/variants_page.dart
+test/antichess_test.dart
+pubspec.yaml
+lib/core/app_info.dart
+CHANGELOG.md

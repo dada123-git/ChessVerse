@@ -38,12 +38,15 @@ class Achievement {
   final int current;
   final int target;
 
-  bool get earned => current >= target;
-  double get progress => (current / target).clamp(0.0, 1.0);
+  /// Besitzer-Konto hat alles.
+  bool get earned => current >= target || AppData.instance.owner;
+  double get progress => AppData.instance.owner ? 1.0 : (current / target).clamp(0.0, 1.0);
 }
 
 List<GameRecord> get _computerGames =>
-    AppData.instance.history.where((r) => r.settings.mode == GameMode.computer).toList();
+    AppData.instance.history
+        .where((r) => r.settings.mode == GameMode.computer && !r.settings.antichess)
+        .toList();
 
 int _bestLevelBeaten() {
   var best = 0;
@@ -125,7 +128,7 @@ List<Achievement> computeBadges() {
         tx('Karrierestart', 'Career kick-off'), tx('Gewinne ein Karriere-Turnier.', 'Win a career tournament.'),
         career.tournamentWins, 1),
     Achievement('career_title', BadgeGroup.competition, Icons.stars_outlined, tx('Titelträger', 'Title holder'),
-        tx('Erreiche den Titel CV-Nationalmeister (virtuell).', 'Reach the CV National Master title (virtual).'),
+        tx('Erreiche den Titel CR-Nationalmeister (virtuell).', 'Reach the CR National Master title (virtual).'),
         career.started ? career.peakRating : 0, 1600),
     Achievement('online_first', BadgeGroup.online, Icons.public, tx('Weltbürger', 'Citizen of the world'),
         tx('Beende eine Online-Partie.', 'Finish an online game.'), online.length, 1),

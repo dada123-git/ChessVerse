@@ -35,11 +35,11 @@ class ShopPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
             children: [
               PageHeader(
-                overline: tx('ChessVerse Shop', 'ChessVerse shop'),
+                overline: tx('ChessRegent Shop', 'ChessRegent shop'),
                 title: tx('Fair und ohne Pay-to-win', 'Fair, no pay-to-win'),
                 subtitle: tx(
-                  'Alles zum Spielen und Lernen bleibt gratis. Hier gibt es nur Optik, Premium-Extras und die Möglichkeit, ChessVerse zu unterstützen.',
-                  'Everything for playing and learning stays free. Here you only find looks, premium extras and a way to support ChessVerse.',
+                  'Alles zum Spielen und Lernen bleibt gratis. Hier gibt es nur Optik, Premium-Extras und die Möglichkeit, ChessRegent zu unterstützen.',
+                  'Everything for playing and learning stays free. Here you only find looks, premium extras and a way to support ChessRegent.',
                 ),
               ),
               const SizedBox(height: 16),

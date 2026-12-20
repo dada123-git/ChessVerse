@@ -14,6 +14,7 @@ import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../board/chess_position.dart';
 import '../rivals/rivals_widgets.dart';
+import 'variants_page.dart';
 
 class PlayPage extends StatelessWidget {
   const PlayPage({super.key});
@@ -36,14 +37,13 @@ class PlayPage extends StatelessWidget {
             'Competition centre: Swiss, round robin, arena'),
         page: (_) => const CompetitionPage()),
     MenuEntry(tx('Schachvarianten', 'Chess variants'), Icons.shuffle,
-        subtitle: 'Chess960', page: _variants),
+        subtitle: tx('Räuberschach und Chess960', 'Antichess and Chess960'), page: _variants),
     MenuEntry(tx('Königsbriefe', 'Royal letters'), Icons.mark_email_unread_outlined,
         subtitle: tx('Wer dich besiegt, fordert Revanche', 'Whoever beats you demands a rematch'),
         page: (_) => const RoyalLettersPage()),
   ];
 
-  static Widget _variants(BuildContext context) =>
-      const LocalGamePage(chess960: true);
+  static Widget _variants(BuildContext context) => const VariantsPage();
   static Widget _computer(BuildContext context) => const ComputerSetupPage();
   static Widget _localGame(BuildContext context) => const LocalGamePage();
 

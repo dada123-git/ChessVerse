@@ -1,4 +1,4 @@
-"""Erzeugt die ChessVerse-Sounds (selbst gemacht, CC0 / gemeinfrei).
+"""Erzeugt die ChessRegent-Sounds (selbst gemacht, CC0 / gemeinfrei).
 
 Aufruf:  python tool/make_sounds.py   (braucht numpy)
 Ergebnis: assets/sounds/move.wav, capture.wav, check.wav, end.wav

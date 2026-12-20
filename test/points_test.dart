@@ -24,7 +24,7 @@ Future<GameRecord> _record(AppData d, String id, String result,
       startedAt: DateTime(2026, 12, 11),
     );
 
-/// ChessVerse-Wertung (ab 0.13.0).
+/// ChessRegent-Wertung (ab 0.13.0).
 void main() {
   group('Formel', () {
     test('Am Anfang viel Plus, später weniger', () {

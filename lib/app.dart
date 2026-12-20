@@ -1,9 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'core/app_info.dart';
-import 'core/navigation/main_shell.dart';
 import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'features/account/account_pages.dart';
+import 'features/account/account_service.dart';
 import 'features/settings/settings_service.dart';
 
 /// Wurzel-Widget der App. Hört auf die Einstellungen: Farben (Hell/Dunkel,
@@ -35,6 +36,14 @@ class _ChessVerseAppState extends State<ChessVerseApp>
     _settings.setPlatformBrightness(
         WidgetsBinding.instance.platformDispatcher.platformBrightness);
     _settings.addListener(_onSettings);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // App geht in den Hintergrund (oder Tab wird versteckt): Spielstand sichern.
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      AccountService.instance.saveNow(onlyIfChanged: true);
+    }
   }
 
   @override
@@ -89,7 +98,7 @@ class _ChessVerseAppState extends State<ChessVerseApp>
           child: child!,
         );
       },
-      home: widget.home ?? const MainShell(),
+      home: widget.home ?? const StartGate(),
     );
   }
 }

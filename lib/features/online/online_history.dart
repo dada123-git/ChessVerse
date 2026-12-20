@@ -36,7 +36,7 @@ Future<bool> saveOnlineGame(OnlineGame g, {required String myId, required String
       timeBase: g.initialMs ~/ 1000,
       timeIncrement: g.incrementMs ~/ 1000,
       result: result,
-      site: 'ChessVerse Online',
+      site: 'ChessRegent Online',
     ),
     result: result,
     reason: g.reason ?? '',

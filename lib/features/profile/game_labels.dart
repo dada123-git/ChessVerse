@@ -25,6 +25,7 @@ String settingsDetails(GameSettings s) => [
       ? tx('${s.timeBase! ~/ 86400} T/Zug', '${s.timeBase! ~/ 86400} d/move')
       : '${_minutes(s.timeBase!)}+${s.timeIncrement ?? 0}',
   if (s.chess960) 'Chess960 ${tx('Nr.', 'no.')} ${s.chess960Number}',
+  if (s.antichess) tx('Räuberschach', 'Antichess'),
 ].join(' · ');
 
 String _minutes(int seconds) {

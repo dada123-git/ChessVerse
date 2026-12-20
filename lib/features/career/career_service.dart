@@ -217,8 +217,8 @@ class CareerService extends ChangeNotifier {
       ..addAll({for (final n in npcPlayers) n.id: n.rating});
     rivalId = _pickRival();
     final rival = npcById(rivalId!)!;
-    _news('${this.name} beginnt die Karriere als Amateur. Ziel: der Titel CV-Großmeister.',
-        '${this.name} starts a career as an amateur. Goal: the CV Grandmaster title.');
+    _news('${this.name} beginnt die Karriere als Amateur. Ziel: der Titel CR-Großmeister.',
+        '${this.name} starts a career as an amateur. Goal: the CR Grandmaster title.');
     _news('${rival.name} (${rival.country}) sagt: „Du bist neu hier? Wir sehen uns am Brett.“ '
             'Dein erster Rivale.',
         '${rival.name} (${rival.country}) says: "New here? See you at the board." Your first rival.');

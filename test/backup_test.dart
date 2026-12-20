@@ -28,7 +28,9 @@ void main() {
     final text = await exportBackup(s, appVersion: '0.69.0');
     expect(text.contains('geheim'), isFalse);
     final j = jsonDecode(text) as Map;
-    expect(j['app'], 'ChessVerse');
+    expect(j['app'], 'ChessRegent');
+    // Alte Sicherungen (vor der Umbenennung) bleiben lesbar.
+    expect(parseBackup('{"app":"ChessVerse","format":1,"data":{"chessverse.profile.v1":"{}"}}'), isNotNull);
     expect((j['data'] as Map).keys, containsAll(['chessverse.profile.v1', 'chessverse.banner.v1']));
     expect(kBackupKeys.contains('chessverse.online.session.v1'), isFalse);
   });
@@ -36,12 +38,12 @@ void main() {
   test('Falsche oder beschädigte Sicherungen werden abgelehnt', () {
     expect(() => parseBackup('hallo'), throwsFormatException);
     expect(() => parseBackup('{"app":"Other","data":{}}'), throwsFormatException);
-    expect(() => parseBackup('{"app":"ChessVerse","format":99,"data":{"chessverse.profile.v1":"{}"}}'),
+    expect(() => parseBackup('{"app":"ChessRegent","format":99,"data":{"chessverse.profile.v1":"{}"}}'),
         throwsFormatException);
-    expect(() => parseBackup('{"app":"ChessVerse","format":1,"data":{"chessverse.profile.v1":"{kaputt"}}'),
+    expect(() => parseBackup('{"app":"ChessRegent","format":1,"data":{"chessverse.profile.v1":"{kaputt"}}'),
         throwsFormatException);
     // Fremde Schlüssel (auch die Anmeldung) werden ignoriert.
-    expect(() => parseBackup('{"app":"ChessVerse","format":1,"data":{"chessverse.online.session.v1":"{}"}}'),
+    expect(() => parseBackup('{"app":"ChessRegent","format":1,"data":{"chessverse.online.session.v1":"{}"}}'),
         throwsFormatException);
   });
 

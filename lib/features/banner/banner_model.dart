@@ -119,7 +119,7 @@ enum BannerStyle {
     emerald => tx('8 Erfolge oder Rang Royal Emerald', '8 achievements or Royal Emerald rank'),
     crystal => tx('12 Erfolge oder Rang Royal Diamond', '12 achievements or Royal Diamond rank'),
     imperial => tx('16 Erfolge oder Rang Royal Imperial', '16 achievements or Royal Imperial rank'),
-    legend => tx('Alle 20 Erfolge oder Rang ChessVerse Legend', 'All 20 achievements or ChessVerse Legend rank'),
+    legend => tx('Alle 20 Erfolge oder Rang ChessRegent Legend', 'All 20 achievements or ChessRegent Legend rank'),
   };
 }
 
@@ -187,7 +187,7 @@ enum BannerCrest {
 
 /// Ist der Rang-Rahmen frei? Bronze immer.
 bool frameUnlocked(RoyalRank frame, BannerProgress p) =>
-    frame == RoyalRank.bronze || p.hasRank(frame);
+    frame == RoyalRank.copper || p.hasRank(frame);
 
 /// Gespeicherte Banner-Auswahl.
 class BannerConfig {
@@ -233,7 +233,7 @@ class BannerConfig {
 
   /// Was tatsächlich gezeigt wird: Gesperrtes fällt auf Freies zurück.
   ResolvedBanner resolve(BannerProgress p, Set<String> unlockedIds) {
-    final auto = p.reachedRank ?? RoyalRank.bronze;
+    final auto = p.reachedRank ?? RoyalRank.copper;
     final f = frame;
     final e = edition;
     return ResolvedBanner(
