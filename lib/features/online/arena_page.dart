@@ -9,6 +9,7 @@ import '../../core/widgets/gold_button.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../board/time_chips.dart';
 import 'online_api.dart';
 import 'online_game_page.dart';
 import 'online_service.dart';
@@ -324,8 +325,12 @@ class _CreateArenaPageState extends State<CreateArenaPage> {
           const SizedBox(height: 8),
           SectionHeader(tx('Bedenkzeit', 'Time control')),
           const SizedBox(height: 8),
-          _chips('arena_tc', [for (var i = 0; i < _tcs.length; i++) i], _tc,
-              (i) => '${_tcs[i].$1}+${_tcs[i].$2}', (i) => _tc = i),
+          TimeChips(
+            keyPrefix: 'arena_tc',
+            times: _tcs,
+            selected: _tc,
+            onSelected: (i) => setState(() => _tc = i),
+          ),
           const SizedBox(height: 14),
           SectionHeader(tx('Dauer', 'Duration')),
           const SizedBox(height: 8),

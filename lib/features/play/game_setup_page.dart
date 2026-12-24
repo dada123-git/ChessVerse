@@ -15,6 +15,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/gold_button.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../board/time_chips.dart';
 import '../board/chess_clock.dart';
 import '../board/chess_position.dart';
 import '../board/game_page.dart';
@@ -71,7 +72,6 @@ class _GameSetupPageState extends State<GameSetupPage> {
   /// null = ohne Uhr
   TimeControl? _timeControl;
   bool _custom = false;
-  bool _showMoreTimes = false;
   bool _showAdvanced = false;
   int _customMinutes = 10;
   int _customIncrement = 5;
@@ -95,13 +95,6 @@ class _GameSetupPageState extends State<GameSetupPage> {
     _blackName.dispose();
     super.dispose();
   }
-
-  /// Die beliebtesten Zeiten als große Kacheln.
-  static const _mainTimes = [
-    TimeControl(180, 2),
-    TimeControl(600, 0),
-    TimeControl(1800, 0),
-  ];
 
   static const _minuteSteps = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
   static const _incrementSteps = [0, 1, 2, 3, 5, 10, 15, 20, 30, 60];
@@ -520,108 +513,72 @@ class _GameSetupPageState extends State<GameSetupPage> {
       ];
 
   List<Widget> _timeStep() {
-    Widget tile(TimeControl? tc) {
-      final selected = !_custom && _timeControl == tc;
-      return _TimeTile(
-        key: Key(tc == null ? 'tc_none' : 'tc_${tc.label}'),
-        big: tc?.label,
-        small: tc == null ? tx('Ohne Uhr', 'No clock') : tc.category.label,
-        selected: selected,
-        onTap: () => setState(() {
+    void pick(TimeControl? tc) => setState(() {
           _custom = false;
           _timeControl = tc;
-        }),
-      );
-    }
-
-    final moreTimes =
-        TimeControl.presets.where((t) => !_mainTimes.contains(t)).toList();
-    final selectedIsHidden = _custom ||
-        (_timeControl != null && !_mainTimes.contains(_timeControl));
-
+        });
     return [
-      LayoutBuilder(builder: (context, c) {
-        final perRow = c.maxWidth < 420 ? 2 : 4;
-        final w = (c.maxWidth - 10 * (perRow - 1)) / perRow;
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            for (final tc in [null, ..._mainTimes])
-              SizedBox(width: w, child: tile(tc)),
-          ],
-        );
-      }),
-      const SizedBox(height: 10),
-      _ExpandRow(
-        key: const Key('more_times'),
-        label: selectedIsHidden
-            ? tx('Mehr Zeitkontrollen (gewählt: ${_effectiveTc!.label})',
-                'More time controls (selected: ${_effectiveTc!.label})')
-            : tx('Mehr Zeitkontrollen', 'More time controls'),
-        open: _showMoreTimes,
-        onTap: () => setState(() => _showMoreTimes = !_showMoreTimes),
-      ),
-      if (_showMoreTimes) ...[
-        const SizedBox(height: 10),
-        for (final cat in ClockCategory.values)
-          if (moreTimes.any((t) => t.category == cat)) ...[
-            _SmallLabel(cat.label),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final tc in moreTimes.where((t) => t.category == cat))
-                  _Chip(
-                    key: Key('tc_${tc.label}'),
-                    label: tc.label,
-                    selected: !_custom && _timeControl == tc,
-                    onTap: () => setState(() {
-                      _custom = false;
-                      _timeControl = tc;
-                    }),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-        _SmallLabel(tx('Eigene Zeit', 'Custom time')),
-        const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: _Chip(
-            key: const Key('tc_custom'),
-            label: tx('Eigene Zeit einstellen', 'Set custom time'),
-            selected: _custom,
-            onTap: () => setState(() => _custom = true),
-          ),
+      SizedBox(
+        width: double.infinity,
+        child: _NoClockTile(
+          key: const Key('tc_none'),
+          small: tx('Ohne Uhr', 'No clock'),
+          selected: !_custom && _timeControl == null,
+          onTap: () => pick(null),
         ),
-        if (_custom) ...[
-          const SizedBox(height: 10),
-          _Stepper(
-            key: const Key('custom_minutes'),
-            label: tx('Minuten pro Spieler', 'Minutes per player'),
-            value: '$_customMinutes',
-            onMinus: () => setState(() =>
-                _customMinutes = _step(_minuteSteps, _customMinutes, -1)),
-            onPlus: () => setState(() =>
-                _customMinutes = _step(_minuteSteps, _customMinutes, 1)),
-          ),
-          const SizedBox(height: 8),
-          _Stepper(
-            key: const Key('custom_increment'),
-            label: tx('Sekunden Gutschrift pro Zug', 'Seconds added per move'),
-            value: '$_customIncrement',
-            onMinus: () => setState(() => _customIncrement =
-                _step(_incrementSteps, _customIncrement, -1)),
-            onPlus: () => setState(() => _customIncrement =
-                _step(_incrementSteps, _customIncrement, 1)),
-          ),
-          const SizedBox(height: 6),
-          Text(tx('Ergibt: ${_effectiveTc!.longLabel}', 'Result: ${_effectiveTc!.longLabel}'),
-              style: TextStyle(color: AppColors.gold, fontSize: 13)),
-        ],
+      ),
+      const SizedBox(height: 16),
+      TimeGroups(
+        times: TimeControl.presets,
+        item: (_, tc) => _Chip(
+          key: Key('tc_${tc.label}'),
+          label: tc.label,
+          selected: !_custom && _timeControl == tc,
+          onTap: () => pick(tc),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        tx('3+2 heißt: 3 Minuten pro Spieler, dazu 2 Sekunden für jeden Zug.',
+            '3+2 means: 3 minutes per player plus 2 seconds for every move.'),
+        style: TextStyle(color: AppColors.textMuted, fontSize: 12.5),
+      ),
+      const SizedBox(height: 14),
+      _SmallLabel(tx('Eigene Zeit', 'Custom time')),
+      const SizedBox(height: 6),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: _Chip(
+          key: const Key('tc_custom'),
+          label: tx('Eigene Zeit einstellen', 'Set custom time'),
+          selected: _custom,
+          onTap: () => setState(() => _custom = true),
+        ),
+      ),
+      if (_custom) ...[
+        const SizedBox(height: 10),
+        _Stepper(
+          key: const Key('custom_minutes'),
+          label: tx('Minuten pro Spieler', 'Minutes per player'),
+          value: '$_customMinutes',
+          onMinus: () => setState(() =>
+              _customMinutes = _step(_minuteSteps, _customMinutes, -1)),
+          onPlus: () => setState(() =>
+              _customMinutes = _step(_minuteSteps, _customMinutes, 1)),
+        ),
+        const SizedBox(height: 8),
+        _Stepper(
+          key: const Key('custom_increment'),
+          label: tx('Sekunden Gutschrift pro Zug', 'Seconds added per move'),
+          value: '$_customIncrement',
+          onMinus: () => setState(() => _customIncrement =
+              _step(_incrementSteps, _customIncrement, -1)),
+          onPlus: () => setState(() => _customIncrement =
+              _step(_incrementSteps, _customIncrement, 1)),
+        ),
+        const SizedBox(height: 6),
+        Text(tx('Ergibt: ${_effectiveTc!.longLabel}', 'Result: ${_effectiveTc!.longLabel}'),
+            style: TextStyle(color: AppColors.gold, fontSize: 13)),
       ],
     ];
   }
@@ -994,17 +951,14 @@ class _Segmented<T> extends StatelessWidget {
   }
 }
 
-class _TimeTile extends StatelessWidget {
-  const _TimeTile({
+class _NoClockTile extends StatelessWidget {
+  const _NoClockTile({
     super.key,
-    this.big,
     required this.small,
     required this.selected,
     required this.onTap,
   });
 
-  /// null = Unendlich-Symbol (ohne Uhr)
-  final String? big;
   final String small;
   final bool selected;
   final VoidCallback onTap;
@@ -1019,13 +973,9 @@ class _TimeTile extends StatelessWidget {
         children: [
           SizedBox(
             height: 32,
-            child: big == null
-                ? Icon(Icons.all_inclusive,
-                    size: 30,
-                    color: selected ? AppColors.gold : AppColors.text)
-                : Text(big!,
-                    style: AppText.display(26,
-                        color: selected ? AppColors.gold : AppColors.text)),
+            child: Icon(Icons.all_inclusive,
+                size: 30,
+                color: selected ? AppColors.gold : AppColors.text),
           ),
           const SizedBox(height: 4),
           Text(small,

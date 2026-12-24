@@ -11,6 +11,7 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_alert.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../board/time_chips.dart';
 import '../board/board_layout.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
@@ -400,19 +401,11 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
                       style: AppText.overline(),
                     ),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final (i, (min, inc))
-                            in onlineTimeControls.indexed)
-                          ChoiceChip(
-                            key: Key('lobby_tc_$i'),
-                            label: Text('$min+$inc'),
-                            selected: _tc == i,
-                            onSelected: (_) => setState(() => _tc = i),
-                          ),
-                      ],
+                    TimeChips(
+                      keyPrefix: 'lobby_tc',
+                      times: onlineTimeControls,
+                      selected: _tc,
+                      onSelected: (i) => setState(() => _tc = i),
                     ),
                     const SizedBox(height: 10),
                     Text(

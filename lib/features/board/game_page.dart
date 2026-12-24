@@ -671,6 +671,9 @@ class _GamePageState extends State<GamePage> {
   bool _coachChecking = false;
   int _ownMoveCount = 0;
   String? _advice;
+
+  /// Besseren Zug erst auf Wunsch zeigen (selbst nachdenken).
+  bool _showBetter = false;
   int? _badgeSquare;
 
   /// Trainingspartie mit Trainer: Hinweise, Kommentare, Korrektur.
@@ -740,8 +743,11 @@ class _GamePageState extends State<GamePage> {
     setState(() {
       _coachChecking = false;
       _feedback = fb;
+      _showBetter = false;
       _badgeSquare = played.to;
-      _awaitCorrection = fb.offerCorrection && _game.outcome == null;
+      // „Wenig Hilfe“: nie anhalten, der Coach spielt einfach weiter.
+      _awaitCorrection = fb.offerCorrection && _game.outcome == null &&
+          !CoachService.instance.fewHints;
     });
     CoachVoice.instance.say(fb.spoken, c);
     // Kurz Zeit zum Lesen, bevor der Coach antwortet.
@@ -828,10 +834,14 @@ class _GamePageState extends State<GamePage> {
     final moveNo = _game.moves.length;
     final best = await _bestFor(pos);
     if (!mounted || _game.moves.length != moveNo) return;
-    final adv = adviceFor(pos, best, last, studentElo: _studentElo);
+    final adv = adviceFor(pos, best, last,
+        studentElo: _studentElo, fewHints: CoachService.instance.fewHints);
     setState(() => _advice = adv);
-    final text = [if (note != null) '${tx('Mein Zug:', 'My move:')} $note', '${tx('Jetzt du:', 'Your turn:')} $adv'].join(' ');
-    CoachVoice.instance.say(text, widget.coach!, queue: true);
+    final text = [
+      if (note != null) '${tx('Mein Zug:', 'My move:')} $note',
+      if (adv != null) '${tx('Jetzt du:', 'Your turn:')} $adv',
+    ].join(' ');
+    if (text.isNotEmpty) CoachVoice.instance.say(text, widget.coach!, queue: true);
   }
 
 
@@ -1491,7 +1501,7 @@ class _GamePageState extends State<GamePage> {
                       BoardArrow(_hint!.arrow!.from, _hint!.arrow!.to, AppColors.gold),
                     // Coach: grün = besserer Zug, rot = gefährliche Antwort.
                     if (_hint?.arrow == null && _feedback != null && _feedback!.showArrows) ...[
-                      if (_feedback!.better != null)
+                      if (_feedback!.better != null && _showBetter)
                         BoardArrow(_feedback!.better!.from, _feedback!.better!.to, const Color(0xFF6FBF73)),
                       if (_feedback!.threat != null)
                         BoardArrow(_feedback!.threat!.from, _feedback!.threat!.to, const Color(0xFFE06B5F)),
@@ -1597,6 +1607,14 @@ class _GamePageState extends State<GamePage> {
                   feedback: _feedback,
                   ownMove: _ownMoveNote,
                   advice: _advice,
+                  showBetter: _showBetter,
+                  onShowBetter: () => setState(() => _showBetter = true),
+                  onTakeBack: _coachTraining && _game.canUndo && !_thinking ? _undo : null,
+                  fewHints: CoachService.instance.fewHints,
+                  onFewHints: (v) async {
+                    await CoachService.instance.setFewHints(v);
+                    if (mounted) setState(() {});
+                  },
                   hint: _hint,
                   checking: _coachChecking,
                   awaitCorrection: _awaitCorrection,

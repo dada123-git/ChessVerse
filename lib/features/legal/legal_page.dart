@@ -150,7 +150,7 @@ class LegalPage extends StatelessWidget {
           '(Supabase, Inc., USA) als Auftragsverarbeiter. Dabei werden verarbeitet:'),
       _bullet('Bei einem Konto: E-Mail-Adresse, Passwort (nur verschlüsselt gespeichert), '
           'Login-Name, Land, Spielstärke-Angabe, Avatar-Farbe, Bestätigung „mindestens 13 Jahre“.'),
-      _bullet('E-Mails zur Bestätigung deiner Anmeldung (Versand über Supabase).'),
+      _bullet('E-Mails zur Bestätigung deiner Anmeldung und, wenn du „Passwort vergessen“ nutzt, zum Zurücksetzen deines Passworts.'),
       _bullet('Cloud-Spielstand: eine Sicherung deiner App-Daten (siehe Punkt 4), '
           'nur für dich lesbar – wenn du ihn wählst.'),
       _bullet('Online-Profil und Spieldaten: Anzeigename, Land, Avatar, „Über mich“, '

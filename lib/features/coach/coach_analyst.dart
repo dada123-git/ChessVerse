@@ -51,6 +51,7 @@ class CoachFeedback {
     this.weaknesses = const {},
     this.offerCorrection = false,
     this.better,
+    this.hiddenBetter,
     this.threat,
     this.evalAfter,
   });
@@ -61,6 +62,10 @@ class CoachFeedback {
   final Set<Weakness> weaknesses;
   final bool offerCorrection;
   final ChessMove? better;
+
+  /// Erklärung des besseren Zuges – erst auf Wunsch sichtbar, damit der
+  /// Spieler zuerst selbst nachdenkt.
+  final CoachPoint? hiddenBetter;
 
   /// Gefährlichste Antwort des Coaches nach einem Fehler (roter Pfeil).
   final ChessMove? threat;
@@ -557,6 +562,7 @@ CoachFeedback reviewMove({
 
   // 4) Bessere Alternative / verpasste Chance.
   CoachPoint? better;
+  CoachPoint? teaser;
   if (best != null && best.move != played && quality.index >= MoveQuality.inaccuracy.index) {
     final bf = moveFeatures(before, best.move, me: false);
     final bt = moveText(before, best.move);
@@ -564,6 +570,9 @@ CoachFeedback reviewMove({
       better = CoachPoint(CoachTone.info, tx('Verpasste Chance', 'Missed chance'),
           tx('Du hattest ein Matt in ${_mateIn(best.score)}! Es beginnt mit $bt. Suche immer zuerst nach Schachgeboten.',
               'You had mate in ${_mateIn(best.score)}! It starts with $bt. Always look for checks first.'));
+      teaser = CoachPoint(CoachTone.info, tx('Verpasste Chance', 'Missed chance'),
+          tx('Hier hattest du ein Matt in ${_mateIn(best.score)}! Willst du es selbst finden? Tipp: Suche zuerst nach Schachgeboten.',
+              'You had mate in ${_mateIn(best.score)} here! Want to find it yourself? Tip: look for checks first.'));
       weak.add(Weakness.missedCheck);
     } else {
       final why = bf.isEmpty ? '' : ' ${bf.join(' ')}';
@@ -604,17 +613,17 @@ CoachFeedback reviewMove({
       tone = CoachTone.info;
       headline = bestText == null
           ? tx('Ungenauigkeit.', 'Inaccuracy.')
-          : tx('Ungenauigkeit. Besser wäre $bestText gewesen.', 'Inaccuracy. $bestText would have been better.');
+          : tx('Ungenauigkeit – es gab einen etwas besseren Zug.', 'Inaccuracy – there was a slightly better move.');
     case MoveQuality.mistake:
       tone = CoachTone.warn;
       headline = bestText == null
           ? tx('Das war ein Fehler.', 'That was a mistake.')
-          : tx('Das war ein Fehler! Besser wäre $bestText.', 'That was a mistake! $bestText was better.');
+          : tx('Das war ein Fehler! Es gab einen besseren Zug – findest du ihn selbst?', 'That was a mistake! There was a better move – can you find it yourself?');
     case MoveQuality.blunder:
       tone = CoachTone.bad;
       headline = bestText == null
           ? tx('Grober Fehler! Überdenke deinen Zug.', 'Blunder! Rethink your move.')
-          : tx('Grober Fehler! Überdenke deinen Zug – besser wäre $bestText.', 'Blunder! Rethink your move – $bestText was better.');
+          : tx('Grober Fehler! Überdenke deinen Zug – es gibt etwas viel Besseres.', 'Blunder! Rethink your move – there is something much better.');
   }
 
   if (quality.index <= MoveQuality.good.index && feats.isNotEmpty) {
@@ -623,7 +632,7 @@ CoachFeedback reviewMove({
     points.add(CoachPoint(CoachTone.info, tx('Dein Zug', 'Your move'), feats.first));
   }
   points.addAll(dangers.take(2));
-  if (better != null) points.add(better);
+  if (teaser != null) points.add(teaser);
   points.addAll(strategy.take(1));
   if (evalAfter != null) {
     final lossText = loss >= 40 && !_isMate(bestBefore ?? 0)
@@ -644,9 +653,10 @@ CoachFeedback reviewMove({
   if (best != null && best.move != played && quality.index >= MoveQuality.inaccuracy.index) {
     points.add(CoachPoint(CoachTone.info, tx('Pfeile', 'Arrows'),
         showThreat
-            ? tx('Auf dem Brett: Der grüne Pfeil zeigt den besseren Zug, der rote Pfeil meine gefährliche Antwort.',
-                'On the board: the green arrow shows the better move, the red arrow my dangerous reply.')
-            : tx('Auf dem Brett zeigt der grüne Pfeil den besseren Zug.', 'On the board the green arrow shows the better move.')));
+            ? tx('Der rote Pfeil zeigt meine gefährliche Antwort. Den besseren Zug verrate ich dir erst, wenn du auf „Besseren Zug zeigen“ tippst – versuch es zuerst selbst!',
+                'The red arrow shows my dangerous reply. I only reveal the better move when you tap “Show better move” – try it yourself first!')
+            : tx('Den besseren Zug zeige ich dir nur, wenn du auf „Besseren Zug zeigen“ tippst.',
+                'I only show the better move when you tap “Show better move”.')));
   }
   points.add(CoachPoint(CoachTone.info, tx('Was heißt das?', 'What does it mean?'), qualityMeaning(quality)));
 
@@ -688,7 +698,8 @@ CoachFeedback reviewMove({
     quality: quality,
     points: points,
     weaknesses: weak,
-    offerCorrection: quality.index >= MoveQuality.mistake.index,
+    offerCorrection: quality == MoveQuality.blunder,
+    hiddenBetter: better,
     better: best?.move,
     threat: showThreat ? reply.move : null,
     evalAfter: evalAfter,
@@ -767,7 +778,10 @@ CoachHint hintFor(ChessPosition p, EngineResult best, int stage) {
 
 /// Was der Spieler jetzt tun sollte (ohne gleich die Lösung zu verraten).
 /// [lastOpp] = letzter Zug des Trainers.
-String adviceFor(ChessPosition p, EngineResult? best, ChessMove? lastOpp, {required int studentElo}) {
+/// Gibt nur bei wichtigen Momenten etwas zurück (Schach, Matt möglich,
+/// Figur bedroht, taktische Chance); allgemeine Tipps höchstens alle paar Züge,
+/// damit du selbst denkst. Verrät nie den Zug selbst.
+String? adviceFor(ChessPosition p, EngineResult? best, ChessMove? lastOpp, {required int studentElo, bool fewHints = false}) {
   final me = p.sideToMove;
   if (p.isInCheck(me)) {
     return tx('Du stehst im Schach! Du kannst den König wegziehen, eine Figur dazwischenstellen oder die angreifende Figur schlagen.',
@@ -785,6 +799,8 @@ String adviceFor(ChessPosition p, EngineResult? best, ChessMove? lastOpp, {requi
             .replaceAll('Bring sie in Sicherheit, decke sie', l.piece.type == PieceType.queen ? 'Bring sie in Sicherheit, decke sie' : 'Bring ihn in Sicherheit, decke ihn'),
         'Careful: ${myP(att)} attacks ${yourP(l.piece.type)} on ${sq(l.square)}. Move it to safety, defend it or attack something more valuable.');
   }
+  // Wenig Hilfe: keine Hinweise auf eigene Chancen – selbst finden.
+  if (fewHints) return null;
   if (best != null && best.move.captured != null && pieceValue(best.move.captured!.type) >= 3 &&
       best.score >= 150) {
     return tx('Eine meiner Figuren steht nicht gut geschützt. Findest du sie? Prüfe, was du schlagen kannst.',
@@ -798,6 +814,8 @@ String adviceFor(ChessPosition p, EngineResult? best, ChessMove? lastOpp, {requi
     }
   }
   final moveNo = p.fullmoveNumber;
+  // Allgemeine Tipps nur jeden dritten Zug.
+  if (moveNo % 3 != 1) return null;
   final king = p.kingSquare(me);
   final homeRank = me == PieceColor.white ? 0 : 7;
   final castled = king != null && rankOf(king) == homeRank && (fileOf(king) == 6 || fileOf(king) == 2);

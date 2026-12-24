@@ -10,6 +10,7 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import 'arena_page.dart';
+import '../board/time_chips.dart';
 import 'online_api.dart';
 import 'online_service.dart';
 
@@ -398,18 +399,11 @@ class _CreateClanDuelPageState extends State<CreateClanDuelPage> {
           const SizedBox(height: 12),
           SectionHeader(tx('Bedenkzeit', 'Time control')),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (i, (m, inc)) in duelTimeControls.indexed)
-                ChoiceChip(
-                  key: Key('duel_tc_$i'),
-                  label: Text('$m+$inc'),
-                  selected: _tc == i,
-                  onSelected: (_) => setState(() => _tc = i),
-                ),
-            ],
+          TimeChips(
+            keyPrefix: 'duel_tc',
+            times: duelTimeControls,
+            selected: _tc,
+            onSelected: (i) => setState(() => _tc = i),
           ),
           const SizedBox(height: 14),
           SectionHeader(tx('Dauer', 'Duration')),

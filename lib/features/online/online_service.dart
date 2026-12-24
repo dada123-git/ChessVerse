@@ -143,6 +143,19 @@ class OnlineService extends ChangeNotifier {
     }
   }
 
+  /// „Passwort vergessen“: Mail mit Link anfordern.
+  Future<void> sendPasswordReset(String email, {String? returnTo}) {
+    if (!configured) throw const OnlineException('Online ist nicht eingerichtet.');
+    return (_api ??= _factory!()).sendPasswordReset(email, returnTo: returnTo);
+  }
+
+  /// Neues Passwort setzen (Link aus der Mail) und gleich damit anmelden.
+  Future<void> resetPassword({required String link, required String password}) async {
+    if (!configured) throw const OnlineException('Online ist nicht eingerichtet.');
+    final email = await (_api ??= _factory!()).setPasswordFromLink(link, password);
+    await login(email: email, password: password);
+  }
+
   /// Abmelden. Lokale Daten bleiben auf dem Gerät.
   Future<void> logout() async {
     if (_api != null) await _api!.signOut();

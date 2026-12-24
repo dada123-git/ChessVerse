@@ -10,18 +10,29 @@ import '../settings/app_settings.dart';
 import 'chess_position.dart';
 
 /// Haltung einer laufenden Figur zu einem Zeitpunkt.
+///
+/// Lage auf dem Brett in Feldern; alles andere aus Sicht der Figur (aufrecht,
+/// Standfläche unten), damit gedrehte Bretter gleich aussehen.
 class WalkPose {
-  const WalkPose(this.file, this.rank, this.tilt, this.lift);
+  const WalkPose(this.file, this.rank,
+      {this.lift = 0, this.lean = 0, this.stretch = 1, this.facing = 1});
 
-  /// Position in Feldern (Linie und Reihe, mit Nachkommastellen).
+  /// Position der Standfläche in Feldern (mit Nachkommastellen).
   final double file;
   final double rank;
 
-  /// Neigung in Radiant: Die Figur wiegt sich von Schritt zu Schritt.
-  final double tilt;
-
-  /// Wie weit die Figur angehoben ist (Anteil der Feldgröße).
+  /// Höhe über dem Brett (Anteil der Feldgröße).
   final double lift;
+
+  /// Neigung in Radiant, positiv = nach rechts.
+  final double lean;
+
+  /// Streckung in der Höhe: über 1 im Sprung, unter 1 beim Aufsetzen.
+  final double stretch;
+
+  /// 1 = wie gezeichnet, -1 = gespiegelt. Die Springer aller Sätze schauen
+  /// nach links; läuft einer nach rechts, dreht er sich um.
+  final double facing;
 }
 
 /// Felder, über die eine Figur von [from] nach [to] geht, beide inklusive.
@@ -58,30 +69,112 @@ List<int> walkPath(int from, int to, [List<Piece?>? board]) {
   return blocked(short) < blocked(long) ? short : long;
 }
 
+/// Stellen auf [path], an denen eine andere Figur aus [board] steht. Darüber
+/// setzt der Springer hinweg, statt mitten auf ihr zu landen.
+Set<int> occupiedSteps(List<int> path, List<Piece?> board) => {
+      for (var i = 1; i < path.length - 1; i++)
+        if (board[path[i]] != null) i,
+    };
+
 /// Dauer für [steps] Schritte. Lange Wege werden zügiger gegangen, damit
-/// kein Zug länger als gut eine halbe Sekunde (langsam: 0,9 s) dauert.
+/// kein Zug länger als 0,85 s (langsam: 1,3 s) dauert.
 Duration walkDuration(int steps, AnimationSpeed speed) {
   final (per, cap) = switch (speed) {
-    AnimationSpeed.slow => (260, 900),
-    AnimationSpeed.normal => (170, 600),
-    AnimationSpeed.fast => (100, 350),
+    AnimationSpeed.slow => (340, 1300),
+    AnimationSpeed.normal => (230, 850),
+    AnimationSpeed.fast => (130, 480),
   };
   // Ein einzelner Schritt braucht etwas mehr Zeit, damit man ihn sieht.
   return Duration(milliseconds: min(cap, per * steps + per ~/ 2));
 }
 
-/// Haltung auf dem Weg [path] beim Fortschritt [t] (0 bis 1).
-WalkPose walkPose(List<int> path, double t) {
+/// Weicher Verlauf von 0 nach 1.
+double _smooth(double x) {
+  final c = x.clamp(0.0, 1.0);
+  return c * c * (3 - 2 * c);
+}
+
+/// Zurückgelegter Anteil: anlaufen, gleichmäßig gehen, sanft anhalten.
+double _progress(double t) {
+  const a = 0.22, b = 0.3; // Anteil zum Anlaufen und Anhalten
+  const v = 1 / (1 - (a + b) / 2);
+  if (t < a) return v * t * t / (2 * a);
+  if (t <= 1 - b) return v * (t - a / 2);
+  final rest = 1 - t;
+  return 1 - v * rest * rest / (2 * b);
+}
+
+/// Punkt und Richtung auf dem Weg nach [s] Schritten. Ecken werden rund
+/// genommen, damit die Figur einen Bogen läuft statt abzuknicken.
+(Offset, Offset) _along(List<int> path, double s) {
   Offset at(int i) =>
       Offset(fileOf(path[i]).toDouble(), rankOf(path[i]).toDouble());
+  final last = path.length - 1;
+  final k = s.round();
+  if (k > 0 && k < last) {
+    // Bogen von der Feldgrenze vor bis zur Feldgrenze nach Feld k.
+    final c = at(k);
+    final a = Offset.lerp(at(k - 1), c, 0.5)!;
+    final b = Offset.lerp(c, at(k + 1), 0.5)!;
+    final u = s - k + 0.5;
+    final p = a * ((1 - u) * (1 - u)) + c * (2 * u * (1 - u)) + b * (u * u);
+    return (p, (c - a) * (2 * (1 - u)) + (b - c) * (2 * u));
+  }
+  final i = min(s.floor(), last - 1);
+  return (Offset.lerp(at(i), at(i + 1), s - i)!, at(i + 1) - at(i));
+}
+
+/// Umdrehen: von 1 nach -1. Die ganz schmalen Zwischenbilder fallen weg,
+/// sonst sähe die Figur kurz aus wie ein Blatt Papier von der Seite.
+double _turn(double x) {
+  final f = 1 - 2 * _smooth(x);
+  return f >= 0 ? max(f, 0.6) : min(f, -0.6);
+}
+
+/// Haltung auf dem Weg [path] beim Fortschritt [t] (0 bis 1).
+///
+/// [knight]: Der Springer galoppiert mit einem flachen Sprung je Feld und
+/// setzt in einem hohen über die Stellen [occupied] hinweg. Alle anderen
+/// Figuren schreiten ruhig. [mirrored]: Höhere Linien liegen aus
+/// Sicht der Figur links (Brett oder Figur gedreht).
+WalkPose walkPose(List<int> path, double t,
+    {bool knight = false,
+    bool mirrored = false,
+    Set<int> occupied = const {}}) {
   final steps = path.length - 1;
-  if (steps <= 0 || t >= 1) return WalkPose(at(steps).dx, at(steps).dy, 0, 0);
-  final x = t.clamp(0.0, 1.0) * steps;
-  final i = x.floor();
-  final u = x - i;
-  // Leichtes Abbremsen auf jedem Feld: So sieht man die einzelnen Schritte.
-  final eased = u + 0.6 * (u * u * (3 - 2 * u) - u);
-  final p = Offset.lerp(at(i), at(i + 1), eased)!;
-  final swing = sin(pi * u);
-  return WalkPose(p.dx, p.dy, (i.isEven ? 1 : -1) * 0.12 * swing, 0.07 * swing);
+  if (steps <= 0 || t <= 0 || t >= 1) {
+    final sq = t <= 0 ? path.first : path.last;
+    return WalkPose(fileOf(sq).toDouble(), rankOf(sq).toDouble());
+  }
+  final s = _progress(t) * steps;
+  final (p, direction) = _along(path, s);
+  final right = mirrored ? -direction.dx : direction.dx;
+  // Am Anfang und Ende steht die Figur wieder gerade.
+  final awake = _smooth(t / 0.15) * _smooth((1 - t) / 0.15);
+  if (!knight) {
+    final pace = (1 - cos(2 * pi * s)) / 2;
+    return WalkPose(p.dx, p.dy,
+        lift: awake * (0.03 + 0.035 * pace), lean: awake * 0.07 * right);
+  }
+  var start = min(s.floor(), steps - 1);
+  while (occupied.contains(start)) {
+    start--;
+  }
+  var land = s.floor() + 1;
+  while (occupied.contains(land)) {
+    land++;
+  }
+  final phase = pi * (s - start) / (land - start);
+  final hop = sin(phase);
+  final jump = 0.14 + 0.18 * (land - start - 1);
+  final net = fileOf(path.last) - fileOf(path.first);
+  final turnRound = (mirrored ? -net : net) > 0;
+  final facing = turnRound ? _turn(t / 0.1) * -_turn((1 - t) / 0.1) : 1.0;
+  // Kopf hoch beim Absprung, runter beim Landen.
+  final pitch = 0.1 * cos(phase) * facing;
+  return WalkPose(p.dx, p.dy,
+      lift: awake * jump * hop,
+      lean: awake * (0.05 * right + pitch * hop),
+      stretch: 1 + awake * (0.1 * hop - 0.05),
+      facing: facing);
 }

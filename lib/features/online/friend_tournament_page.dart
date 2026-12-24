@@ -10,6 +10,7 @@ import '../../core/widgets/gold_button.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../board/time_chips.dart';
 import 'online_api.dart';
 import 'online_game_page.dart';
 import 'online_profile_widgets.dart';
@@ -238,18 +239,11 @@ class _CreateFriendTournamentPageState extends State<CreateFriendTournamentPage>
           const SizedBox(height: 8),
           SectionHeader(tx('Bedenkzeit', 'Time control')),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (i, (m, s)) in _tcs.indexed)
-                ChoiceChip(
-                  key: Key('ft_tc_$i'),
-                  label: Text('$m+$s'),
-                  selected: i == _tc,
-                  onSelected: (_) => setState(() => _tc = i),
-                ),
-            ],
+          TimeChips(
+            keyPrefix: 'ft_tc',
+            times: _tcs,
+            selected: _tc,
+            onSelected: (i) => setState(() => _tc = i),
           ),
           const SizedBox(height: 14),
           SectionHeader(tx('Plätze', 'Places')),

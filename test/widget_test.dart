@@ -335,8 +335,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('opp_local')));
       await tester.pump();
-      await tester.tap(find.byKey(const Key('more_times')));
-      await tester.pump();
+      for (final c in ['bullet', 'blitz', 'rapid', 'classical']) {
+        expect(find.byKey(Key('time_title_$c')), findsOneWidget);
+      }
       await tester.tap(find.byKey(const Key('tc_1+0')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('start_game')));
@@ -369,8 +370,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('chess960_local')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('more_times')));
-    await tester.pump();
     await tester.tap(find.byKey(const Key('tc_custom')));
     await tester.pump();
     expect(find.text('Ergibt: Rapid 10+5'), findsOneWidget);

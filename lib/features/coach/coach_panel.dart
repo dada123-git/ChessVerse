@@ -41,6 +41,11 @@ class CoachPanel extends StatefulWidget {
     required this.feedback,
     required this.ownMove,
     this.advice,
+    this.showBetter = false,
+    this.onShowBetter,
+    this.onTakeBack,
+    this.fewHints = false,
+    this.onFewHints,
     required this.hint,
     required this.checking,
     required this.awaitCorrection,
@@ -70,6 +75,11 @@ class CoachPanel extends StatefulWidget {
   final VoidCallback onCorrect;
   final VoidCallback onCorrectWithHint;
   final VoidCallback onContinue;
+  final bool showBetter;
+  final VoidCallback? onShowBetter;
+  final VoidCallback? onTakeBack;
+  final bool fewHints;
+  final ValueChanged<bool>? onFewHints;
 
   @override
   State<CoachPanel> createState() => _CoachPanelState();
@@ -164,7 +174,7 @@ class _CoachPanelState extends State<CoachPanel> {
                       TextButton(
                         key: const Key('coach_continue'),
                         onPressed: widget.onContinue,
-                        child: Text(tx('Weiterspielen', 'Keep playing')),
+                        child: Text(tx('Überspringen', 'Skip')),
                       ),
                     ]),
                   ],
@@ -181,6 +191,27 @@ class _CoachPanelState extends State<CoachPanel> {
                       point: CoachPoint(CoachTone.info, tx('Mein Zug', 'My move'), widget.ownMove!),
                       muted: true,
                     ),
+                  ],
+                  if (fb != null && !widget.checking && fb.hiddenBetter != null) ...[
+                    const SizedBox(height: 4),
+                    if (widget.showBetter)
+                      _PointRow(key: const Key('coach_better'), point: fb.hiddenBetter!)
+                    else
+                      Wrap(spacing: 6, runSpacing: 4, children: [
+                        OutlinedButton.icon(
+                          key: const Key('coach_show_better'),
+                          onPressed: widget.onShowBetter,
+                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                          label: Text(tx('Besseren Zug zeigen', 'Show better move')),
+                        ),
+                        if (!widget.awaitCorrection && widget.onTakeBack != null)
+                          TextButton.icon(
+                            key: const Key('coach_take_back'),
+                            onPressed: widget.onTakeBack,
+                            icon: const Icon(Icons.undo, size: 18),
+                            label: Text(tx('Selbst nochmal versuchen', 'Try again myself')),
+                          ),
+                      ]),
                   ],
                   if (widget.advice != null && !widget.checking && !widget.awaitCorrection) ...[
                     const SizedBox(height: 4),
@@ -202,6 +233,25 @@ class _CoachPanelState extends State<CoachPanel> {
               ),
             ),
           ),
+          if (widget.training && widget.onFewHints != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Expanded(
+                  child: Text(
+                    widget.fewHints
+                        ? tx('Wenig Hilfe: Ich bewerte nur, du denkst selbst.', 'Few hints: I only rate, you think yourself.')
+                        : tx('Viel Hilfe: Tipps vor wichtigen Zügen.', 'More help: tips before important moves.'),
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                  ),
+                ),
+                Switch(
+                  key: const Key('coach_few_hints'),
+                  value: widget.fewHints,
+                  onChanged: widget.onFewHints,
+                ),
+              ]),
+            ),
           if (widget.training && !widget.awaitCorrection)
             Padding(
               padding: const EdgeInsets.only(top: 6),

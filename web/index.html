@@ -44,6 +44,18 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <!-- Link aus einer Mail (Passwort vergessen, E-Mail bestätigen): Supabase
+       hängt die Zugangsdaten hinter das #. Für die App merken und sofort aus
+       der Adresszeile nehmen, bevor Flutter sie als Seite deutet. -->
+  <script>
+    (function () {
+      var hash = location.hash.slice(1);
+      if (!/(^|&)(access_token|error_code|error)=/.test(hash)) return;
+      if (/(^|&)(type=recovery|error_code=|error=)/.test(hash)) window.chessRegentMailLink = hash;
+      history.replaceState(null, '', location.pathname + location.search);
+    })();
+  </script>
+
   <!-- Schwache Handys: Auflösung begrenzen (lib/core/performance). Gilt 7 Tage
        auf diesem Gerät, danach wird neu gemessen. -->
   <script>

@@ -341,6 +341,84 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('Passwort vergessen: Link anfordern, neues Passwort, angemeldet', (tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final server = FakeOnlineServer();
+    await _device(server);
+    await OnlineService.instance.register(email: 'anna@test.de', password: 'geheim123', username: 'Anna');
+    await _device(server);
+    await tester.pumpWidget(const ChessVerseApp());
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('welcome_login')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('login_email')), 'anna');
+    await tester.tap(find.byKey(const Key('login_forgot')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('forgot_submit')));
+    await tester.pump();
+    expect(find.textContaining('gültige E-Mail'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('forgot_email')), 'Anna@test.de');
+    await tester.tap(find.byKey(const Key('forgot_submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('forgot_sent')), findsOneWidget);
+    final link = server.passwordLinks.keys.single;
+    await tester.pumpWidget(const SizedBox());
+
+    // Mail am Handy geöffnet: anderes Gerät, noch Gast.
+    await _device(server);
+    AccountService.instance.openMailLink(link);
+    await tester.pumpWidget(const ChessVerseApp());
+    await tester.pump();
+    expect(find.byType(NewPasswordPage), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('newpw_password')), 'nagelneu1');
+    await tester.enterText(find.byKey(const Key('newpw_password2')), 'nagelneu2');
+    await tester.tap(find.byKey(const Key('newpw_submit')));
+    await tester.pump();
+    expect(find.text('Die beiden Passwörter sind nicht gleich.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('newpw_password2')), 'nagelneu1');
+    await tester.tap(find.byKey(const Key('newpw_submit')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(MainShell), findsOneWidget);
+    expect(OnlineService.instance.hasAccount, isTrue);
+    expect(OnlineService.instance.me!.username, 'Anna');
+    expect(server.accounts['anna@test.de']!.password, 'nagelneu1');
+    expect(AccountService.instance.needsChoice, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('Passwort-Link abgelaufen oder schon benutzt', (tester) async {
+    await _device(FakeOnlineServer());
+    await tester.pumpWidget(const ChessVerseApp());
+    AccountService.instance.openMailLink('error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid');
+    await tester.pump();
+    expect(find.byKey(const Key('newpw_expired')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('newpw_cancel')));
+    await tester.pump();
+    expect(find.byType(WelcomePage), findsOneWidget);
+
+    AccountService.instance.openMailLink('access_token=alt&type=recovery');
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('newpw_password')), 'nagelneu1');
+    await tester.enterText(find.byKey(const Key('newpw_password2')), 'nagelneu1');
+    await tester.tap(find.byKey(const Key('newpw_submit')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('newpw_expired')), findsOneWidget);
+    expect(OnlineService.instance.hasAccount, isFalse);
+
+    // Andere Links (z. B. E-Mail bestätigen) öffnen die Seite nicht.
+    AccountService.instance.closePasswordReset();
+    AccountService.instance.openMailLink('access_token=x&type=signup');
+    expect(AccountService.instance.resettingPassword, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('Ohne Online-Server kein Startbildschirm', (tester) async {
     store = MemoryStore();
     SettingsService.instance = SettingsService(store);

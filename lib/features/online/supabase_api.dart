@@ -24,12 +24,15 @@ bool get onlineConfigured => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
 
 class SupabaseOnlineApi implements OnlineApi {
   SupabaseOnlineApi(String url, String key, this._store)
-    : _client = SupabaseClient(
+    : _url = url,
+      _key = key,
+      _client = SupabaseClient(
         url,
         key,
         // Kein PKCE: Das bräuchte einen eigenen Speicher für den Prüfcode,
-        // sonst stürzt „E-Mail setzen“ ab (Null check …). Wir nutzen keine
-        // Links aus Mails (Confirm email ist aus), daher reicht „implicit“.
+        // sonst stürzt „E-Mail setzen“ ab (Null check …). Und mit „implicit“
+        // klappt der Passwort-Link auch in einem anderen Browser als dem, in
+        // dem er angefordert wurde (z. B. aus der Mail-App am Handy).
         authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit),
       ),
       _fixedUser = null;
@@ -41,12 +44,16 @@ class SupabaseOnlineApi implements OnlineApi {
     String key,
     String token,
     String userId,
-  ) : _client = SupabaseClient(url, key, accessToken: () async => token),
+  ) : _url = url,
+      _key = key,
+      _client = SupabaseClient(url, key, accessToken: () async => token),
       _store = MemoryStore(),
       _fixedUser = userId;
 
   static const keySession = 'chessverse.online.session.v1';
 
+  final String _url;
+  final String _key;
   final SupabaseClient _client;
   final KeyValueStore _store;
   final String? _fixedUser;
@@ -145,6 +152,12 @@ class SupabaseOnlineApi implements OnlineApi {
     if (code == 'email_address_invalid' || m.contains('invalid format')) {
       return const OnlineException('Bitte eine gültige E-Mail-Adresse eingeben');
     }
+    if (code == 'same_password') {
+      return const OnlineException('Das ist schon dein Passwort. Du kannst dich damit anmelden.');
+    }
+    if (code == 'email_address_not_authorized' || m.contains('not authorized')) {
+      return const OnlineException('An diese Adresse können wir gerade keine Mail schicken. Bitte melde dich bei uns.');
+    }
     if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' || m.contains('rate limit')) {
       return const OnlineException('Zu viele Versuche. Bitte in ein paar Minuten nochmal.');
     }
@@ -203,6 +216,48 @@ class SupabaseOnlineApi implements OnlineApi {
       return r.user?.id ?? (throw const OnlineException('Anmeldung fehlgeschlagen'));
     } on AuthException catch (e) {
       throw authError(e);
+    }
+  });
+
+  @override
+  Future<void> sendPasswordReset(String email, {String? returnTo}) => _guard(() async {
+    if (!looksLikeEmail(email.trim())) {
+      throw const OnlineException('Bitte eine gültige E-Mail-Adresse eingeben');
+    }
+    try {
+      await _client.auth.resetPasswordForEmail(email.trim(), redirectTo: returnTo);
+    } on AuthException catch (e) {
+      throw authError(e);
+    }
+  });
+
+  @override
+  Future<String> setPasswordFromLink(String link, String password) => _guard(() async {
+    // Eigene, kurzlebige Verbindung: Geht etwas schief, bleibt die Anmeldung
+    // auf diesem Gerät (Gast oder Konto) unverändert.
+    final once = SupabaseClient(
+      _url,
+      _key,
+      authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit, autoRefreshToken: false),
+    );
+    try {
+      final Session session;
+      try {
+        session = (await once.auth.getSessionFromUrl(Uri.parse('https://link.invalid/#$link'))).session;
+      } on AuthRetryableFetchException {
+        throw const OnlineException('Keine Verbindung zum Server');
+      } on AuthException catch (e) {
+        debugPrint('Passwort-Link ungültig: $e');
+        throw const LinkExpiredException();
+      }
+      try {
+        await once.auth.updateUser(UserAttributes(password: password));
+      } on AuthException catch (e) {
+        throw authError(e);
+      }
+      return session.user.email ?? (throw const LinkExpiredException());
+    } finally {
+      await once.dispose();
     }
   });
 

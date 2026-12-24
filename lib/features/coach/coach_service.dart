@@ -201,6 +201,16 @@ class CoachService extends ChangeNotifier {
   /// Zuletzt gewählte Trainer-Elo je Trainer.
   final Map<String, int> lastElo = {};
 
+  /// „Wenig Hilfe“: Der Coach bewertet nur noch, gibt vor deinem Zug keine
+  /// Tipps und hält nicht mehr an, damit du selbst denkst.
+  bool fewHints = false;
+
+  Future<void> setFewHints(bool v) async {
+    fewHints = v;
+    notifyListeners();
+    await _save();
+  }
+
   Future<void> recordWeaknesses(Iterable<Weakness> w) async {
     if (w.isEmpty) return;
     for (final x in w) {
@@ -245,6 +255,7 @@ class CoachService extends ChangeNotifier {
             .map((k, v) => MapEntry(k as String, (v as num).toInt())));
         lastElo.addAll((j['elo'] as Map? ?? const {})
             .map((k, v) => MapEntry(k as String, (v as num).toInt())));
+        fewHints = j['fewHints'] == true;
       }
     } catch (e) {
       debugPrint('Trainer-Daten nicht lesbar: $e');
@@ -261,6 +272,7 @@ class CoachService extends ChangeNotifier {
         'chances': chancesPlayed,
         'weak': weakCounts,
         'elo': lastElo,
+        'fewHints': fewHints,
       }));
     } catch (e) {
       debugPrint('Trainer-Daten nicht gespeichert: $e');

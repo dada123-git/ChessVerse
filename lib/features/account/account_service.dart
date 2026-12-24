@@ -54,6 +54,48 @@ class AccountService extends ChangeNotifier {
   /// Startbildschirm schon erledigt (angemeldet oder „Als Gast spielen“).
   bool get welcomeDone => _welcomeDone;
 
+  /// Zugangsdaten aus dem „Passwort vergessen“-Link, solange kein neues
+  /// Passwort gesetzt ist (nur im Arbeitsspeicher).
+  String? passwordLink;
+
+  /// Der Link aus der Mail ist abgelaufen oder wurde schon benutzt.
+  bool passwordLinkExpired = false;
+
+  /// StartGate zeigt die Seite „Neues Passwort“.
+  bool get resettingPassword => passwordLink != null || passwordLinkExpired;
+
+  /// App wurde über einen Link aus einer Mail geöffnet ([link] = Teil hinter dem #).
+  void openMailLink(String? link) {
+    if (link == null || link.isEmpty) return;
+    final Map<String, String> q;
+    try {
+      q = Uri.splitQueryString(link);
+    } catch (e) {
+      debugPrint('Mail-Link unlesbar: $e');
+      return;
+    }
+    if (q.containsKey('error') || q.containsKey('error_code')) {
+      passwordLinkExpired = true;
+    } else if (q['type'] == 'recovery' && (q['access_token'] ?? '').isNotEmpty) {
+      passwordLink = link;
+      passwordLinkExpired = false;
+    }
+    notifyListeners();
+  }
+
+  /// „Neues Passwort“ ist fertig oder abgebrochen.
+  void closePasswordReset() {
+    passwordLink = null;
+    passwordLinkExpired = false;
+    notifyListeners();
+  }
+
+  void expirePasswordLink() {
+    passwordLink = null;
+    passwordLinkExpired = true;
+    notifyListeners();
+  }
+
   /// Mit Konto angemeldet, aber noch nicht entschieden, welcher Spielstand gilt.
   bool get needsChoice => online.hasAccount && _syncUser != online.api.userId;
 

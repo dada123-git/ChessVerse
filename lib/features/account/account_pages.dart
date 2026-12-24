@@ -18,6 +18,7 @@ import '../online/online_service.dart';
 import '../storage/models.dart' show kAvatarColors;
 import '../legal/legal_page.dart';
 import 'account_service.dart';
+import 'mail_link_stub.dart' if (dart.library.js_interop) 'mail_link_web.dart';
 
 /// Entscheidet beim Start: Startbildschirm, Wahl des Spielstands oder App.
 class StartGate extends StatelessWidget {
@@ -31,6 +32,7 @@ class StartGate extends StatelessWidget {
       listenable: Listenable.merge([account, online]),
       builder: (context, _) {
         if (!online.configured) return const MainShell();
+        if (account.resettingPassword) return const NewPasswordPage();
         if (!account.welcomeDone) return const WelcomePage();
         if (account.needsChoice) return const CloudChoicePage();
         return const MainShell();
@@ -493,8 +495,17 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               ),
             ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const Key('login_forgot'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => ForgotPasswordPage(email: _email.text.trim()))),
+                child: Text(tx('Passwort vergessen?', 'Forgot your password?')),
+              ),
+            ),
             _errorBox(_error),
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
             _busy
                 ? const Center(child: CircularProgressIndicator())
                 : GoldButton(
@@ -510,14 +521,262 @@ class _LoginPageState extends State<LoginPage> {
                   MaterialPageRoute<void>(builder: (_) => const RegisterPage())),
               child: Text(tx('Noch kein Konto? Konto erstellen', 'No account yet? Create one')),
             ),
-            const SizedBox(height: 8),
-            Text(
-              tx('Passwort vergessen? Das kommt in einer der nächsten Versionen.',
-                  'Forgot your password? Coming in a later version.'),
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// „Passwort vergessen“: E-Mail eingeben, Link kommt per Mail.
+class ForgotPasswordPage extends StatefulWidget {
+  const ForgotPasswordPage({super.key, this.email = ''});
+
+  /// Schon beim Anmelden eingetippte Adresse.
+  final String email;
+
+  @override
+  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
+}
+
+class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
+  late final _email = TextEditingController(text: widget.email);
+  bool _busy = false;
+  bool _sent = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    if (_busy) return;
+    if (!looksLikeEmail(_email.text.trim())) {
+      setState(() => _error = tx('Bitte eine gültige E-Mail-Adresse eingeben.', 'Please enter a valid email address.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await OnlineService.instance.sendPasswordReset(_email.text, returnTo: mailReturnAddress);
+      if (mounted) setState(() => _sent = true);
+    } catch (e) {
+      if (mounted) setState(() => _error = _plain(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RoyalScaffold(
+      maxWidth: 460,
+      appBar: AppBar(
+        title: Text(tx('Passwort vergessen', 'Forgot password'), style: AppText.display(20)),
+        centerTitle: true,
+      ),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+        children: _sent
+            ? [
+                Icon(Icons.mark_email_read_outlined, size: 56, color: AppColors.gold),
+                const SizedBox(height: 16),
+                Text(tx('Schau in dein Postfach', 'Check your inbox'),
+                    key: const Key('forgot_sent'),
+                    textAlign: TextAlign.center,
+                    style: AppText.display(24)),
+                const SizedBox(height: 12),
+                Text(
+                  tx('Wenn es zu ${_email.text.trim()} ein Konto gibt, kommt gleich eine Mail. Tippe auf den Link darin und wähle ein neues Passwort.\n\nNichts da? Schau auch im Spam-Ordner nach.',
+                      'If there is an account for ${_email.text.trim()}, an email is on its way. Tap the link in it and choose a new password.\n\nNothing there? Check your spam folder too.'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted, height: 1.5),
+                ),
+                const SizedBox(height: 26),
+                GoldButton(
+                  key: const Key('forgot_back'),
+                  label: tx('Zurück zur Anmeldung', 'Back to sign in'),
+                  icon: Icons.login,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                const SizedBox(height: 10),
+                TextButton(
+                  key: const Key('forgot_again'),
+                  onPressed: () => setState(() => _sent = false),
+                  child: Text(tx('Andere Adresse oder nochmal senden', 'Use another address or send again')),
+                ),
+              ]
+            : [
+                Text(
+                  tx('Gib die E-Mail-Adresse deines Kontos ein. Wir schicken dir einen Link, mit dem du ein neues Passwort wählst.',
+                      'Enter the email address of your account. We will send you a link to choose a new password.'),
+                  style: TextStyle(color: AppColors.textMuted, height: 1.5),
+                ),
+                const SizedBox(height: 18),
+                TextField(
+                  key: const Key('forgot_email'),
+                  controller: _email,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  onSubmitted: (_) => _send(),
+                  decoration: InputDecoration(labelText: tx('E-Mail', 'Email')),
+                ),
+                _errorBox(_error),
+                const SizedBox(height: 22),
+                _busy
+                    ? const Center(child: CircularProgressIndicator())
+                    : GoldButton(
+                        key: const Key('forgot_submit'),
+                        label: tx('Link schicken', 'Send link'),
+                        icon: Icons.mail_outline,
+                        onPressed: _send,
+                      ),
+              ],
+      ),
+    );
+  }
+}
+
+/// Aus der Mail geöffnet: neues Passwort wählen, danach gleich angemeldet.
+class NewPasswordPage extends StatefulWidget {
+  const NewPasswordPage({super.key});
+
+  @override
+  State<NewPasswordPage> createState() => _NewPasswordPageState();
+}
+
+class _NewPasswordPageState extends State<NewPasswordPage> {
+  final _password = TextEditingController();
+  final _password2 = TextEditingController();
+  bool _hide = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _password2.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final account = AccountService.instance;
+    final link = account.passwordLink;
+    if (_busy || link == null) return;
+    final problem = _password.text.length < 8
+        ? tx('Das Passwort braucht mindestens 8 Zeichen.', 'The password needs at least 8 characters.')
+        : _password.text != _password2.text
+            ? tx('Die beiden Passwörter sind nicht gleich.', 'The two passwords do not match.')
+            : null;
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await OnlineService.instance.resetPassword(link: link, password: _password.text);
+      if (!mounted) return;
+      // War dieses Gerät schon mit dem Konto verbunden, bleibt sein
+      // Spielstand; sonst wie bei jeder Anmeldung.
+      if (account.needsChoice) {
+        await _finish(context, newAccount: false);
+      } else {
+        await account.finishWelcome();
+      }
+      account.closePasswordReset();
+    } on LinkExpiredException {
+      account.expirePasswordLink();
+    } catch (e) {
+      if (mounted) setState(() => _error = _plain(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountService.instance;
+    final cancel = TextButton(
+      key: const Key('newpw_cancel'),
+      onPressed: _busy ? null : account.closePasswordReset,
+      child: Text(tx('Abbrechen', 'Cancel')),
+    );
+    return RoyalScaffold(
+      maxWidth: 460,
+      child: AutofillGroup(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 48, 20, 32),
+          children: account.passwordLinkExpired
+              ? [
+                  Icon(Icons.link_off, size: 56, color: AppColors.gold),
+                  const SizedBox(height: 16),
+                  Text(tx('Dieser Link gilt nicht mehr', 'This link is no longer valid'),
+                      key: const Key('newpw_expired'),
+                      textAlign: TextAlign.center,
+                      style: AppText.display(24)),
+                  const SizedBox(height: 12),
+                  Text(
+                    tx('Links aus unseren Mails sind nur kurz gültig und klappen nur einmal. Fordere einfach einen neuen an.',
+                        'Links in our emails are valid for a short time and work only once. Just request a new one.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.textMuted, height: 1.5),
+                  ),
+                  const SizedBox(height: 26),
+                  GoldButton(
+                    key: const Key('newpw_request'),
+                    label: tx('Neuen Link anfordern', 'Request a new link'),
+                    icon: Icons.mail_outline,
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => const ForgotPasswordPage())),
+                  ),
+                  const SizedBox(height: 10),
+                  cancel,
+                ]
+              : [
+                  Text(tx('Neues Passwort', 'New password'), textAlign: TextAlign.center, style: AppText.display(28)),
+                  const SizedBox(height: 22),
+                  TextField(
+                    key: const Key('newpw_password'),
+                    controller: _password,
+                    obscureText: _hide,
+                    autofillHints: const [AutofillHints.newPassword],
+                    decoration: InputDecoration(
+                      labelText: tx('Neues Passwort (mind. 8 Zeichen)', 'New password (at least 8 characters)'),
+                      suffixIcon: IconButton(
+                        tooltip: _hide ? tx('Zeigen', 'Show') : tx('Verbergen', 'Hide'),
+                        icon: Icon(_hide ? Icons.visibility : Icons.visibility_off),
+                        onPressed: () => setState(() => _hide = !_hide),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('newpw_password2'),
+                    controller: _password2,
+                    obscureText: _hide,
+                    onSubmitted: (_) => _submit(),
+                    decoration: InputDecoration(labelText: tx('Passwort wiederholen', 'Repeat password')),
+                  ),
+                  _errorBox(_error),
+                  const SizedBox(height: 22),
+                  _busy
+                      ? const Center(child: CircularProgressIndicator())
+                      : GoldButton(
+                          key: const Key('newpw_submit'),
+                          label: tx('Speichern und anmelden', 'Save and sign in'),
+                          icon: Icons.check,
+                          onPressed: _submit,
+                        ),
+                  const SizedBox(height: 10),
+                  cancel,
+                ],
         ),
       ),
     );

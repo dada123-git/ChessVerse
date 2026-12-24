@@ -1,7 +1,7 @@
 name: chessverse
 description: "ChessRegent – All-in-One-Schach-App (Alpha). Entwickelt von David Erdtmann. © 2026 David Erdtmann, alle Rechte vorbehalten."
 publish_to: 'none'
-version: 1.0.0+106
+version: 1.1.0+107
 
 environment:
   sdk: '>=3.13.0 <4.0.0'

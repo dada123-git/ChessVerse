@@ -142,9 +142,11 @@ String? usernameProblem(String name) {
   return null;
 }
 
+bool looksLikeEmail(String s) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s);
+
 /// Prüft E-Mail und Passwort vor dem Senden. Liefert einen Fehlertext oder null.
 String? credentialsProblem(String email, String password) {
-  if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim())) {
+  if (!looksLikeEmail(email.trim())) {
     return 'Bitte eine gültige E-Mail-Adresse eingeben';
   }
   if (password.length < 8) return 'Passwort: mindestens 8 Zeichen';
@@ -883,6 +885,11 @@ class OnlineException implements Exception {
   String toString() => message;
 }
 
+/// Der Link aus der „Passwort vergessen“-Mail ist abgelaufen oder benutzt.
+class LinkExpiredException extends OnlineException {
+  const LinkExpiredException() : super('Dieser Link gilt nicht mehr. Bitte einen neuen anfordern.');
+}
+
 /// Alles, was die App online kann.
 abstract class OnlineApi {
   /// Angemeldeter Spieler (null = noch nicht angemeldet).
@@ -907,6 +914,15 @@ abstract class OnlineApi {
 
   /// Mit E-Mail und Passwort anmelden (ersetzt ein Gast-Konto auf diesem Gerät).
   Future<String> signInWithEmail({required String email, required String password});
+
+  /// Mail mit einem Link zum Setzen eines neuen Passworts verschicken.
+  /// Der Server verrät nicht, ob es zu der Adresse ein Konto gibt.
+  Future<void> sendPasswordReset(String email, {String? returnTo});
+
+  /// Neues Passwort setzen. [link] ist der Teil hinter dem # aus dem Link in
+  /// der Mail. Liefert die E-Mail des Kontos; die Anmeldung auf diesem Gerät
+  /// ändert sich dabei nicht. Bei abgelaufenem Link: [LinkExpiredException].
+  Future<String> setPasswordFromLink(String link, String password);
 
   /// Abmelden (Anmeldung auf diesem Gerät vergessen).
   Future<void> signOut();
@@ -1179,6 +1195,9 @@ class FakeOnlineServer {
   /// Konten mit E-Mail (Schlüssel: E-Mail klein geschrieben).
   final accounts = <String, ({String id, String password})>{};
 
+  /// Verschickte Passwort-Links (Link -> E-Mail), jeder gilt einmal.
+  final passwordLinks = <String, String>{};
+
   /// Gespeicherte Spielstände je Spieler.
   final saves = <String, CloudSave>{};
 
@@ -1343,6 +1362,25 @@ class FakeOnlineApi implements OnlineApi {
       throw const OnlineException('E-Mail oder Passwort falsch.');
     }
     return _me = a.id;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email, {String? returnTo}) async {
+    final e = email.trim().toLowerCase();
+    if (!looksLikeEmail(e)) throw const OnlineException('Bitte eine gültige E-Mail-Adresse eingeben');
+    if (server.accounts.containsKey(e)) {
+      server.passwordLinks['access_token=${server.newId()}&type=recovery'] = e;
+    }
+  }
+
+  @override
+  Future<String> setPasswordFromLink(String link, String password) async {
+    final e = server.passwordLinks[link];
+    if (e == null) throw const LinkExpiredException();
+    if (password.length < 8) throw const OnlineException('Passwort zu schwach: mindestens 8 Zeichen.');
+    server.passwordLinks.remove(link);
+    server.accounts[e] = (id: server.accounts[e]!.id, password: password);
+    return e;
   }
 
   @override

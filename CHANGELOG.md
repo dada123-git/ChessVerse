@@ -4,6 +4,16 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.1.0 – 24.12.2026
+
+- „Passwort vergessen?“ beim Anmelden: E-Mail eingeben, Link aus der Mail antippen, neues Passwort wählen, fertig angemeldet. Abgelaufene Links werden verständlich erklärt. Braucht in Supabase einen eigenen Mail-Versand (SMTP).
+- Bedenkzeiten stehen überall unter ihrer Überschrift (Bullet, Blitz, Rapid, Klassisch) mit kurzer Erklärung: neue Partie, Online-Lobby, Arena, Turnier und Clan-Duell. Beim Einrichten einer Partie sind alle Zeiten sofort sichtbar.
+- Coach verrät den besseren Zug nicht mehr sofort: erst „Besseren Zug zeigen“ antippen oder „Selbst nochmal versuchen“.
+- Verpasstes Matt wird nur angedeutet („Willst du es selbst finden?“).
+- Partie hält nur noch bei groben Fehlern an, „Überspringen“ statt „Weiterspielen“.
+- Neuer Schalter „Wenig Hilfe / Viel Hilfe“ im Coach-Bereich; Tipps nur noch in wichtigen Momenten.
+- Figuren laufen schöner (Personalisierung > Animationen > „Laufen“). Standard bleibt „Gleiten“.
+
 ## Beta 1.0.0 – 24.12.2026
 
 Premium bekommt Inhalt. Alles bisher Kostenlose bleibt kostenlos, nichts davon bringt Elo oder Vorteile in Partien.

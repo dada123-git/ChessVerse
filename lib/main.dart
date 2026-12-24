@@ -26,6 +26,8 @@ import 'features/online/supabase_api.dart';
 import 'features/rivals/rival_service.dart';
 import 'features/premium/collections.dart';
 import 'features/account/account_service.dart';
+import 'features/account/mail_link_stub.dart'
+    if (dart.library.js_interop) 'features/account/mail_link_web.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -70,6 +72,8 @@ Future<void> main() async {
   AccountService.instance = AccountService(DeviceStore());
   await AccountService.instance.load();
   AccountService.instance.startAutoSave();
+  // Kommt die App über den Link aus der „Passwort vergessen“-Mail?
+  AccountService.instance.openMailLink(takeMailLink());
   // Wer online schon angemeldet war, bekommt Hinweise (am Zug, Anfragen)
   // gleich beim Start, ohne erst den Online-Bereich zu öffnen.
   if (onlineConfigured &&

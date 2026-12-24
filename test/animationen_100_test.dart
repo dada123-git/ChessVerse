@@ -52,19 +52,7 @@ void main() {
     await t.pump();
   }
 
-  /// Mitte der laufenden Figur, gemessen in Feldern ab a8.
-  Offset walker(WidgetTester t) {
-    final f = find.descendant(
-        of: find.byWidgetPredicate((w) => w is Transform && w.child is IgnorePointer),
-        matching: find.byType(PieceView));
-    final a8 = t.getCenter(find.byKey(const Key('square_a8')));
-    final size = t.getSize(find.byKey(const Key('square_a8'))).width;
-    return (t.getCenter(f) - a8) / size;
-  }
-
-  Finder walkers() => find.descendant(
-      of: find.byWidgetPredicate((w) => w is Transform && w.child is IgnorePointer),
-      matching: find.byType(PieceView));
+  Finder walkers() => find.byKey(const Key('walking_piece'));
 
   group('Weg', () {
     test('Springer geht sein L in drei Schritten', () {
@@ -98,28 +86,67 @@ void main() {
     });
     test('Dauer ist gedeckelt, Haltung beginnt und endet auf dem Feld', () {
       for (final s in AnimationSpeed.values) {
-        expect(walkDuration(7, s).inMilliseconds, lessThanOrEqualTo(900));
+        expect(walkDuration(7, s).inMilliseconds, lessThanOrEqualTo(1300));
         expect(walkDuration(1, s), lessThan(walkDuration(3, s)));
       }
       final p = walkPath(sq('g1'), sq('f3'));
-      final start = walkPose(p, 0), end = walkPose(p, 1);
-      expect((start.file, start.rank, start.tilt), (6, 0, 0));
-      expect((end.file, end.rank, end.tilt, end.lift), (5, 2, 0, 0));
+      for (final (t, file, rank) in [(0.0, 6, 0), (1.0, 5, 2)]) {
+        final w = walkPose(p, t, knight: true);
+        expect((w.file, w.rank, w.lift, w.lean, w.stretch, w.facing),
+            (file, rank, 0, 0, 1, 1));
+      }
+    });
+    test('Bewegung ist fließend: kein Stehenbleiben, kein Sprung, keine Ecke', () {
+      for (final (a, b) in [('g1', 'f3'), ('a1', 'h8'), ('e2', 'e4'), ('b1', 'd2')]) {
+        final p = walkPath(sq(a), sq(b));
+        const n = 200;
+        Offset at(int i) {
+          final w = walkPose(p, i / n);
+          return Offset(w.file, w.rank);
+        }
+
+        final v = [for (var i = 0; i < n; i++) at(i + 1) - at(i)];
+        final mean = v.map((o) => o.distance).reduce((x, y) => x + y) / n;
+        for (var i = 1; i < n; i++) {
+          // Geschwindigkeit ändert sich von Bild zu Bild nur wenig.
+          expect((v[i] - v[i - 1]).distance, lessThan(mean * 0.15), reason: '$a$b $i');
+          if (i > n * 0.25 && i < n * 0.65) {
+            expect(v[i].distance, greaterThan(mean * 0.6), reason: '$a$b $i');
+          }
+        }
+      }
+    });
+    test('Pferd setzt über Figuren hinweg und landet nur auf freien Feldern', () {
+      final board = List<Piece?>.filled(64, null);
+      board[sq('g2')] = board[sq('f1')] = const Piece(PieceType.pawn, PieceColor.white);
+      final p = walkPath(sq('g1'), sq('f3'), board);
+      final occupied = occupiedSteps(p, board);
+      expect([for (final i in occupied) squareName(p[i])], anyOf(equals(['g2']), equals(['f1'])));
+      for (var i = 20; i < 80; i++) {
+        final w = walkPose(p, i / 100, knight: true, occupied: occupied);
+        final near = (Offset(w.file, w.rank) - const Offset(6, 1)).distance < 0.2;
+        if (near && occupied.contains(1)) expect(w.lift, greaterThan(0.2));
+      }
+    });
+    test('Pferd schaut in Laufrichtung, auch auf gedrehtem Brett', () {
+      final right = walkPath(sq('g1'), sq('h3')), left = walkPath(sq('g1'), sq('f3'));
+      double facing(List<int> p, bool mirrored) =>
+          walkPose(p, 0.5, knight: true, mirrored: mirrored).facing;
+      expect(facing(right, false), -1);
+      expect(facing(left, false), 1);
+      expect(facing(right, true), 1);
+      expect(facing(left, true), -1);
     });
   });
 
   group('Laufen auf dem Brett', () {
-    testWidgets('Springer läuft über g2/g3 bzw. f1/f2 und kommt an', (t) async {
+    testWidgets('Springer läuft los und kommt an', (t) async {
       await walkOn();
       await open(t);
       await t.pumpAndSettle();
       await move(t, 'g1', 'f3');
-      await t.pump(const Duration(milliseconds: 199)); // ca. ein Schritt von drei
-      final w = walker(t);
-      // Nach einem Schritt: auf f1 oder g2, nicht auf der Diagonale.
-      final onF1 = (w - const Offset(5, 7)).distance < 0.15;
-      final onG2 = (w - const Offset(6, 6)).distance < 0.15;
-      expect(onF1 || onG2, isTrue, reason: '$w');
+      await t.pump(const Duration(milliseconds: 300));
+      expect(walkers(), findsOneWidget);
       await t.pumpAndSettle();
       expect(walkers(), findsNothing);
     });

@@ -111,13 +111,17 @@ class ChessBoard extends StatefulWidget {
 
 /// Eine Figur, die gerade von [from] nach [to] gleitet.
 class _Slide {
-  const _Slide(this.piece, this.from, this.to, [this.path]);
+  const _Slide(this.piece, this.from, this.to,
+      [this.path, this.occupied = const {}]);
   final Piece piece;
   final int from;
   final int to;
 
   /// Laufen: Felder auf dem Weg. null = direkt gleiten.
   final List<int>? path;
+
+  /// Stellen auf dem Weg, an denen andere Figuren stehen.
+  final Set<int> occupied;
 }
 
 class _ChessBoardState extends State<ChessBoard>
@@ -208,8 +212,7 @@ class _ChessBoardState extends State<ChessBoard>
       slides = [
         for (final s in slides)
           // before: Der Bauer läuft als Bauer und wird erst am Ziel zur Dame.
-          _Slide(before[s.from] ?? s.piece, s.from, s.to,
-              walkPath(s.from, s.to, before)),
+          _walk(before[s.from] ?? s.piece, s.from, s.to, before),
       ];
       if (!move.isCastling) {
         final sq = move.isEnPassant
@@ -223,6 +226,11 @@ class _ChessBoardState extends State<ChessBoard>
     _anim
       ..duration = ChessBoard.travelTime(context, move, hurry: widget.hurry)
       ..forward(from: 0);
+  }
+
+  static _Slide _walk(Piece piece, int from, int to, List<Piece?> before) {
+    final path = walkPath(from, to, before);
+    return _Slide(piece, from, to, path, occupiedSteps(path, before));
   }
 
   /// König umkippen lassen, sobald der letzte Zug angekommen ist.
@@ -403,21 +411,12 @@ class _ChessBoardState extends State<ChessBoard>
                         ),
                       // Gleitende Figur(en) während der Zug-Animation
                       for (final sl in _slides)
+                        if (sl.path case final path?)
+                          _walker(sl, path, size, pieces)
+                        else
                         AnimatedBuilder(
                           animation: _anim,
                           builder: (context, child) {
-                            if (sl.path case final path?) {
-                              final p = walkPose(path, _anim.value);
-                              return Positioned(
-                                left: (flipped ? 7 - p.file : p.file) * size,
-                                top: (flipped ? p.rank : 7 - p.rank) * size -
-                                    p.lift * size,
-                                width: size,
-                                height: size,
-                                child: Transform.rotate(
-                                    angle: p.tilt, child: child),
-                              );
-                            }
                             final t =
                                 Curves.easeOutCubic.transform(_anim.value);
                             final a = _offsetOf(sl.from, size);
@@ -512,6 +511,56 @@ class _ChessBoardState extends State<ChessBoard>
               angle: 1.45 * _fallCurve.transform(_fall.value), child: child),
           child: view,
         );
+
+  /// Laufende Figur mit Schatten. Alles dreht und streckt sich um die
+  /// Standfläche, deshalb wirkt die Figur schwer und nicht wie ein Aufkleber.
+  Widget _walker(_Slide slide, List<int> path, double size, PieceSet pieces) {
+    final piece = slide.piece;
+    final turned = widget.turnAll || piece.color == widget.turnedColor;
+    final figure = PieceView(piece, size: size, pieceSet: pieces);
+    final shadow = Container(
+      width: size * 0.66,
+      height: size * 0.2,
+      decoration: const ShapeDecoration(
+          shape: OvalBorder(), color: Color(0x38000000)),
+    );
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (context, _) {
+        final p = walkPose(path, _anim.value,
+            knight: piece.type == PieceType.knight,
+            mirrored: flipped != turned,
+            occupied: slide.occupied);
+        return Positioned(
+          key: const Key('walking_piece'),
+          left: (flipped ? 7 - p.file : p.file) * size,
+          top: (flipped ? p.rank : 7 - p.rank) * size,
+          width: size,
+          height: size,
+          child: IgnorePointer(
+            child: RotatedBox(
+              quarterTurns: turned ? 2 : 0,
+              child: Stack(clipBehavior: Clip.none, children: [
+                // Je höher die Figur, desto kleiner der Schatten.
+                Positioned(
+                  left: size * 0.17,
+                  bottom: size * 0.02,
+                  child: Transform.scale(scale: 1 - 1.4 * p.lift, child: shadow),
+                ),
+                Transform(
+                  alignment: const Alignment(0, 0.84),
+                  transform: Matrix4.translationValues(0, -p.lift * size, 0)
+                    ..rotateZ(p.lean)
+                    ..scaleByDouble(p.facing * (2 - p.stretch), p.stretch, 1, 1),
+                  child: figure,
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   /// Linke obere Ecke eines Feldes auf dem Bildschirm.
   Offset _offsetOf(int sq, double size) {

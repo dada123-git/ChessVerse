@@ -1,0 +1,17 @@
+ChessRegent Beta 1.1.0 (Build 107) - 24.12.2026
+Basis 1.0.0+106. Neu: Passwort vergessen, Zeiten unter Bullet/Blitz/Rapid/Klassisch,
+Coach laesst selbst denken, neues Laufen der Figuren. Keine neue SQL.
+
+HOCHLADEN: Ordner web_1.1 bei Cloudflare (Worker chessregent) als neue Version.
+
+SUPABASE, damit "Passwort vergessen" klappt (sonst kommt keine Mail an):
+1. Authentication > URL Configuration: Site URL und Redirect URL =
+   https://chessregent.throbbing-shadow-c884.workers.dev
+2. Eigener Mail-Versand (SMTP) unter Authentication > Emails > SMTP Settings.
+3. "Confirm email" bleibt aus (geprueft 24.12.).
+
+GEPRUEFT (Cloud): analyze ok, 494 Tests gruen, Passwort-Ablauf im Chromium gegen
+einen nachgebauten Server. NICHT geprueft: echtes Handy, echte Supabase-Mail.
+
+SELBST BAUEN
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=online.json --dart-define-from-file=impressum.json
