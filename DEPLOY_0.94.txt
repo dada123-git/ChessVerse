@@ -1,0 +1,10 @@
+Beta 0.94.0 (Tischmodus: ganzes Brett dreht sich 180°) – Dateien nach C:\dev\ChessVerse
+NEU   test/tischmodus_test.dart
+ÄND   lib/features/board/game_page.dart
+ÄND   lib/features/board/chess_board.dart
+ÄND   lib/features/play/game_setup_page.dart
+ÄND   lib/features/storage/models.dart
+ÄND   lib/core/app_info.dart
+ÄND   pubspec.yaml
+ÄND   CHANGELOG.md
+ÄND   test/merkzettel_083_test.dart

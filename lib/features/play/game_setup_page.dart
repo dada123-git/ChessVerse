@@ -82,8 +82,11 @@ class _GameSetupPageState extends State<GameSetupPage> {
   late final _blackName = TextEditingController(
       text: SettingsService.instance.value.localBlackName);
   late bool _tableMode = SettingsService.instance.value.localTableMode;
-  late bool _autoRotate =
-      SettingsService.instance.value.localAutoRotate && !_tableMode;
+  late bool _pieceFlip =
+      SettingsService.instance.value.localPieceFlip && !_tableMode;
+  late bool _autoRotate = SettingsService.instance.value.localAutoRotate &&
+      !_tableMode &&
+      !_pieceFlip;
   late bool _allowUndo = SettingsService.instance.value.localAllowUndo;
 
   @override
@@ -127,6 +130,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
             localBlackName: black,
             localAutoRotate: _autoRotate,
             localTableMode: _tableMode,
+            localPieceFlip: _pieceFlip,
             localAllowUndo: _allowUndo,
           ));
     }
@@ -143,6 +147,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
         blackName: _vsComputer || black.isEmpty ? null : black,
         autoRotate: !_vsComputer && _autoRotate,
         tableMode: !_vsComputer && _tableMode,
+        pieceFlip: !_vsComputer && _pieceFlip,
         allowUndo: _vsComputer || _allowUndo,
         // Gegen Computer und Coach gibt es keine Elo (wie bei großen
         // Schachseiten): nur Online-Partien zählen.
@@ -286,7 +291,10 @@ class _GameSetupPageState extends State<GameSetupPage> {
                     value: _autoRotate,
                     onChanged: (v) => setState(() {
                       _autoRotate = v;
-                      if (v) _tableMode = false;
+                      if (v) {
+                        _tableMode = false;
+                        _pieceFlip = false;
+                      }
                     }),
                   ),
                   const SizedBox(height: 8),
@@ -295,12 +303,32 @@ class _GameSetupPageState extends State<GameSetupPage> {
                     icon: Icons.table_restaurant,
                     title: tx('Tischmodus', 'Table mode'),
                     subtitle: tx(
-                        'Handy liegt zwischen euch. Die Figuren der oberen Seite werden um 180° gedreht, das Brett bleibt.',
-                        'Phone lies between you. The top side\'s pieces are turned 180°, the board stays.'),
+                        'Handy liegt zwischen euch. Nach jedem Zug dreht sich das ganze Brett um 180° zu dem, der dran ist.',
+                        'Phone lies between you. After each move the whole board turns 180° to whoever is to move.'),
                     value: _tableMode,
                     onChanged: (v) => setState(() {
                       _tableMode = v;
-                      if (v) _autoRotate = false;
+                      if (v) {
+                        _autoRotate = false;
+                        _pieceFlip = false;
+                      }
+                    }),
+                  ),
+                  const SizedBox(height: 8),
+                  _OptionSwitch(
+                    switchKey: const Key('local_piece_flip'),
+                    icon: Icons.flip,
+                    title: tx('Figuren drehen (Brett bleibt)', 'Flip pieces (board stays)'),
+                    subtitle: tx(
+                        'Handy liegt zwischen euch. Das Brett bleibt liegen, aber alle Figuren drehen sich zu dem, der dran ist.',
+                        'Phone lies between you. The board stays, but all pieces turn to whoever is to move.'),
+                    value: _pieceFlip,
+                    onChanged: (v) => setState(() {
+                      _pieceFlip = v;
+                      if (v) {
+                        _autoRotate = false;
+                        _tableMode = false;
+                      }
                     }),
                   ),
                   const SizedBox(height: 8),

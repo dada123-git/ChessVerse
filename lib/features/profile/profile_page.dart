@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../feedback/feedback_page.dart';
 import '../rating/rating_widgets.dart';
 import '../rating/ranks_page.dart';
 import '../rating/royal_rank.dart';
@@ -17,6 +18,7 @@ import '../../core/l10n/strings.dart';
 import '../analysis/import_game_page.dart';
 import '../settings/personalization_page.dart';
 import '../settings/settings_page.dart';
+import '../premium/premium_page.dart';
 import '../storage/app_data.dart';
 import '../online/online_service.dart';
 import '../storage/models.dart';
@@ -54,6 +56,12 @@ class ProfilePage extends StatelessWidget {
       page: (_) => const RanksPage(),
     ),
     MenuEntry(
+      'Premium',
+      Icons.workspace_premium,
+      subtitle: tx('Spiegelgegner, Statistik Plus, Rückblick und mehr', 'Mirror opponent, Stats Plus, recap and more'),
+      page: (_) => const PremiumPage(),
+    ),
+    MenuEntry(
       tr.statistics,
       Icons.bar_chart,
       subtitle: tr.statisticsSub,
@@ -82,6 +90,12 @@ class ProfilePage extends StatelessWidget {
       Icons.palette_outlined,
       subtitle: tr.personalizationSub,
       page: (_) => const PersonalizationPage(),
+    ),
+    MenuEntry(
+      tx('Rückmeldung geben', 'Give feedback'),
+      Icons.rate_review_outlined,
+      subtitle: tx('Fehler oder Ideen direkt melden', 'Report bugs or ideas'),
+      page: (_) => const FeedbackPage(),
     ),
     MenuEntry(
       tr.settings,

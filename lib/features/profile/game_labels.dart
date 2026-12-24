@@ -9,6 +9,7 @@ import '../../core/l10n/strings.dart';
 String opponentLabel(GameSettings s) {
   if (s.mode == GameMode.local) return tx('Zu zweit am Gerät', 'Two players, one device');
   if (s.mode == GameMode.online) return 'Online · ${s.opponentName ?? '?'}';
+  if (s.mirror != null) return tx('Spiegelgegner', 'Mirror opponent');
   final n = s.computerLevel ?? 1;
   final name = EngineLevel.all[(n - 1).clamp(0, 8)].name;
   return tx('Computer · Stufe $n ($name)', 'Computer · level $n ($name)');

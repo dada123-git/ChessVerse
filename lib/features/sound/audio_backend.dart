@@ -1,5 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
 
+import '../settings/settings_service.dart';
+import 'sound_packs.dart';
 import 'sound_service.dart';
 
 /// Echte Wiedergabe mit dem Paket audioplayers (bluefire.xyz, MIT).
@@ -14,10 +16,10 @@ class AudioPlayersBackend implements SoundBackend {
       });
 
   @override
-  Future<void> play(GameSound sound, double volume) async {
+  Future<void> play(GameSound sound, double volume, {SoundPack? pack}) async {
     final p = _player(sound);
     await p.stop();
-    await p.play(AssetSource(sound.asset), volume: volume);
+    await p.play(AssetSource((pack ?? SettingsService.instance.soundPack).assetFor(sound)), volume: volume);
   }
 
   @override

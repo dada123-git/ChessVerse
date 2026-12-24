@@ -8,6 +8,9 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
+import '../premium/board_workshop_page.dart';
+import '../premium/sound_packs_page.dart';
+import '../board/game_show.dart';
 import 'app_settings.dart';
 import 'board_themes.dart';
 import 'settings_service.dart';
@@ -32,8 +35,20 @@ class PersonalizationPage extends StatelessWidget {
         void set(AppSettings Function(AppSettings) f) => service.update(f);
         return RoyalScaffold(
           appBar: AppBar(),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+          child: LayoutBuilder(builder: (context, box) => Column(children: [
+            // Vorschau bleibt oben stehen, damit man jede Wahl sofort sieht.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+              child: SizedBox(
+                width: (box.maxHeight * 0.32).clamp(120.0, 300.0),
+                child: _PreviewBoard(
+                  position: _preview,
+                  motion: s.pieceMotion,
+                ),
+              ),
+            ),
+            Expanded(child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
             children: [
               PageHeader(
                 overline: tr.settingsOverline,
@@ -41,23 +56,6 @@ class PersonalizationPage extends StatelessWidget {
                 subtitle: tr.savedOnDevice,
               ),
               const SizedBox(height: 20),
-              // Vorschau
-              Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 300),
-                  child: ChessBoard(
-                    key: const Key('preview_board'),
-                    position: _preview,
-                    selected: parseSquare('g8'),
-                    lastMove: ChessMove(parseSquare('f1'), parseSquare('c4')),
-                    interactive: false,
-                    onSquareTap: (_) {},
-                    onDragStart: (_) {},
-                    onDrop: (_, __) {},
-                  ),
-                ),
-              ),
-              const SizedBox(height: 22),
               SettingsSection(
                 title: tr.appearance,
                 icon: Icons.contrast,
@@ -102,6 +100,14 @@ class PersonalizationPage extends StatelessWidget {
                               }
                             },
                           ),
+                        _BoardSwatch(
+                          theme: service.customBoard,
+                          selected: s.boardTheme == BoardTheme.customId &&
+                              ShopService.instance.premium,
+                          locked: !ShopService.instance.premium,
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => const BoardWorkshopPage())),
+                        ),
                       ],
                     ),
                   ),
@@ -120,8 +126,18 @@ class PersonalizationPage extends StatelessWidget {
                         for (final p in PieceSet.all)
                           _PieceSetCard(
                             set: p,
-                            selected: p.id == s.pieceSet,
-                            onTap: () => set((x) => x.copyWith(pieceSet: p.id)),
+                            selected: p.id == s.pieceSet &&
+                                ShopService.instance.owns(p.product),
+                            locked: !ShopService.instance.owns(p.product),
+                            onTap: () {
+                              if (ShopService.instance.owns(p.product)) {
+                                set((x) => x.copyWith(pieceSet: p.id));
+                              } else {
+                                Navigator.of(context).push(MaterialPageRoute<void>(
+                                  builder: (_) => const ShopPage(),
+                                ));
+                              }
+                            },
                           ),
                       ],
                     ),
@@ -153,14 +169,104 @@ class PersonalizationPage extends StatelessWidget {
                     onSelected: (v) =>
                         set((x) => x.copyWith(animationSpeed: v)),
                   ),
+                  ChoiceRow<PieceMotion>(
+                    title: tx('Figuren-Bewegung', 'Piece movement'),
+                    keyPrefix: 'motion',
+                    enabled: s.animations,
+                    values: PieceMotion.values,
+                    selected: s.pieceMotion,
+                    label: (v) => switch (v) {
+                      PieceMotion.glide => tx('Gleiten', 'Glide'),
+                      PieceMotion.walk => tx('Laufen', 'Walk'),
+                    },
+                    onSelected: (v) => set((x) => x.copyWith(pieceMotion: v)),
+                  ),
+                  SwitchRow(
+                    key: const Key('set_game_show'),
+                    title: tx('Spielanfang und Siegerehrung',
+                        'Game opening and victory ceremony'),
+                    subtitle: reducedMotionNote(context) ??
+                        tx('Kurze Auftritte vor und nach der Partie. Antippen überspringt sie.',
+                            'Short scenes before and after a game. Tap to skip them.'),
+                    value: s.gameShow,
+                    onChanged: (v) => set((x) => x.copyWith(gameShow: v)),
+                  ),
+                ],
+              ),
+              SettingsSection(
+                title: tx('Klang', 'Sound'),
+                icon: Icons.graphic_eq,
+                children: [
+                  ListTile(
+                    key: const Key('open_sound_packs'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tx('Klangpakete', 'Sound packs')),
+                    subtitle: Text(service.soundPack.name),
+                    trailing: Icon(Icons.chevron_right, color: AppColors.gold),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => const SoundPacksPage())),
+                  ),
                 ],
               ),
             ],
-          ),
+          )),
+          ])),
         );
       },
     );
   }
+}
+
+/// Vorschau-Brett. Beim Umschalten auf „Laufen“ oder „Gleiten“ zieht der
+/// schwarze Springer einmal, damit man den Unterschied sofort sieht.
+class _PreviewBoard extends StatefulWidget {
+  const _PreviewBoard({required this.position, required this.motion});
+
+  final ChessPosition position;
+  final PieceMotion motion;
+
+  @override
+  State<_PreviewBoard> createState() => _PreviewBoardState();
+}
+
+class _PreviewBoardState extends State<_PreviewBoard> {
+  late ChessPosition _position = widget.position;
+  ChessMove _last = ChessMove(parseSquare('f1'), parseSquare('c4'));
+  int _count = 0;
+
+  @override
+  void didUpdateWidget(_PreviewBoard old) {
+    super.didUpdateWidget(old);
+    if (old.motion == widget.motion) return;
+    final from = parseSquare('g8'), to = parseSquare('f6');
+    // Erst zurückstellen (Sprung um 2 = ohne Animation), dann ziehen.
+    setState(() {
+      _position = widget.position;
+      _count += 2;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _position = ChessPosition.fromFen(widget.position.toFen())
+          ..play(from, to);
+        _last = ChessMove(from, to);
+        _count++;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => ChessBoard(
+        key: const Key('preview_board'),
+        position: _position,
+        selected: _count == 0 ? parseSquare('g8') : null,
+        lastMove: _last,
+        moveCount: _count,
+        interactive: false,
+        onSquareTap: (_) {},
+        onDragStart: (_) {},
+        onDrop: (_, _) {},
+      );
 }
 
 /// Kleines 3×3-Brettmuster mit Namen.
@@ -210,26 +316,7 @@ class _BoardSwatch extends StatelessWidget {
                   child: SizedBox(
                     width: 78,
                     height: 78,
-                    child: Column(
-                      children: [
-                        for (var r = 0; r < 3; r++)
-                          Expanded(
-                            child: Row(
-                              children: [
-                                for (var c = 0; c < 3; c++)
-                                  Expanded(
-                                    child: ColoredBox(
-                                      color: (r + c).isEven
-                                          ? theme.light
-                                          : theme.dark,
-                                      child: const SizedBox.expand(),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
+                    child: BoardSurface(theme, squares: 3, small: true),
                   ),
                 ),
               ),
@@ -272,15 +359,20 @@ class _PieceSetCard extends StatelessWidget {
     required this.set,
     required this.selected,
     required this.onTap,
+    this.locked = false,
   });
 
   final PieceSet set;
   final bool selected;
+
+  /// Shop-Satz, noch nicht freigeschaltet.
+  final bool locked;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final board = SettingsService.instance.board;
+    final name = tx(set.name, set.nameEn ?? set.name);
     const samples = [
       Piece(PieceType.king, PieceColor.white),
       Piece(PieceType.queen, PieceColor.black),
@@ -289,7 +381,7 @@ class _PieceSetCard extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: set.name,
+      label: name,
       child: InkWell(
         key: Key('pieces_${set.id}'),
         onTap: onTap,
@@ -328,12 +420,33 @@ class _PieceSetCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Text(set.name,
-                  style: TextStyle(
-                      color: selected ? AppColors.gold : AppColors.text,
-                      fontWeight: FontWeight.w700)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (locked)
+                    Padding(
+                      key: Key('pieces_locked_${set.id}'),
+                      padding: const EdgeInsets.only(right: 3),
+                      child: Icon(Icons.lock_outline, size: 13, color: AppColors.gold),
+                    ),
+                  Flexible(
+                    child: Text(name,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: selected
+                                ? AppColors.gold
+                                : locked
+                                    ? AppColors.textMuted
+                                    : AppColors.text,
+                            fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
               const SizedBox(height: 2),
-              Text('${set.author} · ${set.license}',
+              Text(
+                  set.product != null
+                      ? tx('Eigenes Design', 'Our own design')
+                      : '${set.author} · ${set.license}',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
             ],

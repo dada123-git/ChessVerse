@@ -12,9 +12,9 @@ import '../storage/models.dart';
 
 /// Art des Schatzes, wertvollster zuerst.
 enum GemKind {
-  brilliant('Diamant', 'Diamond', 'Brillanter Zug', 'Brilliant move', '!!'),
+  brilliant('Diamant', 'Diamond', 'Glanzzug', 'Masterstroke', '!!'),
   mate('Rubin', 'Ruby', 'Mattzug', 'Checkmate', '#'),
-  great('Goldmünze', 'Gold coin', 'Hervorragender Zug', 'Great move', '!');
+  great('Goldmünze', 'Gold coin', 'Starker Zug', 'Strong move', '!');
 
   const GemKind(this._gemDe, this._gemEn, this._de, this._en, this.symbol);
   final String _gemDe;
@@ -26,7 +26,7 @@ enum GemKind {
   /// Name des Schatzes (Diamant, Rubin, Goldmünze).
   String get gem => tx(_gemDe, _gemEn);
 
-  /// Art des Zuges (Brillanter Zug …).
+  /// Art des Zuges (Glanzzug …).
   String get label => tx(_de, _en);
 }
 

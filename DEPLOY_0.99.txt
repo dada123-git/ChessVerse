@@ -1,0 +1,18 @@
+Beta 0.99.0 (Premium-Designs) – baut auf 0.98 auf. Enthält also auch 0.96, 0.97 und 0.98.
+Dateien nach C:\dev\ChessVerse:
+NEU   assets/boards/             (ganzer Ordner)
+NEU   assets/pieces/regent, deco, siegel, ritterhof, kristall, edelholz, atelier, neon, pixel, katzenhof (ganze Ordner)
+NEU   assets/pieces/LICENSE_CHESSREGENT.txt
+NEU   test/premium_designs_test.dart
+ÄND   lib/main.dart
+ÄND   lib/core/app_info.dart
+ÄND   lib/features/board/chess_board.dart
+ÄND   lib/features/settings/board_themes.dart
+ÄND   lib/features/settings/settings_service.dart
+ÄND   lib/features/settings/personalization_page.dart
+ÄND   lib/features/shop/shop_page.dart
+ÄND   lib/features/shop/shop_service.dart
+ÄND   pubspec.yaml
+ÄND   CHANGELOG.md
+Keine neue SQL-Datei. Fertiger Web-Build: Projektdateien chessverse-web-0.99
+Build-Befehl: flutter build web --release --no-web-resources-cdn --dart-define-from-file=online.json --dart-define-from-file=impressum.json

@@ -15,6 +15,9 @@ enum AnimationSpeed {
   final int ms;
 }
 
+/// Wie Figuren zum Zielfeld kommen: direkt gleiten oder Feld für Feld laufen.
+enum PieceMotion { glide, walk }
+
 /// Sprache der Oberfläche.
 enum AppLanguage {
   de('Deutsch'),
@@ -51,6 +54,8 @@ class AppSettings {
     this.pieceSet = 'celtic',
     this.animations = true,
     this.animationSpeed = AnimationSpeed.normal,
+    this.pieceMotion = PieceMotion.glide,
+    this.gameShow = true,
     this.sound = true,
     this.volume = 0.7,
     this.showLegalMoves = true,
@@ -66,9 +71,14 @@ class AppSettings {
     this.localBlackName = '',
     this.localAutoRotate = true,
     this.localTableMode = false,
+    this.localPieceFlip = false,
     this.localAllowUndo = true,
     this.coachVoice = true,
     this.coachVolume = 0.8,
+    this.soundPack = 'classic',
+    this.customLight = 0xFFE8DCC0,
+    this.customDark = 0xFF4B5D67,
+    this.customMark = 0xFFE0B85A,
   });
 
   final AppThemeMode themeMode;
@@ -81,6 +91,12 @@ class AppSettings {
 
   final bool animations;
   final AnimationSpeed animationSpeed;
+
+  /// Figuren gleiten oder laufen Feld für Feld.
+  final PieceMotion pieceMotion;
+
+  /// Auftritte zum Spielanfang und Spielende (Tor, Siegerehrung).
+  final bool gameShow;
 
   final bool sound;
 
@@ -115,6 +131,9 @@ class AppSettings {
   /// Zu zweit am Gerät: Tischmodus (Handy liegt zwischen den Spielern).
   final bool localTableMode;
 
+  /// Lokal zu zweit: Figuren drehen (Brett bleibt fest).
+  final bool localPieceFlip;
+
   /// Zu zweit am Gerät: Züge zurücknehmen erlaubt.
   final bool localAllowUndo;
 
@@ -123,6 +142,15 @@ class AppSettings {
 
   /// Lautstärke der Trainerstimme (0–1).
   final double coachVolume;
+
+  /// ID eines Klangpakets aus sound_packs.dart.
+  final String soundPack;
+
+  /// Brett-Werkstatt: eigene Farben (ARGB) für helle und dunkle Felder
+  /// und die Markierung des letzten Zugs.
+  final int customLight;
+  final int customDark;
+  final int customMark;
 
   /// Dauer einer Zug-Animation (0 = aus).
   Duration get moveDuration =>
@@ -134,6 +162,8 @@ class AppSettings {
     String? pieceSet,
     bool? animations,
     AnimationSpeed? animationSpeed,
+    PieceMotion? pieceMotion,
+    bool? gameShow,
     bool? sound,
     double? volume,
     bool? showLegalMoves,
@@ -149,9 +179,14 @@ class AppSettings {
     String? localBlackName,
     bool? localAutoRotate,
     bool? localTableMode,
+    bool? localPieceFlip,
     bool? localAllowUndo,
     bool? coachVoice,
     double? coachVolume,
+    String? soundPack,
+    int? customLight,
+    int? customDark,
+    int? customMark,
   }) =>
       AppSettings(
         themeMode: themeMode ?? this.themeMode,
@@ -159,6 +194,8 @@ class AppSettings {
         pieceSet: pieceSet ?? this.pieceSet,
         animations: animations ?? this.animations,
         animationSpeed: animationSpeed ?? this.animationSpeed,
+        pieceMotion: pieceMotion ?? this.pieceMotion,
+        gameShow: gameShow ?? this.gameShow,
         sound: sound ?? this.sound,
         volume: (volume ?? this.volume).clamp(0.0, 1.0),
         showLegalMoves: showLegalMoves ?? this.showLegalMoves,
@@ -174,9 +211,14 @@ class AppSettings {
         localBlackName: localBlackName ?? this.localBlackName,
         localAutoRotate: localAutoRotate ?? this.localAutoRotate,
         localTableMode: localTableMode ?? this.localTableMode,
+        localPieceFlip: localPieceFlip ?? this.localPieceFlip,
         localAllowUndo: localAllowUndo ?? this.localAllowUndo,
         coachVoice: coachVoice ?? this.coachVoice,
         coachVolume: coachVolume ?? this.coachVolume,
+        soundPack: soundPack ?? this.soundPack,
+        customLight: customLight ?? this.customLight,
+        customDark: customDark ?? this.customDark,
+        customMark: customMark ?? this.customMark,
       );
 
   Map<String, Object?> toJson() => {
@@ -185,6 +227,8 @@ class AppSettings {
         'pieceSet': pieceSet,
         'animations': animations,
         'animationSpeed': animationSpeed.name,
+        'pieceMotion': pieceMotion.name,
+        'gameShow': gameShow,
         'sound': sound,
         'volume': volume,
         'showLegalMoves': showLegalMoves,
@@ -200,9 +244,14 @@ class AppSettings {
         'localBlackName': localBlackName,
         'localAutoRotate': localAutoRotate,
         'localTableMode': localTableMode,
+        'localPieceFlip': localPieceFlip,
         'localAllowUndo': localAllowUndo,
         'coachVoice': coachVoice,
         'coachVolume': coachVolume,
+        'soundPack': soundPack,
+        'customLight': customLight,
+        'customDark': customDark,
+        'customMark': customMark,
       };
 
   /// Liest gespeicherte Einstellungen. Fehlende oder unbekannte Werte
@@ -210,6 +259,8 @@ class AppSettings {
   factory AppSettings.fromJson(Map<String, Object?> j) {
     const d = AppSettings();
     bool b(String k, bool def) => j[k] is bool ? j[k] as bool : def;
+    // Farben immer deckend.
+    int color(String k, int def) => j[k] is int ? (j[k] as int) | 0xFF000000 : def;
     return AppSettings(
       themeMode: _enumByName(AppThemeMode.values, j['themeMode'], d.themeMode),
       boardTheme: j['boardTheme'] is String ? j['boardTheme'] as String : d.boardTheme,
@@ -217,6 +268,9 @@ class AppSettings {
       animations: b('animations', d.animations),
       animationSpeed: _enumByName(
           AnimationSpeed.values, j['animationSpeed'], d.animationSpeed),
+      pieceMotion: _enumByName(
+          PieceMotion.values, j['pieceMotion'], d.pieceMotion),
+      gameShow: b('gameShow', d.gameShow),
       sound: b('sound', d.sound),
       volume: j['volume'] is num
           ? (j['volume'] as num).toDouble().clamp(0.0, 1.0)
@@ -234,11 +288,16 @@ class AppSettings {
       localBlackName: j['localBlackName'] is String ? j['localBlackName'] as String : '',
       localAutoRotate: b('localAutoRotate', d.localAutoRotate),
       localTableMode: b('localTableMode', d.localTableMode),
+      localPieceFlip: b('localPieceFlip', d.localPieceFlip),
       localAllowUndo: b('localAllowUndo', d.localAllowUndo),
       coachVoice: b('coachVoice', d.coachVoice),
       coachVolume: j['coachVolume'] is num
           ? (j['coachVolume'] as num).toDouble().clamp(0.0, 1.0)
           : d.coachVolume,
+      soundPack: j['soundPack'] is String ? j['soundPack'] as String : d.soundPack,
+      customLight: color('customLight', d.customLight),
+      customDark: color('customDark', d.customDark),
+      customMark: color('customMark', d.customMark),
     );
   }
 

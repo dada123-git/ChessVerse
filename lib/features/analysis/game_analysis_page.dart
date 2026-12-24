@@ -700,7 +700,7 @@ class _MoveCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            '${move.moveClass.symbol} ${move.moveClass.label}',
+                            '${move.moveClass.symbol} ${move.moveClass.label}'.trim(),
                             key: const Key('move_class'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

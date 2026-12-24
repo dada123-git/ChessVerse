@@ -372,7 +372,7 @@ class _StatsCard extends StatelessWidget {
             'rush',
             Icons.timer_outlined,
             '${stats.rushBest}',
-            tx('Zeit-Rekord', 'Rush record'),
+            tx('Zeit-Rekord', 'Time record'),
           ),
         ],
       ),

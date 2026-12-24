@@ -84,7 +84,7 @@ class _PuzzleRankingPageState extends State<PuzzleRankingPage> {
           children: [
             PageHeader(
               overline: tx('Rätsel', 'Puzzles'),
-              title: rush ? tx('Zeit-Challenge', 'Puzzle rush') : tx('Rätsel-Wertung', 'Puzzle rating'),
+              title: rush ? tx('Zeit-Challenge', 'Time challenge') : tx('Rätsel-Wertung', 'Puzzle rating'),
               subtitle: rush
                   ? tx('Bester Lauf: so viele Rätsel wie möglich gegen die Uhr.',
                       'Best run: as many puzzles as possible against the clock.')
@@ -107,7 +107,7 @@ class _PuzzleRankingPageState extends State<PuzzleRankingPage> {
                 ),
                 ChoiceChip(
                   key: const Key('pz_rank_rush'),
-                  label: Text(tx('Zeit-Challenge', 'Puzzle rush')),
+                  label: Text(tx('Zeit-Challenge', 'Time challenge')),
                   selected: rush,
                   onSelected: (_) {
                     _by = PuzzleRankBy.rush;

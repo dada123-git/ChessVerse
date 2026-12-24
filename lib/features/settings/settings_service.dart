@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../shop/shop_service.dart';
+import '../sound/sound_packs.dart';
 import '../storage/key_value_store.dart';
 import 'app_settings.dart';
 import 'board_themes.dart';
@@ -28,13 +29,29 @@ class SettingsService extends ChangeNotifier {
 
   /// Brett-Farben inkl. hohem Kontrast.
   BoardTheme get board {
-    var t = BoardTheme.byId(_settings.boardTheme);
+    var t = _settings.boardTheme == BoardTheme.customId
+        ? customBoard
+        : BoardTheme.byId(_settings.boardTheme);
     // Gesperrtes Shop-Design (z. B. Abo abgelaufen): Standardbrett.
     if (!ShopService.instance.owns(t.product)) t = BoardTheme.royal;
     return _settings.highContrast ? t.contrasted() : t;
   }
 
-  PieceSet get pieceSet => PieceSet.byId(_settings.pieceSet);
+  /// Eigenes Brett aus der Brett-Werkstatt (Premium).
+  BoardTheme get customBoard => BoardTheme.custom(
+      _settings.customLight, _settings.customDark, _settings.customMark);
+
+  /// Klangpaket; gesperrt (z. B. Abo abgelaufen) = klassisch.
+  SoundPack get soundPack {
+    final p = SoundPack.byId(_settings.soundPack);
+    return ShopService.instance.owns(p.product) ? p : SoundPack.classic;
+  }
+
+  /// Gesperrter Shop-Satz (z. B. Abo abgelaufen): Standardfiguren.
+  PieceSet get pieceSet {
+    final p = PieceSet.byId(_settings.pieceSet);
+    return ShopService.instance.owns(p.product) ? p : PieceSet.celtic;
+  }
 
   /// Ist gerade der dunkle Modus aktiv?
   bool get isDark => switch (_settings.themeMode) {

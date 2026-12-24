@@ -65,15 +65,15 @@ String formatEval(int scoreWhite) {
 }
 
 enum MoveClass {
-  brilliant('Brillant', 'Brilliant', '!!'),
-  great('Hervorragend', 'Great move', '!'),
-  best('Bester Zug', 'Best move', '★'),
-  excellent('Sehr guter Zug', 'Excellent', '✓✓'),
-  good('Guter Zug', 'Good', '✓'),
-  book('Eröffnungszug', 'Book move', '📖'),
+  brilliant('Glanzzug', 'Masterstroke', '!!'),
+  great('Starker Zug', 'Strong move', '!'),
+  best('Bester Zug', 'Top move', ''),
+  excellent('Sehr guter Zug', 'Very good move', ''),
+  good('Guter Zug', 'Solid move', ''),
+  book('Theoriezug', 'Theory move', ''),
   inaccuracy('Ungenauigkeit', 'Inaccuracy', '?!'),
   mistake('Fehler', 'Mistake', '?'),
-  miss('Verpasste Chance', 'Missed chance', '✗'),
+  miss('Verpasste Chance', 'Missed chance', '(?)'),
   blunder('Grober Fehler', 'Blunder', '??');
 
   const MoveClass(this._de, this._en, this.symbol);
@@ -525,9 +525,9 @@ class GameAnalysis {
     if (cls == MoveClass.book) {
       text = tx('Bekannter Eröffnungszug.', 'Known opening move.');
     } else if (cls == MoveClass.brilliant) {
-      text = tx('Brillant! Ein mutiges Opfer, das sich lohnt.', 'Brilliant! A bold sacrifice that pays off.');
+      text = tx('Glanzzug! Ein mutiges Opfer, das sich lohnt.', 'Masterstroke! A bold sacrifice that pays off.');
     } else if (cls == MoveClass.great) {
-      text = tx('Hervorragend! ${mover.label} bestraft den Fehler der Gegenseite sofort.',
+      text = tx('Starker Zug! ${mover.label} bestraft den Fehler der Gegenseite sofort.',
           'Great! ${mover.label} punishes the opponent\'s mistake right away.');
     }
 

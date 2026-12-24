@@ -53,3 +53,9 @@ key.properties
 
 # Online-Zugang (Server-Adresse und Schlüssel) – nie hochladen
 online.json
+
+# Impressum-Daten (Anschrift, E-Mail) – bleiben nur auf dem PC
+impressum.json
+
+# Fertige Web-Fassungen zum Hochladen bei Cloudflare
+/web_*/

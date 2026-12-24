@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
+import 'baked_paint.dart';
 
 /// Gezeichnete Krone im Goldverlauf (keine Bilddatei nötig).
 class CrownMark extends StatelessWidget {
@@ -59,19 +60,28 @@ class ChessboardPattern extends StatelessWidget {
   final double opacity;
 
   @override
-  Widget build(BuildContext context) {
-    return ShaderMask(
-      shaderCallback: (rect) => const RadialGradient(
-        center: Alignment(0.6, -0.2),
-        radius: 0.9,
-        colors: [Colors.white, Colors.transparent],
-      ).createShader(rect),
-      blendMode: BlendMode.dstIn,
-      child: CustomPaint(
-        painter: _BoardPainter(squares, opacity),
-        size: Size.infinite,
-      ),
+  Widget build(BuildContext context) => BakedPaint(
+        cacheKey: ('board', squares, opacity, AppColors.palette.name),
+        paint: (canvas, size) => paintBoard(canvas, size, squares, opacity),
+      );
+
+  /// Muster samt weichem Ausblenden zum Rand (einmalig fürs fertige Bild).
+  static void paintBoard(Canvas canvas, Size size, int squares, double opacity) {
+    final rect = Offset.zero & size;
+    canvas.saveLayer(rect, Paint());
+    canvas.clipRect(rect);
+    _BoardPainter(squares, opacity).paint(canvas, size);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = const RadialGradient(
+          center: Alignment(0.6, -0.2),
+          radius: 0.9,
+          colors: [Colors.white, Colors.transparent],
+        ).createShader(rect),
     );
+    canvas.restore();
   }
 }
 
@@ -116,7 +126,12 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(title.toUpperCase(), style: AppText.overline()),
+        // Lange Titel auf kleinen Handys umbrechen statt überlaufen.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+              maxWidth: (MediaQuery.sizeOf(context).width - 90).clamp(120, 600)),
+          child: Text(title.toUpperCase(), style: AppText.overline()),
+        ),
         const SizedBox(width: 12),
         Expanded(
           child: Container(

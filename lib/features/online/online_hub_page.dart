@@ -253,7 +253,7 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
                       title: tx('Rätsel-Rangliste', 'Puzzle ranking'),
                       subtitle: tx(
                         'Rätsel-Wertung und Zeit-Challenge im Vergleich',
-                        'Puzzle rating and puzzle rush compared',
+                        'Puzzle rating and time challenge compared',
                       ),
                       icon: Icons.extension_outlined,
                       onTap: () => _open(const PuzzleRankingPage()),

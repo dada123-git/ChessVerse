@@ -132,12 +132,11 @@ class RoyalBanner extends StatelessWidget {
                     bottom: -h * 0.12,
                     height: h * 1.12,
                     width: h * 1.12,
-                    child: Opacity(
-                      opacity: 0.16,
-                      child: ColorFiltered(
-                        colorFilter: ColorFilter.mode(look.accent, BlendMode.srcIn),
-                        child: Image.asset('assets/pieces/w$piece.png', fit: BoxFit.contain),
-                      ),
+                    child: Image.asset(
+                      'assets/pieces/w$piece.png',
+                      fit: BoxFit.contain,
+                      color: look.accent.withValues(alpha: 0.16),
+                      colorBlendMode: BlendMode.srcIn,
                     ),
                   ),
                 Positioned.fill(

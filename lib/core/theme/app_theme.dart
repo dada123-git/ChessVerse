@@ -65,7 +65,9 @@ class AppTheme {
         bodyColor: p.text,
         displayColor: p.text,
       ),
-      splashFactory: InkSparkle.splashFactory,
+      // InkRipple statt InkSparkle: Sparkle braucht im Browser ein eigenes
+      // Grafikprogramm und stockt auf schwachen Handys beim Antippen.
+      splashFactory: InkRipple.splashFactory,
       dialogTheme: DialogThemeData(backgroundColor: p.surface),
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,

@@ -9,6 +9,7 @@ import 'package:chessverse/core/theme/app_colors.dart';
 import 'package:chessverse/core/theme/app_theme.dart';
 import 'package:chessverse/features/analysis/analysis_service.dart';
 import 'package:chessverse/features/board/game_page.dart';
+import 'package:chessverse/features/board/game_show.dart';
 import 'package:chessverse/features/career/career_content.dart';
 import 'package:chessverse/features/career/career_page.dart';
 import 'package:chessverse/features/career/career_service.dart';
@@ -249,6 +250,10 @@ void main() {
         computerLevel: EngineLevel.all[0],
         event: GameEvent(title: 'Stadtmeisterschaft', opponent: 'Paul Brenner', onFinished: (_, _) {}),
       )));
+      await t.pump();
+      // Spielanfang (Tor mit den Namen) antippen = überspringen.
+      expect(find.byType(GameIntro), findsOneWidget);
+      await t.tap(find.byType(GameIntro), warnIfMissed: false);
       await t.pump();
       expect(find.text('Stadtmeisterschaft'), findsOneWidget);
       expect(find.text('Paul Brenner'), findsOneWidget);

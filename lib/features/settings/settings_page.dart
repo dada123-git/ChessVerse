@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../coach/coach_service.dart';
 import '../coach/coach_voice.dart';
+import '../legal/legal_page.dart';
 import '../coach/coaches.dart';
 
 import '../../core/widgets/brand_mark.dart';
@@ -259,6 +260,20 @@ class SettingsPage extends StatelessWidget {
                         '${AppInfo.name} · ${AppInfo.version}\n'
                         '${tx(AppInfo.copyright, AppInfo.copyrightEn)}',
                         style: TextStyle(color: AppColors.textMuted)),
+                  ),
+                  ListTile(
+                    key: const Key('open_legal'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tx('Impressum & Datenschutz', 'Imprint & privacy'),
+                        style: TextStyle(
+                            color: AppColors.text,
+                            fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                        tx('Wer hinter der App steht und was mit deinen Daten passiert',
+                            'Who is behind the app and what happens to your data'),
+                        style: TextStyle(color: AppColors.textMuted)),
+                    trailing: Icon(Icons.chevron_right, color: AppColors.gold),
+                    onTap: () => openLegalPage(context),
                   ),
                   ListTile(
                     key: const Key('open_licenses'),

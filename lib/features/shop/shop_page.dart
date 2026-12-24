@@ -5,11 +5,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/feature_tile.dart';
+import '../../core/widgets/gold_button.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_alert.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../board/chess_board.dart';
+import '../board/chess_position.dart';
 import '../settings/board_themes.dart';
+import '../premium/premium_page.dart';
+import '../premium/premium_widgets.dart';
 import 'shop_service.dart';
 
 class ShopPage extends StatelessWidget {
@@ -38,8 +44,8 @@ class ShopPage extends StatelessWidget {
                 overline: tx('ChessRegent Shop', 'ChessRegent shop'),
                 title: tx('Fair und ohne Pay-to-win', 'Fair, no pay-to-win'),
                 subtitle: tx(
-                  'Alles zum Spielen und Lernen bleibt gratis. Hier gibt es nur Optik, Premium-Extras und die Möglichkeit, ChessRegent zu unterstützen.',
-                  'Everything for playing and learning stays free. Here you only find looks, premium extras and a way to support ChessRegent.',
+                  'Alles, was heute gratis ist, bleibt gratis. Hier gibt es Designs, Premium-Extras und die Möglichkeit, ChessRegent zu unterstützen.',
+                  'Everything that is free today stays free. Here you find designs, premium extras and a way to support ChessRegent.',
                 ),
               ),
               const SizedBox(height: 16),
@@ -68,6 +74,26 @@ class ShopPage extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
               SectionHeader(tx('Premium', 'Premium')),
+              const SizedBox(height: 10),
+              if (shop.trialAvailable) ...[
+                GoldButton(
+                  key: const Key('trial_start'),
+                  icon: Icons.workspace_premium,
+                  label: tx('7 Tage gratis testen', 'Try free for 7 days'),
+                  onPressed: () => startTrialWithConfirm(context),
+                ),
+                const SizedBox(height: 12),
+              ],
+              FeatureTile(
+                key: const Key('shop_premium_overview'),
+                title: tx('Das alles steckt in Premium', 'Everything in premium'),
+                subtitle: tx('Spiegelgegner, Statistik Plus, Brett-Werkstatt …', 'Mirror opponent, Stats Plus, board workshop …'),
+                icon: Icons.auto_awesome,
+                tall: true,
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const PremiumPage())),
+              ),
+              const SizedBox(height: 12),
               ...section(ProductKind.subscription),
               SectionHeader(tx('Designpakete', 'Design packs')),
               ...section(ProductKind.pack),
@@ -162,6 +188,9 @@ class _ProductCard extends StatelessWidget {
     final boards = BoardTheme.all
         .where((t) => t.product != null && product.grants.contains(t.product))
         .toList();
+    final sets = PieceSet.all
+        .where((p) => p.product != null && product.grants.contains(p.product))
+        .toList();
     return LuxuryCard(
       key: Key('product_${product.id}'),
       child: Column(
@@ -191,10 +220,19 @@ class _ProductCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(product.text, style: TextStyle(color: AppColors.textMuted)),
+          if (product.kind == ProductKind.pack && sets.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [for (final p in sets) _MiniPieces(set: p)],
+            ),
+          ],
           if (product.kind == ProductKind.pack && boards.isNotEmpty) ...[
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [for (final b in boards) _MiniBoard(theme: b)],
             ),
           ],
@@ -265,28 +303,47 @@ class _MiniBoard extends StatelessWidget {
             child: SizedBox(
               width: 56,
               height: 56,
-              child: Column(
-                children: [
-                  for (var r = 0; r < 4; r++)
-                    Expanded(
-                      child: Row(
-                        children: [
-                          for (var c = 0; c < 4; c++)
-                            Expanded(
-                              child: ColoredBox(
-                                color: (r + c).isEven ? theme.light : theme.dark,
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+              child: BoardSurface(theme, squares: 4, small: true),
             ),
           ),
           const SizedBox(height: 4),
           Text(tx(theme.nameDe, theme.nameEn),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+        ],
+      );
+}
+
+/// König, Dame und Springer eines Figurensatzes mit Namen.
+class _MiniPieces extends StatelessWidget {
+  const _MiniPieces({required this.set});
+  final PieceSet set;
+
+  static const _samples = [
+    Piece(PieceType.king, PieceColor.white),
+    Piece(PieceType.queen, PieceColor.black),
+    Piece(PieceType.knight, PieceColor.white),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, p) in _samples.indexed)
+                  ColoredBox(
+                    color: i.isEven
+                        ? BoardTheme.royal.light
+                        : BoardTheme.royal.dark,
+                    child: PieceView(p, size: 40, pieceSet: set),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(tx(set.name, set.nameEn ?? set.name),
               style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
         ],
       );

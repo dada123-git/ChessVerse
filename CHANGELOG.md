@@ -4,6 +4,109 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.0.0 – 24.12.2026
+
+Premium bekommt Inhalt. Alles bisher Kostenlose bleibt kostenlos, nichts davon bringt Elo oder Vorteile in Partien.
+
+- 7 Tage Premium gratis testen: einmalig, endet von selbst, kein Abo, nichts wird abgebucht.
+- Premium-Übersicht (Profil und Shop) mit allen Extras, dazu Erklärseiten für alle ohne Premium.
+- Spiegelgegner: Der Computer spielt die eigenen Eröffnungen aus dem Partieverlauf und ungefähr mit der eigenen Genauigkeit (geschätzt). Auch als „früheres Ich“ aus Partien, die älter als 60 Tage sind. Ohne Elo.
+- Statistik Plus: Punkte nach Eröffnung, Farbe, Monat, Tageszeit, Wochentag, Genauigkeit je Phase, verspielte und gerettete Partien, kurze Hinweise erst ab genug Partien. Bis zu 25 Partien am Stück analysieren.
+- Partie-Sammlungen: Lieblingspartien, Ordner, Notizen, Suche, PGN-Export. Gemerkte Partien werden nie automatisch gelöscht.
+- Schach-Rückblick als Bildkarte zum Teilen: Jahr für alle gratis, Monate mit Premium.
+- Brett-Werkstatt: eigene Brettfarben mit Prüfung, ob die Felder gut zu unterscheiden sind.
+- Klangpakete Kristall, Samt, Palast, Arcade (selbst erzeugt, CC0). Probehören geht immer.
+- 6 neue Figurensätze (Porzellan, Skizze, Buntglas, Weltraum, Zuckerbäcker, Roboter) und 6 neue Bretter (Fliesen, Schiefertafel, Roter Samt, Galaxie, Zuckerguss, Platine), Pakete „Kunstkammer“ und „Weltraum & Naschwerk“ (je 1,99 €, Preisvorschlag, Testmodus).
+
+Animationen:
+
+- Figuren können laufen: Personalisierung > Animationen > Figuren-Bewegung „Laufen“. Der Springer geht sein L Feld für Feld. Standard bleibt „Gleiten“.
+- Spielanfang: Ein Tor mit den Namen öffnet sich über dem Brett.
+- Spielende: Der König der Verliererseite kippt um, danach Siegerehrung mit Podest und Krone. Abschaltbar, Antippen überspringt.
+
+Coach:
+
+- Der Coach erkennt 31 Eröffnungen aus der Schachbibliothek, auch bei vertauschter Zugreihenfolge, und erklärt einmal je Partie ihre Idee („Wir sind jetzt in der Eröffnung ‚Italienische Partie‘. Die Idee: …“), sowohl nach deinem Zug als auch nach seinem eigenen.
+- Für Einsteiger (Coach-Stärke bis 500 Elo) erklärt er beim ersten Zug jeder Figurenart, wie sie zieht (Springer im L, Läufer schräg usw.).
+- Die Schlussworte nennen jetzt die wichtigste Lehre der Partie, also die häufigste Schwäche, mit einem konkreten Tipp.
+
+Behoben:
+
+- Datensicherung und Konto-Spielstand enthalten jetzt auch Karteikarten und Königsbriefe (fehlten bisher).
+- Lange Überschriften laufen auf kleinen Handys mit großer Schrift nicht mehr über den Rand.
+
+## Beta 0.99.0 – 24.12.2026
+
+Neue Premium-Designs: 10 Figurensätze und 10 Bretter.
+
+- Figuren: Regent, Art déco, Siegel, Ritterhof, Kristall, Edelholz, Atelier, Neon, Pixel, Katzenhof. Alle eigens für ChessRegent gezeichnet (assets/pieces/LICENSE_CHESSREGENT.txt).
+- Bretter mit Bild: Nussbaum, Carrara, Pergament, Jade, Roségold, Sternennacht, Nordlicht, Gletscher, Neonstadt, Lava. Ein fertiges Bild je Brett; bei hohem Kontrast bleiben klare Farben.
+- Shop: Designpakete „Königshof“, „Natur & Edelstein“, „Spaß & Neon“ (je 1,99 €, Testmodus), alle in Premium enthalten. „Alle Designpakete“ heißt jetzt „Doppelpaket Gala + Juwelen“.
+- Personalisierung: Das Vorschau-Brett bleibt beim Blättern oben stehen.
+- Bisher kostenlose Figuren und Bretter bleiben kostenlos. Nur Optik, kein Spielvorteil.
+
+## Beta 0.98.0 – 23.12.2026
+
+Flüssiger auf Handys, ohne sichtbare Änderung am Design.
+
+- Hintergrund und Schachbrett-Muster werden einmal gezeichnet und dann als fertiges Bild gezeigt (lib/core/widgets/baked_paint.dart), statt bei jedem Scroll-Schritt neu.
+- Web: Es wird direkt auf den Bildschirm gezeichnet, ein Kopierschritt je Bild entfällt (web/flutter_bootstrap.js).
+- Schwache Handys: Bleibt die App unter 25 Bildern pro Sekunde, senkt sie die Auflösung in höchstens zwei Schritten (lib/core/performance). Gilt 7 Tage auf dem Gerät, dann wird neu gemessen. Schnelle Geräte bleiben unverändert scharf.
+- Lernen, Karriere, Profil, Shop und Spielen werden erst beim ersten Öffnen aufgebaut.
+- Tipp-Effekt: ruhige Welle statt Glitzer (Glitzer stockte beim ersten Antippen).
+- Emojis und Sonderzeichen kommen aus der App selbst (web/fonts, Noto, OFL) statt von Google. Der Google-Abschnitt in der Datenschutzerklärung entfällt. Chinesische, japanische und koreanische Schrift ist nicht enthalten.
+
+Coach: Ermutigung und mehr Tipps.
+
+- Coach lobt überraschend starke Züge, Serien guter Züge, Zurückkämpfen und sofortiges Fangen nach einem Fehler.
+- Nach Fehlern Mutmacher statt nur Kritik, nach zwei Fehlern in Folge die 3-Fragen-Routine (Schach? Schlagen? Drohungen?).
+- Zu jedem Zug ein passender „Merke“-Satz, dazu 10 allgemeine Schachweisheiten.
+- Schlussworte mit Partie-Bilanz und Ermutigung für die nächste Partie.
+
+## Beta 0.97.0 – 23.12.2026
+
+Rechtliches aufgeräumt.
+
+- Neu: Seite „Impressum & Datenschutz“ (Einstellungen > Über die App, Startseite unten, Startbildschirm, Konto erstellen). Anschrift und Kontakt-E-Mail kommen aus der Datei impressum.json (nicht in Git, nicht im Code).
+- Zug-Bewertung mit eigenem Stil: Glanzzug (!!), Starker Zug (!), Bester Zug, Sehr guter Zug, Guter Zug, Theoriezug, Ungenauigkeit (?!), Fehler (?), Verpasste Chance ((?)), Grober Fehler (??). Neue Farben aus „Royal Luxury“ (Amethyst, Roségold, Gold, Jade …), keine Sondersymbole mehr.
+- Englisch: „Puzzle rush“ heißt jetzt „Time challenge“.
+- Texte ohne Hinweis auf andere Schach-Seiten beim Figuren-Drehen.
+
+## Beta 0.96.0 – 23.12.2026
+
+Online: Gegner sind jetzt immer da.
+
+- Findet die Schnellsuche (oder eine offene Herausforderung) nach einigen Sekunden keinen Menschen, springt ein anderer Spieler mit ähnlicher Elo ein (640 Bot-Konten mit eigenem Namen, Land, Symbol, teils Profiltext und Lieblingseröffnung).
+- Bots spielen wie Menschen: unterschiedlich lange Bedenkzeit (Eröffnung schnell, manchmal lange überlegen, in Zeitnot hektisch), Fehler passend zu ihrer Elo, spielen gern ihre Lieblingseröffnung, geben aussichtslose Partien auf, antworten auf Remis-Angebote, nehmen meist eine Revanche an und schreiben manchmal „Viel Glück!“ oder „Gut gespielt!“.
+- Bot-Partien zählen für die Online-Elo wie normale Partien (Entscheidung 20.12.).
+- Ein Bot verliert nicht auf Zeit, nur weil die App kurz zu war. Läuft die eigene Zeit ab, gewinnt der Bot.
+- Nur Besitzer: Profil → Konto → „Online-Gegner (Bots)“: an/aus, Wartezeit (3–60 s), zählt für Elo.
+- Server: supabase/023_bots.sql (einmal ausführen). Ganz entfernen: supabase/bots_entfernen.sql.
+
+## Beta 0.95.0 – 21.12.2026
+
+Neue Wahl für zwei Spieler am Tisch: Figuren drehen, Brett bleibt liegen.
+
+- Neu: „Figuren drehen (Brett bleibt)“. Das Brett bleibt fest liegen (Weiß unten), aber ist die obere Seite am Zug, stehen ALLE Figuren auf dem Kopf. Danach wieder alle normal.
+- Wählbar bei „Neue Partie“ (zu zweit) und im Partie-Menü, neben „Brett automatisch drehen“ und „Tischmodus“ (ganzes Brett dreht sich). Es ist immer nur eine der drei Arten an.
+
+## Beta 0.94.0 – 20.12.2026
+
+Tischmodus richtig: das ganze Brett dreht sich.
+
+- Tischmodus (zu zweit, Handy liegt zwischen euch): Nach jedem Zug dreht sich das GANZE Brett um 180° zu der Person, die am Zug ist. Alle Figuren beider Farben und die Koordinaten stehen dann für sie richtig herum.
+- Sanfter Übergang wie beim automatischen Drehen (Zug kurz zeigen, ausblenden, drehen, einblenden).
+- Die obere Leiste (Name/Uhr) steht im Tischmodus für die Person gegenüber richtig herum.
+- Knopf „Drehen“ schaltet im Tischmodus nur die 180°-Drehung um.
+
+## Beta 0.93.0 – 20.12.2026
+
+Erste Testversion für Freunde (Web-Link).
+
+- Neu: „Rückmeldung geben“ auf der Startseite und im Profil. Art wählen (Fehler, Idee, Gefällt mir, Sonstiges), Text, freiwillig 1–5 Sterne. Geht auch als Gast ohne Konto.
+- Rückmeldungen landen in Supabase (Tabelle feedback, SQL 022_feedback.sql). Niemand kann sie über die App lesen, nur im Supabase-Dashboard.
+- Ohne Verbindung wird der Text in die Zwischenablage kopiert.
+
 ## Alpha 0.92.0 – 20.12.2026
 
 Neuer Name ChessRegent und eindeutige Computer-Stufen.

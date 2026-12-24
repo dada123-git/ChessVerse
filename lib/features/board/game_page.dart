@@ -24,9 +24,11 @@ import '../sound/sound_service.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../storage/pgn.dart';
+import '../premium/mirror.dart';
 import 'chess_board.dart';
 import 'chess_clock.dart';
 import 'chess_position.dart';
+import 'game_show.dart';
 import '../achievements/royal_achievement_widgets.dart';
 import '../rating/rating_widgets.dart';
 import 'board_layout.dart';
@@ -49,11 +51,16 @@ class GamePage extends StatefulWidget {
     this.blackName,
     this.autoRotate = false,
     this.tableMode = false,
+    this.pieceFlip = false,
     this.allowUndo = true,
     this.rated = true,
     this.coach,
     this.coachElo,
+    this.mirror,
   });
+
+  /// Spiegelgegner: Der Computer spielt deine eigenen Eröffnungen.
+  final MirrorAge? mirror;
 
   /// Gegner ist ein Trainer (kommentiert die Partie).
   final Persona? coach;
@@ -86,10 +93,12 @@ class GamePage extends StatefulWidget {
       blackName: s.blackName,
       autoRotate: s.autoRotate,
       tableMode: s.tableMode,
+      pieceFlip: s.pieceFlip,
       allowUndo: s.allowUndo,
       rated: s.rated,
       coach: Persona.values.where((p) => p.name == s.coach).firstOrNull,
       coachElo: s.coachElo,
+      mirror: MirrorAge.values.where((m) => m.name == s.mirror).firstOrNull,
     );
   }
 
@@ -124,8 +133,12 @@ class GamePage extends StatefulWidget {
   final bool autoRotate;
 
   /// Tischmodus: Handy liegt zwischen zwei gegenüber sitzenden Spielern.
-  /// Nur die Figuren der oberen Seite werden um 180° gedreht.
+  /// Das ganze Brett dreht sich um 180° zur Seite am Zug.
   final bool tableMode;
+
+  /// Figuren drehen: Brett bleibt fest, alle Figuren
+  /// stehen auf dem Kopf, wenn die obere Seite am Zug ist.
+  final bool pieceFlip;
 
   /// Zurücknehmen erlaubt (gegen den Computer immer).
   final bool allowUndo;
@@ -173,13 +186,25 @@ class _GamePageState extends State<GamePage> {
   SavedGame? _resumeOnce;
   AppData get _data => AppData.instance;
   late bool _flipped = widget.humanColor == PieceColor.black;
-  late bool _autoRotate = widget.autoRotate && !widget.tableMode;
+  late bool _autoRotate =
+      widget.autoRotate && !widget.tableMode && !widget.pieceFlip;
   late bool _tableMode = widget.tableMode;
+  late bool _pieceFlip = widget.pieceFlip && !widget.tableMode;
 
-  /// Tischmodus: Farbe, deren Figuren auf dem Kopf stehen (die obere Seite).
-  PieceColor? get _turnedColor => _vsComputer || !_tableMode
-      ? null
-      : (_flipped ? PieceColor.white : PieceColor.black);
+  /// Figuren drehen: Gerade stehen alle Figuren auf dem Kopf, weil die
+  /// obere Seite am Zug ist (Brett bleibt, wie es ist).
+  bool get _piecesTurned => !_vsComputer && _pieceFlip && _tableTarget;
+
+  /// Tischmodus: Das ganze Brett ist gerade um 180° gedreht, weil die
+  /// Person auf der gegenüberliegenden Seite am Zug ist.
+  bool _tableTurned = false;
+
+  /// Tischmodus: Soll das Brett für die Seite am Zug gedreht sein?
+  bool get _tableTarget =>
+      _position.sideToMove == (_flipped ? PieceColor.white : PieceColor.black);
+
+  /// Tischmodus aktiv (nur lokal zu zweit).
+  bool get _tableOn => !_vsComputer && _tableMode;
 
   /// Gegen den Computer: Zug zurückgenommen = Partie ungewertet.
   bool _usedUndo = false;
@@ -207,6 +232,20 @@ class _GamePageState extends State<GamePage> {
 
   /// Automatische Drehung: Die Seite am Zug sitzt unten.
   void _applyAutoRotate({bool animated = false}) {
+    if (!_tableOn) _tableTurned = false;
+    if (_tableOn) {
+      // Tischmodus: ganzes Brett um 180° zur Person am Zug drehen.
+      final t = _tableTarget;
+      if (t == _tableTurned) {
+        _turning = false;
+      } else if (animated) {
+        _turning = true;
+      } else {
+        _turning = false;
+        _tableTurned = t;
+      }
+      return;
+    }
     if (_vsComputer || !_autoRotate) return;
     final target = _position.sideToMove == PieceColor.black;
     if (target == _flipped) {
@@ -229,7 +268,9 @@ class _GamePageState extends State<GamePage> {
     if (!_turning || !mounted) return;
     setState(() {
       _turning = false;
-      if (!_vsComputer && _autoRotate) {
+      if (_tableOn) {
+        _tableTurned = _tableTarget;
+      } else if (!_vsComputer && _autoRotate) {
         _flipped = _position.sideToMove == PieceColor.black;
       }
     });
@@ -249,6 +290,46 @@ class _GamePageState extends State<GamePage> {
   bool get _paused => _clock?.isPaused ?? false;
   bool get _canInteract =>
       _game.outcome == null && !_thinking && !_computerToMove && !_paused;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introChecked) return;
+    _introChecked = true;
+    _intro = _game.moves.isEmpty && GameShow.enabled(context);
+  }
+
+  bool _introChecked = false;
+
+  /// Tor zum Spielanfang liegt gerade über dem Brett.
+  bool _intro = false;
+
+  /// Laufende Figuren in Zeitnot nur kurz gleiten lassen.
+  bool get _hurry =>
+      (_clock?.isLow(PieceColor.white) ?? false) ||
+      (_clock?.isLow(PieceColor.black) ?? false);
+
+  /// Feld des Königs, der am Ende umkippt (nicht beim Räuberschach).
+  int? get _fallenKing {
+    final winner = _game.outcome?.winner;
+    return winner == null || widget.antichess
+        ? null
+        : _position.kingSquare(winner.opposite);
+  }
+
+  /// Liegt der gekippte König auf dem Bildschirm in der unteren Hälfte?
+  bool get _fallenKingLow {
+    final k = _fallenKing;
+    return k != null && (rankOf(k) < 4) != (_flipped != _tableTurned);
+  }
+
+  /// Sanfte Drehung: so lange den Zug zeigen, bis die Figur angekommen ist.
+  int get _turnHoldMs {
+    final m = _game.lastMove?.move;
+    if (m == null || !ChessBoard.walks(context)) return 350;
+    return max(350,
+        ChessBoard.travelTime(context, m, hurry: _hurry).inMilliseconds + 50);
+  }
 
   @override
   void initState() {
@@ -338,11 +419,13 @@ class _GamePageState extends State<GamePage> {
     blackName: _vsComputer ? null : _blackName,
     autoRotate: !_vsComputer && _autoRotate,
     tableMode: !_vsComputer && _tableMode,
+    pieceFlip: !_vsComputer && _pieceFlip,
     allowUndo: _vsComputer || widget.allowUndo,
     rated: !(_vsComputer && _usedUndo),
     coach: widget.coach?.name,
     coachElo: widget.coachElo,
     variant: widget.antichess ? 'antichess' : null,
+    mirror: widget.mirror?.name,
   );
 
   List<String> get _uciMoves => [for (final m in _game.moves) m.move.uci];
@@ -358,6 +441,8 @@ class _GamePageState extends State<GamePage> {
       final level = widget.computerLevel;
       final computer = level == null
           ? null
+          : widget.mirror != null
+          ? tx('Spiegelgegner', 'Mirror opponent')
           : widget.event != null
           ? '${widget.event!.opponent} (${tx('Computer, Stufe', 'computer, level')} ${level.number})'
           : tx(
@@ -799,8 +884,26 @@ class _GamePageState extends State<GamePage> {
       if (budget > left ~/ 3) budget = left ~/ 3;
     }
     final minDelay = clock == null ? 500 : min(300, (budget ?? 300) ~/ 2);
+    // Spiegelgegner: erst schauen, was du hier selbst gespielt hast.
+    final mirror = await _mirror;
+    if (cancelled()) return;
+    final mirrorMove = mirror?.pick(_position);
+    // Spielanfang: erst zieht das Tor auf (vor dem ersten Zug läuft keine
+    // Uhr). Ohne Uhr: die eigene Figur zu Ende laufen lassen.
+    if (_game.moves.isEmpty) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (cancelled()) return;
+    }
+    final own = _game.lastMove?.move;
+    final showMs = _intro
+        ? GameShow.intro.inMilliseconds + 100
+        : clock == null && own != null && ChessBoard.walks(context)
+            ? ChessBoard.travelTime(context, own).inMilliseconds + 100
+            : 0;
     final results = await Future.wait([
-      _engine.findMove(
+      if (mirrorMove != null)
+        Future.value(EngineResult(mirrorMove, 0, 0, 0))
+      else _engine.findMove(
         _position,
         widget.computerLevel!,
         history: _game.positions,
@@ -808,7 +911,7 @@ class _GamePageState extends State<GamePage> {
         maxTimeMs: budget,
       ),
       // Kurze Mindest-Bedenkzeit, damit der Zug nicht „aus dem Nichts“ kommt.
-      Future<void>.delayed(Duration(milliseconds: minDelay)),
+      Future<void>.delayed(Duration(milliseconds: max(minDelay, showMs))),
     ]);
     if (cancelled()) return;
     final result = results.first as EngineResult?;
@@ -824,6 +927,10 @@ class _GamePageState extends State<GamePage> {
     });
     _afterMove();
   }
+
+  /// Spiegelgegner, einmal je Partie aus dem Verlauf gelernt.
+  late final Future<MirrorProfile>? _mirror =
+      widget.mirror == null ? null : MirrorProfile.build(age: widget.mirror!);
 
   void _cancelComputer() {
     _searchId++;
@@ -883,6 +990,29 @@ class _GamePageState extends State<GamePage> {
     );
   }
 
+  /// Name einer Seite für Spielanfang und Siegerehrung.
+  String _introName(PieceColor c) => !_vsComputer
+      ? (c == PieceColor.white ? _whiteName : _blackName) ?? c.label
+      : c == widget.humanColor
+      ? _data.profile.displayName
+      : widget.event?.opponent ?? widget.coach?.label ?? 'Computer';
+
+  /// Siegerehrung für das Ergebnis-Fenster.
+  Widget _ceremony(GameOutcome outcome) {
+    final winner = outcome.winner;
+    final lost = _vsComputer && winner != null && winner != widget.humanColor;
+    return VictoryCeremony(
+      key: const Key('victory_ceremony'),
+      kind: winner == null
+          ? CeremonyKind.draw
+          : lost
+          ? CeremonyKind.loss
+          : CeremonyKind.win,
+      color: lost ? widget.humanColor : winner ?? PieceColor.white,
+      name: winner == null ? null : _introName(winner),
+    );
+  }
+
   void _showGameOver(GameOutcome outcome, [GameRecord? record]) {
     final entry = record == null
         ? null
@@ -896,14 +1026,7 @@ class _GamePageState extends State<GamePage> {
             ? tx('Du gewinnst!', 'You win!')
             : tx('Der Computer gewinnt', 'The computer wins'),
         subtitle: outcome.reason.label,
-        icon: outcome.winner == null
-            ? Icons.handshake_outlined
-            : (!_vsComputer || outcome.winner == widget.humanColor)
-            ? Icons.emoji_events
-            : Icons.flag_outlined,
-        highlight:
-            outcome.winner != null &&
-            (!_vsComputer || outcome.winner == widget.humanColor),
+        header: _ceremony(outcome),
         children: [
           Text(
             outcome.result,
@@ -1144,12 +1267,16 @@ class _GamePageState extends State<GamePage> {
                     setSheet(() {});
                     setState(() {
                       _autoRotate = v;
-                      if (v) _tableMode = false;
+                      if (v) {
+                        _tableMode = false;
+                        _pieceFlip = false;
+                      }
                       _applyAutoRotate();
                     });
                     SettingsService.instance.update((x) => x.copyWith(
                         localAutoRotate: v,
-                        localTableMode: v ? false : null));
+                        localTableMode: v ? false : null,
+                        localPieceFlip: v ? false : null));
                     _persist();
                   },
                 ),
@@ -1160,8 +1287,8 @@ class _GamePageState extends State<GamePage> {
                       color: AppColors.gold),
                   title: Text(tx('Tischmodus', 'Table mode')),
                   subtitle: Text(tx(
-                      'Handy liegt zwischen euch: Die Figuren der oberen Seite stehen auf dem Kopf.',
-                      'Phone lies between you: the pieces of the top side are upside down.')),
+                      'Handy liegt zwischen euch: Nach jedem Zug dreht sich das ganze Brett zu dem, der dran ist.',
+                      'Phone lies between you: after each move the whole board turns to whoever is to move.')),
                   value: _tableMode,
                   activeThumbColor: AppColors.onGold,
                   activeTrackColor: AppColors.gold,
@@ -1169,11 +1296,44 @@ class _GamePageState extends State<GamePage> {
                     setSheet(() {});
                     setState(() {
                       _tableMode = v;
-                      if (v) _autoRotate = false;
+                      if (v) {
+                        _autoRotate = false;
+                        _pieceFlip = false;
+                      }
+                      _applyAutoRotate();
                     });
                     SettingsService.instance.update((x) => x.copyWith(
                         localTableMode: v,
-                        localAutoRotate: v ? false : null));
+                        localAutoRotate: v ? false : null,
+                        localPieceFlip: v ? false : null));
+                    _persist();
+                  },
+                ),
+              if (!_vsComputer)
+                SwitchListTile(
+                  key: const Key('piece_flip_toggle'),
+                  secondary: Icon(Icons.flip, color: AppColors.gold),
+                  title: Text(tx('Figuren drehen (Brett bleibt)', 'Flip pieces (board stays)')),
+                  subtitle: Text(tx(
+                      'Handy liegt zwischen euch: Alle Figuren drehen sich zu dem, der dran ist.',
+                      'Phone lies between you: all pieces turn to whoever is to move.')),
+                  value: _pieceFlip,
+                  activeThumbColor: AppColors.onGold,
+                  activeTrackColor: AppColors.gold,
+                  onChanged: (v) {
+                    setSheet(() {});
+                    setState(() {
+                      _pieceFlip = v;
+                      if (v) {
+                        _autoRotate = false;
+                        _tableMode = false;
+                      }
+                      _applyAutoRotate();
+                    });
+                    SettingsService.instance.update((x) => x.copyWith(
+                        localPieceFlip: v,
+                        localAutoRotate: v ? false : null,
+                        localTableMode: v ? false : null));
                     _persist();
                   },
                 ),
@@ -1202,6 +1362,7 @@ class _GamePageState extends State<GamePage> {
       _cancelComputer();
       _setupGame();
       _selected = null;
+      _intro = GameShow.enabled(context);
     });
     if (_computerToMove) _startComputer();
   }
@@ -1217,12 +1378,14 @@ class _GamePageState extends State<GamePage> {
       color: color,
       localName: _vsComputer ? null : _localName(color),
       opponentName: widget.event?.opponent ??
-          (widget.coach == null ? null : widget.coach!.label),
+          (widget.coach == null ? widget.mirror?.label : widget.coach!.label),
       isComputer: _vsComputer && color != widget.humanColor,
       isHuman: _vsComputer && color == widget.humanColor,
       level: level,
       levelText: widget.coach != null && widget.coachElo != null
           ? '${widget.coachElo} Elo · ${coachEloFor(widget.coachElo!).label}'
+          : widget.mirror != null
+          ? tx('spielt wie du', 'plays like you')
           : null,
       active: outcome == null && _position.sideToMove == color,
       thinking: _thinking && _position.sideToMove == color,
@@ -1230,6 +1393,15 @@ class _GamePageState extends State<GamePage> {
       clockRunning: _clock?.running == color && !_paused,
       clockLow: _clock?.isLow(color) ?? false,
     );
+
+    // Tischmodus: Die obere Leiste (Name/Uhr) steht für die Person
+    // gegenüber richtig herum.
+    final topStrip = _tableOn
+        ? RotatedBox(
+            key: const Key('table_top_strip'),
+            quarterTurns: 2,
+            child: strip(topColor))
+        : strip(topColor);
 
     final mustCapture = widget.antichess && outcome == null && _position.mustCapture;
     final modeParts = [
@@ -1249,6 +1421,8 @@ class _GamePageState extends State<GamePage> {
               ? widget.event!.title
               : widget.coach != null
               ? widget.coach!.label
+              : widget.mirror != null
+              ? tx('Spiegelgegner', 'Mirror opponent')
               : _vsComputer
               ? tx('Gegen den Computer', 'Against the computer')
               : tx('Lokales Spiel', 'Local game'),
@@ -1286,10 +1460,11 @@ class _GamePageState extends State<GamePage> {
                 AnimatedOpacity(
                   key: const Key('board_turn_fade'),
                   // Drehen: 0,35 s den Zug zeigen, dann ausblenden, drehen, einblenden.
+                  // Laufen die Figuren, wartet das Drehen, bis sie da sind.
                   opacity: _turning ? 0 : 1,
-                  duration: Duration(milliseconds: _turning ? 600 : 250),
+                  duration: Duration(milliseconds: _turning ? _turnHoldMs + 250 : 250),
                   curve: _turning
-                      ? const Interval(0.58, 1, curve: Curves.easeIn)
+                      ? Interval(_turnHoldMs / (_turnHoldMs + 250), 1, curve: Curves.easeIn)
                       : Curves.easeOut,
                   onEnd: _finishTurn,
                   child: ChessBoard(
@@ -1298,8 +1473,11 @@ class _GamePageState extends State<GamePage> {
                   selected: _selected,
                   lastMove: _game.lastMove?.move,
                   moveCount: _game.moves.length,
-                  flipped: _flipped,
-                  turnedColor: _turnedColor,
+                  hurry: _hurry,
+                  fallenKing: _fallenKing,
+                  flipped: _flipped != _tableTurned,
+                  turnAll: _tableTurned || _piecesTurned,
+                  turnLabels: _tableTurned,
                   interactive: _canInteract,
                   hint: _coachHint,
                   marks: {
@@ -1327,15 +1505,29 @@ class _GamePageState extends State<GamePage> {
                 if (_badgeSquare != null && !_turning && _feedback?.quality != null)
                   _MoveBadge(
                     square: _badgeSquare!,
-                    flipped: _flipped,
+                    flipped: _flipped != _tableTurned,
                     boardSize: boardSize,
                     quality: _feedback!.quality!,
+                  ),
+                if (_intro)
+                  Positioned.fill(
+                    child: GameIntro(
+                      key: ValueKey('game_intro_$_gameId'),
+                      top: _introName(topColor),
+                      bottom: _introName(bottomColor),
+                      topColor: topColor,
+                      onDone: () {
+                        if (_intro) setState(() => _intro = false);
+                      },
+                    ),
                   ),
                 if (_endPause != null)
                   Positioned(
                     left: 0,
                     right: 0,
-                    bottom: 8,
+                    // Nicht über den kippenden König legen.
+                    top: _fallenKingLow ? 8 : null,
+                    bottom: _fallenKingLow ? null : 8,
                     child: Center(
                       child: Material(
                         color: AppColors.background.withValues(alpha: 0.88),
@@ -1446,7 +1638,12 @@ class _GamePageState extends State<GamePage> {
               label: tx('Drehen', 'Flip'),
               onTap: () => setState(() {
                 _turning = false;
-                _flipped = !_flipped;
+                if (_tableOn) {
+                  // Tischmodus: nur die 180°-Drehung umschalten.
+                  _tableTurned = !_tableTurned;
+                } else {
+                  _flipped = !_flipped;
+                }
               }),
             ),
             if (!_vsComputer)
@@ -1487,7 +1684,7 @@ class _GamePageState extends State<GamePage> {
               return BoardSideLayout(
                 layout: layout,
                 board: board,
-                topStrip: strip(topColor),
+                topStrip: topStrip,
                 bottomStrip: strip(bottomColor),
                 header: [status, const SizedBox(height: 2), modeText, if (coachPanel != null) coachPanel],
                 moves: _game.moves,
@@ -1498,7 +1695,7 @@ class _GamePageState extends State<GamePage> {
               return BoardPortraitLayout(
                 layout: layout,
                 board: board,
-                topStrip: strip(topColor),
+                topStrip: topStrip,
                 bottomStrip: strip(bottomColor),
                 header: [status, modeText],
                 underBoard: [if (coachPanel != null) coachPanel],
@@ -1774,15 +1971,11 @@ class _RoyalDialog extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.children,
-    this.icon,
-    this.highlight = false,
+    this.header,
   });
 
-  /// Großes Symbol oben (statt der Krone), z. B. Pokal bei Sieg.
-  final IconData? icon;
-
-  /// Gold-Verlauf hinter dem Symbol (Sieg).
-  final bool highlight;
+  /// Bild oben (statt der Krone), z. B. die Siegerehrung.
+  final Widget? header;
   final String title;
   final String subtitle;
   final List<Widget> children;
@@ -1795,15 +1988,13 @@ class _RoyalDialog extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(color: AppColors.gold.withValues(alpha: 0.5)),
       ),
-      child: Padding(
+      // Scrollbar, damit auf kleinen Handys nichts abgeschnitten wird.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon == null)
-              const CrownMark(size: 26)
-            else
-              MedalIcon(icon!, highlight: highlight),
+            header ?? const CrownMark(size: 26),
             const SizedBox(height: 12),
             Text(
               title,

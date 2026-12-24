@@ -3,9 +3,11 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../settings/app_settings.dart' show PieceMotion;
 import '../settings/board_themes.dart';
 import '../settings/settings_service.dart';
 import 'chess_position.dart';
+import 'piece_walk.dart';
 
 /// Interaktives Schachbrett: Figuren antippen oder ziehen.
 ///
@@ -28,11 +30,52 @@ class ChessBoard extends StatefulWidget {
     this.arrows = const [],
     this.marks = const {},
     this.turnedColor,
+    this.turnAll = false,
+    this.turnLabels = false,
+    this.shadow = true,
+    this.hurry = false,
+    this.fallenKing,
   });
+
+  /// Zeitnot: Figuren gleiten kurz, auch wenn „Laufen“ eingestellt ist.
+  final bool hurry;
+
+  /// Partie entschieden: Auf diesem Feld kippt der König um und bleibt liegen.
+  final int? fallenKing;
+
+  /// Wie lange die Figur bei [move] unterwegs ist (0 = keine Animation).
+  /// [board] ist die Stellung vor dem Zug.
+  static Duration travelTime(BuildContext context, ChessMove move,
+      {bool hurry = false}) {
+    final s = SettingsService.instance.value;
+    if (!s.animations) return Duration.zero;
+    if (hurry || !walks(context)) return s.moveDuration;
+    return walkDuration(
+        walkPath(move.from, move.to).length - 1, s.animationSpeed);
+  }
+
+  /// Laufen die Figuren? „Bewegung reduzieren“ am Gerät hat Vorrang.
+  static bool walks(BuildContext context) {
+    final s = SettingsService.instance.value;
+    return s.animations &&
+        s.pieceMotion == PieceMotion.walk &&
+        !MediaQuery.disableAnimationsOf(context);
+  }
+
+  /// Koordinaten (a–h, 1–8) auf dem Kopf (Tischmodus mit ganzem Brett).
+  final bool turnLabels;
+
+  /// ALLE Figuren stehen auf dem Kopf (Tischmodus / Figuren drehen).
+  /// Zusammen mit [flipped] sieht das Brett dann für die Person auf der
+  /// gegenüberliegenden Seite genau richtig herum aus.
+  final bool turnAll;
 
   /// Tischmodus: Figuren dieser Farbe werden um 180° gedreht gezeichnet
   /// (Brett, Koordinaten und Felder bleiben, wie sie sind).
   final PieceColor? turnedColor;
+
+  /// Schatten um das Brett. Aus bei Vorschau-Brettern, die ihn abschneiden.
+  final bool shadow;
 
   /// Pfeile auf dem Brett (z. B. bester Zug in der Analyse).
   final List<BoardArrow> arrows;
@@ -68,21 +111,39 @@ class ChessBoard extends StatefulWidget {
 
 /// Eine Figur, die gerade von [from] nach [to] gleitet.
 class _Slide {
-  const _Slide(this.piece, this.from, this.to);
+  const _Slide(this.piece, this.from, this.to, [this.path]);
   final Piece piece;
   final int from;
   final int to;
+
+  /// Laufen: Felder auf dem Weg. null = direkt gleiten.
+  final List<int>? path;
 }
 
 class _ChessBoardState extends State<ChessBoard>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this)
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) {
-        setState(() => _slides = const []);
+        _endSlides();
       }
     });
+
+  /// Umkippender König (0 = steht, 1 = liegt).
+  late final AnimationController _fall = AnimationController(vsync: this);
+  Curve _fallCurve = Curves.bounceOut;
+
   late List<Piece?> _board;
+
+  /// Laufen: geschlagene Figur (Feld, Figur) bleibt stehen, bis die
+  /// ziehende Figur da ist.
+  (int, Piece)? _victim;
+
+  void _endSlides() => setState(() {
+        _anim.stop();
+        _slides = const [];
+        _victim = null;
+      });
   List<_Slide> _slides = const [];
 
   /// Zuletzt per Ziehen (Drag & Drop) abgelegter Zug: nicht nochmal animieren.
@@ -92,6 +153,7 @@ class _ChessBoardState extends State<ChessBoard>
   void initState() {
     super.initState();
     _board = _snapshot(widget.position);
+    if (widget.fallenKing != null) _fall.value = 1;
   }
 
   static List<Piece?> _snapshot(ChessPosition p) =>
@@ -108,6 +170,7 @@ class _ChessBoardState extends State<ChessBoard>
   @override
   void didUpdateWidget(ChessBoard old) {
     super.didUpdateWidget(old);
+    _updateFall(old);
     // Nur neu bauen (z. B. Uhr tickt), Stellung unverändert: laufende
     // Animation nicht unterbrechen.
     if (old.moveCount == widget.moveCount &&
@@ -128,17 +191,61 @@ class _ChessBoardState extends State<ChessBoard>
       if (_slides.isNotEmpty) {
         _anim.stop();
         _slides = const [];
+        _victim = null;
       }
       return;
     }
+    _victim = null;
     if (dropped != null && dropped.$1 == move.from && dropped.$2 == move.to) {
+      _anim.stop();
+      _slides = const [];
       return; // Spieler hat die Figur selbst hingezogen
     }
-    final slides = _slidesFor(move, before, _board);
+    var slides = _slidesFor(move, before, _board);
     if (slides.isEmpty) return;
+    final walk = !widget.hurry && ChessBoard.walks(context);
+    if (walk) {
+      slides = [
+        for (final s in slides)
+          // before: Der Bauer läuft als Bauer und wird erst am Ziel zur Dame.
+          _Slide(before[s.from] ?? s.piece, s.from, s.to,
+              walkPath(s.from, s.to, before)),
+      ];
+      if (!move.isCastling) {
+        final sq = move.isEnPassant
+            ? squareOf(fileOf(move.to), rankOf(move.from))
+            : move.to;
+        final victim = before[sq];
+        if (victim != null) _victim = (sq, victim);
+      }
+    }
     _slides = slides;
     _anim
-      ..duration = duration
+      ..duration = ChessBoard.travelTime(context, move, hurry: widget.hurry)
+      ..forward(from: 0);
+  }
+
+  /// König umkippen lassen, sobald der letzte Zug angekommen ist.
+  void _updateFall(ChessBoard old) {
+    if (old.fallenKing == widget.fallenKing) return;
+    if (widget.fallenKing == null) {
+      _fall.value = 0;
+      return;
+    }
+    final s = SettingsService.instance.value;
+    if (!s.animations || !s.gameShow || MediaQuery.disableAnimationsOf(context)) {
+      _fall.value = 1;
+      return;
+    }
+    final m = widget.lastMove;
+    final wait = m == null || old.moveCount == widget.moveCount
+        ? 0
+        : ChessBoard.travelTime(context, m, hurry: widget.hurry).inMilliseconds;
+    const fallMs = 650;
+    _fallCurve =
+        Interval(wait / (wait + fallMs), 1, curve: Curves.bounceOut);
+    _fall
+      ..duration = Duration(milliseconds: wait + fallMs)
       ..forward(from: 0);
   }
 
@@ -177,6 +284,7 @@ class _ChessBoardState extends State<ChessBoard>
   @override
   void dispose() {
     _anim.dispose();
+    _fall.dispose();
     super.dispose();
   }
 
@@ -185,9 +293,15 @@ class _ChessBoardState extends State<ChessBoard>
     // Eigene Zeichenebene: Uhr, Kommentare und Anzeigen daneben zeichnen
     // das Brett nicht jedes Mal mit neu.
     return RepaintBoundary(
-      child: ListenableBuilder(
-        listenable: SettingsService.instance,
-        builder: (context, _) => _buildBoard(context),
+      // Antippen kürzt laufende Figuren ab und erreicht trotzdem das Feld.
+      child: Listener(
+        onPointerDown: (_) {
+          if (_slides.any((s) => s.path != null)) _endSlides();
+        },
+        child: ListenableBuilder(
+          listenable: SettingsService.instance,
+          builder: (context, _) => _buildBoard(context),
+        ),
       ),
     );
   }
@@ -212,7 +326,7 @@ class _ChessBoardState extends State<ChessBoard>
         decoration: BoxDecoration(
           gradient: AppColors.goldGradient,
           borderRadius: BorderRadius.circular(10),
-          boxShadow: [
+          boxShadow: !widget.shadow ? null : [
             BoxShadow(
               color: AppColors.softShadow(0.55),
               blurRadius: 28,
@@ -240,6 +354,9 @@ class _ChessBoardState extends State<ChessBoard>
                   final hidden = {for (final sl in _slides) sl.to};
                   return Stack(
                     children: [
+                      // Bretter mit Bild: ein Bild für alle Felder
+                      if (theme.image != null)
+                        Positioned.fill(child: BoardSurface(theme)),
                       Column(
                         children: [
                           for (var row = 0; row < 8; row++)
@@ -266,11 +383,41 @@ class _ChessBoardState extends State<ChessBoard>
                             ),
                         ],
                       ),
+                      // Laufen: geschlagene Figur steht noch, bis sie am Ende
+                      // der Bewegung verschwindet
+                      if (_victim case (final sq, final piece))
+                        Positioned(
+                          left: _offsetOf(sq, size).dx,
+                          top: _offsetOf(sq, size).dy,
+                          width: size,
+                          height: size,
+                          child: IgnorePointer(
+                            child: ScaleTransition(
+                              scale: _victimScale,
+                              child: PieceView(piece,
+                                  size: size,
+                                  pieceSet: pieces,
+                                  turned: widget.turnAll || piece.color == widget.turnedColor),
+                            ),
+                          ),
+                        ),
                       // Gleitende Figur(en) während der Zug-Animation
                       for (final sl in _slides)
                         AnimatedBuilder(
                           animation: _anim,
                           builder: (context, child) {
+                            if (sl.path case final path?) {
+                              final p = walkPose(path, _anim.value);
+                              return Positioned(
+                                left: (flipped ? 7 - p.file : p.file) * size,
+                                top: (flipped ? p.rank : 7 - p.rank) * size -
+                                    p.lift * size,
+                                width: size,
+                                height: size,
+                                child: Transform.rotate(
+                                    angle: p.tilt, child: child),
+                              );
+                            }
                             final t =
                                 Curves.easeOutCubic.transform(_anim.value);
                             final a = _offsetOf(sl.from, size);
@@ -288,7 +435,7 @@ class _ChessBoardState extends State<ChessBoard>
                             child: PieceView(sl.piece,
                                 size: size,
                                 pieceSet: pieces,
-                                turned: sl.piece.color == widget.turnedColor),
+                                turned: widget.turnAll || sl.piece.color == widget.turnedColor),
                           ),
                         ),
                       for (final e in widget.marks.entries)
@@ -352,6 +499,20 @@ class _ChessBoardState extends State<ChessBoard>
   int _squareAt(int row, int col) =>
       flipped ? squareOf(7 - col, row) : squareOf(col, 7 - row);
 
+  late final Animation<double> _victimScale = Tween(begin: 1.0, end: 0.0)
+      .animate(CurvedAnimation(parent: _anim, curve: const Interval(0.75, 1)));
+
+  /// Der gekippte König dreht sich um seine Mitte, damit er im Feld bleibt.
+  Widget _maybeFallen(int sq, Widget view) => sq != widget.fallenKing
+      ? view
+      : AnimatedBuilder(
+          key: const Key('fallen_king'),
+          animation: _fall,
+          builder: (context, child) => Transform.rotate(
+              angle: 1.45 * _fallCurve.transform(_fall.value), child: child),
+          child: view,
+        );
+
   /// Linke obere Ecke eines Feldes auf dem Bildschirm.
   Offset _offsetOf(int sq, double size) {
     final col = flipped ? 7 - fileOf(sq) : fileOf(sq);
@@ -384,8 +545,8 @@ class _ChessBoardState extends State<ChessBoard>
 
     Widget content = Stack(
       children: [
-        // Feldfarbe
-        Positioned.fill(
+        // Feldfarbe (bei Brettern mit Bild liegt das Bild darunter)
+        if (theme.image == null) Positioned.fill(
           child: ColoredBox(
             color: isLight ? theme.light : theme.dark,
           ),
@@ -447,21 +608,25 @@ class _ChessBoardState extends State<ChessBoard>
           Positioned(
             left: 3,
             top: 2,
-            child: Text('${rankOf(sq) + 1}',
-                style: TextStyle(
-                    color: labelColor,
-                    fontSize: size * 0.17,
-                    fontWeight: FontWeight.w700)),
+            child: RotatedBox(
+                quarterTurns: widget.turnLabels ? 2 : 0,
+                child: Text('${rankOf(sq) + 1}',
+                    style: TextStyle(
+                        color: labelColor,
+                        fontSize: size * 0.17,
+                        fontWeight: FontWeight.w700))),
           ),
         if (showCoordinates && row == 7)
           Positioned(
             right: 3,
             bottom: 1,
-            child: Text('abcdefgh'[fileOf(sq)],
-                style: TextStyle(
-                    color: labelColor,
-                    fontSize: size * 0.17,
-                    fontWeight: FontWeight.w700)),
+            child: RotatedBox(
+                quarterTurns: widget.turnLabels ? 2 : 0,
+                child: Text('abcdefgh'[fileOf(sq)],
+                    style: TextStyle(
+                        color: labelColor,
+                        fontSize: size * 0.17,
+                        fontWeight: FontWeight.w700))),
           ),
         // Figur
         if (piece != null)
@@ -478,15 +643,15 @@ class _ChessBoardState extends State<ChessBoard>
                     size: size * 1.15,
                     lifted: true,
                     pieceSet: pieces,
-                    turned: piece.color == widget.turnedColor),
+                    turned: widget.turnAll || piece.color == widget.turnedColor),
               ),
               childWhenDragging: const SizedBox.shrink(),
               child: Opacity(
                 opacity: hidden ? 0 : 1,
-                child: PieceView(piece,
+                child: _maybeFallen(sq, PieceView(piece,
                     size: size,
                     pieceSet: pieces,
-                    turned: piece.color == widget.turnedColor),
+                    turned: widget.turnAll || piece.color == widget.turnedColor)),
               ),
             ),
           ),
@@ -601,7 +766,7 @@ class PieceView extends StatelessWidget {
       PieceType.knight => 'N',
       PieceType.pawn => 'P',
     };
-    return '${set.folder}/$c$t.png';
+    return '${set.folder}/$c$t.${set.ext}';
   }
 
   @override

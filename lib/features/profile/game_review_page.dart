@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../premium/collections_page.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_scaffold.dart';
@@ -199,6 +200,12 @@ class _GameReviewPageState extends State<GameReviewPage> {
                       onPressed: _copyPgn,
                       icon: const Icon(Icons.copy, size: 18),
                       label: Text(tx('PGN kopieren', 'Copy PGN')),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('mark_game'),
+                      onPressed: () => openMarkSheet(context, r),
+                      icon: const Icon(Icons.star_border, size: 18),
+                      label: Text(tx('Merken', 'Keep')),
                     ),
                   ],
                 ),

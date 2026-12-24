@@ -7,6 +7,7 @@ library;
 import 'package:flutter/foundation.dart';
 
 import '../settings/settings_service.dart';
+import 'sound_packs.dart';
 
 enum GameSound {
   move('sounds/move.wav'),
@@ -25,7 +26,7 @@ enum GameSound {
 
 /// Technik zum Abspielen. In Tests: [SilentSoundBackend].
 abstract class SoundBackend {
-  Future<void> play(GameSound sound, double volume);
+  Future<void> play(GameSound sound, double volume, {SoundPack? pack});
   void dispose() {}
 }
 
@@ -37,7 +38,7 @@ class SilentSoundBackend implements SoundBackend {
   final List<GameSound> played = [];
 
   @override
-  Future<void> play(GameSound sound, double volume) async => played.add(sound);
+  Future<void> play(GameSound sound, double volume, {SoundPack? pack}) async => played.add(sound);
 
   @override
   void dispose() {}
@@ -51,12 +52,13 @@ class SoundService {
   final SoundBackend backend;
 
   /// Spielt [sound], wenn Sound in den Einstellungen an ist.
-  Future<void> play(GameSound sound, {bool force = false}) async {
+  /// [pack] nur zum Probehören, sonst gilt das eingestellte Klangpaket.
+  Future<void> play(GameSound sound, {bool force = false, SoundPack? pack}) async {
     final s = SettingsService.instance.value;
     if (!force && !s.sound) return;
     if (s.volume <= 0) return;
     try {
-      await backend.play(sound, s.volume);
+      await backend.play(sound, s.volume, pack: pack);
     } catch (e) {
       // Ein fehlender Sound darf nie das Spiel stören.
       debugPrint('Sound nicht abspielbar: $e');

@@ -1,0 +1,10 @@
+Beta 0.93.0 (Rückmeldung-Knopf) – Dateien nach C:\dev\ChessVerse
+NEU   lib/features/feedback/feedback_page.dart
+NEU   test/feedback_test.dart
+NEU   supabase/022_feedback.sql
+ÄND   lib/features/online/supabase_api.dart
+ÄND   lib/features/home/home_page.dart
+ÄND   lib/features/profile/profile_page.dart
+ÄND   lib/core/app_info.dart
+ÄND   pubspec.yaml
+ÄND   CHANGELOG.md

@@ -1,0 +1,11 @@
+Beta 0.95.0 (Figuren drehen wie chess.com, wählbar) – Dateien nach C:\dev\ChessVerse
+NEU   test/tischmodus_test.dart   (ersetzt test/tischmodus_094_test.dart -> alte Datei löschen)
+ÄND   lib/features/board/game_page.dart
+ÄND   lib/features/board/chess_board.dart
+ÄND   lib/features/play/game_setup_page.dart
+ÄND   lib/features/storage/models.dart
+ÄND   lib/features/settings/app_settings.dart
+ÄND   lib/core/app_info.dart
+ÄND   pubspec.yaml
+ÄND   CHANGELOG.md
+Fertiger Web-Build: C:\dev\ChessVerse\web_0.95 (163 Dateien)

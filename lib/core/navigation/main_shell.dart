@@ -25,6 +25,10 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _index = widget.initialIndex;
 
+  /// Schon einmal geöffnete Bereiche (bleiben danach erhalten).
+  final Set<int> _opened = {};
+  Widget _home = const SizedBox.shrink();
+
   void _select(int i) => setState(() => _index = i);
 
   /// „Jetzt spielen“ öffnet „Neue Partie“.
@@ -34,8 +38,13 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    _opened.add(_index);
+    // Start zeigt aktuelle Zahlen, wenn man zurückkommt.
+    if (_index == 0) {
+      _home = HomePage(onPlayNow: _openLocalGame, onOpenProfile: () => _select(4));
+    }
     final pages = <Widget>[
-      HomePage(onPlayNow: _openLocalGame, onOpenProfile: () => _select(4)),
+      _home,
       const PlayPage(),
       const LearnPage(),
       const CareerPage(),
@@ -44,7 +53,11 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
-      body: IndexedStack(index: _index, children: pages),
+      body: IndexedStack(index: _index, children: [
+        // Bereiche erst aufbauen, wenn man sie das erste Mal öffnet.
+        for (final (i, page) in pages.indexed)
+          _opened.contains(i) ? page : const SizedBox.shrink(),
+      ]),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
           color: AppColors.surfaceLow,

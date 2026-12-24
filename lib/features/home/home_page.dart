@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../legal/legal_page.dart';
 import '../../core/widgets/brand_mark.dart';
 import '../../core/app_info.dart';
 import '../../core/theme/app_colors.dart';
@@ -25,6 +26,7 @@ import '../library/library_page.dart';
 import '../career/career_page.dart';
 import '../competition/competition_page.dart';
 import '../achievements/achievements_page.dart';
+import '../feedback/feedback_page.dart';
 import 'progression_card.dart';
 import 'showcase_widgets.dart';
 import '../rivals/rivals_widgets.dart';
@@ -132,6 +134,8 @@ class HomePage extends StatelessWidget {
                 DailyPuzzleCard(),
                 SizedBox(height: 12),
                 DailyGoalsCard(),
+                SizedBox(height: 12),
+                FeedbackCard(),
               ],
             );
             return ListView(
@@ -193,6 +197,7 @@ class HomePage extends StatelessWidget {
                     style: AppText.overline(color: AppColors.textMuted),
                   ),
                 ),
+                const LegalLinks(),
               ],
             );
           },

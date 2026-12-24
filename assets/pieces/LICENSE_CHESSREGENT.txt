@@ -1,0 +1,14 @@
+ChessRegent – eigene Figuren und Bretter
+========================================
+
+Figurensätze: Regent, Art déco, Siegel, Ritterhof, Kristall, Edelholz,
+              Atelier, Neon, Pixel, Katzenhof, Porzellan, Skizze,
+              Buntglas, Weltraum, Zuckerbäcker, Roboter
+Bretter:      Nussbaum, Carrara, Pergament, Jade, Roségold, Sternennacht,
+              Nordlicht, Gletscher, Neonstadt, Lava, Fliesen,
+              Schiefertafel, Roter Samt, Galaxie, Zuckerguss, Platine
+
+Eigens für ChessRegent gestaltet und per Programm gezeichnet
+(23.12.2026). Keine fremden Bilder oder Vorlagen verwendet.
+
+© 2026 David Erdtmann. Alle Rechte vorbehalten.

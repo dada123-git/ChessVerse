@@ -1,0 +1,13 @@
+Beta 0.96.0 (Bots im Online-Modus) – diese Dateien nach C:\dev\ChessVerse kopieren:
+pubspec.yaml
+CHANGELOG.md
+DEPLOY_0.96.txt
+lib/core/app_info.dart
+lib/features/online/bot_brain.dart
+lib/features/online/online_api.dart
+lib/features/online/supabase_api.dart
+lib/features/online/online_game_page.dart
+lib/features/account/account_card.dart
+supabase/023_bots.sql
+supabase/bots_entfernen.sql
+test/bots_096_test.dart

@@ -56,7 +56,17 @@ String formatEuro(int cents) {
 }
 
 /// Was Premium freischaltet (zusätzlich zu den eigenen grants).
-const kPremiumGrants = {'premium', 'pack_gala', 'pack_jewel', 'supporter'};
+const kPremiumGrants = {
+  'premium',
+  'pack_gala',
+  'pack_jewel',
+  'pack_court',
+  'pack_nature',
+  'pack_play',
+  'pack_art',
+  'pack_fantasy',
+  'supporter',
+};
 
 const kShopProducts = <ShopProduct>[
   ShopProduct(
@@ -67,8 +77,8 @@ const kShopProducts = <ShopProduct>[
     grants: kPremiumGrants,
     titleDe: 'Premium · Monat',
     titleEn: 'Premium · month',
-    textDe: 'Alle Designpakete, Unterstützer-Abzeichen und künftige Premium-Extras. Monatlich kündbar.',
-    textEn: 'All design packs, supporter badge and future premium extras. Cancel monthly.',
+    textDe: 'Alle Premium-Extras, alle Designpakete und das Unterstützer-Abzeichen. Monatlich kündbar.',
+    textEn: 'All premium extras, all design packs and the supporter badge. Cancel monthly.',
   ),
   ShopProduct(
     id: 'premium_year',
@@ -80,6 +90,56 @@ const kShopProducts = <ShopProduct>[
     titleEn: 'Premium · year',
     textDe: 'Wie Premium Monat, aber 37 % günstiger (2,50 € im Monat).',
     textEn: 'Like premium month, but 37 % cheaper (€ 2.50 a month).',
+  ),
+  ShopProduct(
+    id: 'pack_court',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_court'},
+    titleDe: 'Designpaket Königshof',
+    titleEn: 'Royal court design pack',
+    textDe: '4 Figurensätze (Regent, Art déco, Siegel, Ritterhof) und 3 Bretter (Nussbaum, Carrara, Pergament). Dauerhaft deins.',
+    textEn: '4 piece sets (Regent, Art deco, Seal, Knights’ court) and 3 boards (Walnut, Carrara, Parchment). Yours forever.',
+  ),
+  ShopProduct(
+    id: 'pack_nature',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_nature'},
+    titleDe: 'Designpaket Natur & Edelstein',
+    titleEn: 'Nature & gems design pack',
+    textDe: '2 Figurensätze (Kristall, Edelholz) und 5 Bretter (Jade, Roségold, Sternennacht, Nordlicht, Gletscher). Dauerhaft deins.',
+    textEn: '2 piece sets (Crystal, Fine wood) and 5 boards (Jade, Rose gold, Starry night, Northern lights, Glacier). Yours forever.',
+  ),
+  ShopProduct(
+    id: 'pack_play',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_play'},
+    titleDe: 'Designpaket Spaß & Neon',
+    titleEn: 'Fun & neon design pack',
+    textDe: '4 Figurensätze (Atelier, Neon, Pixel, Katzenhof) und 2 Bretter (Neonstadt, Lava). Dauerhaft deins.',
+    textEn: '4 piece sets (Atelier, Neon, Pixel, Cat court) and 2 boards (Neon city, Lava). Yours forever.',
+  ),
+  ShopProduct(
+    id: 'pack_art',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_art'},
+    titleDe: 'Designpaket Kunstkammer',
+    titleEn: 'Art cabinet design pack',
+    textDe: '3 Figurensätze (Porzellan, Skizze, Buntglas) und 3 Bretter (Fliesen, Schiefertafel, Roter Samt). Dauerhaft deins.',
+    textEn: '3 piece sets (Porcelain, Sketch, Stained glass) and 3 boards (Tiles, Slate, Red velvet). Yours forever.',
+  ),
+  ShopProduct(
+    id: 'pack_fantasy',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_fantasy'},
+    titleDe: 'Designpaket Weltraum & Naschwerk',
+    titleEn: 'Space & sweets design pack',
+    textDe: '3 Figurensätze (Weltraum, Zuckerbäcker, Roboter) und 3 Bretter (Galaxie, Zuckerguss, Platine). Dauerhaft deins.',
+    textEn: '3 piece sets (Space, Confectioner, Robots) and 3 boards (Galaxy, Icing, Circuit board). Yours forever.',
   ),
   ShopProduct(
     id: 'pack_gala',
@@ -106,8 +166,8 @@ const kShopProducts = <ShopProduct>[
     kind: ProductKind.pack,
     priceCents: 299,
     grants: {'pack_gala', 'pack_jewel'},
-    titleDe: 'Alle Designpakete',
-    titleEn: 'All design packs',
+    titleDe: 'Doppelpaket Gala + Juwelen',
+    titleEn: 'Gala + Jewel double pack',
     textDe: 'Gala und Juwelen zusammen – 1 € gespart.',
     textEn: 'Gala and Jewel together – save € 1.',
   ),
@@ -133,7 +193,22 @@ const kShopProducts = <ShopProduct>[
   ),
 ];
 
+/// 7 Tage Premium gratis (einmalig). Kein Abo: endet von selbst, es wird
+/// nichts abgebucht und nichts verlängert.
+const kTrialDays = 7;
+const kTrialProduct = ShopProduct(
+  id: 'premium_trial',
+  kind: ProductKind.subscription,
+  priceCents: 0,
+  grants: kPremiumGrants,
+  titleDe: '7 Tage Premium gratis testen',
+  titleEn: 'Try premium free for 7 days',
+  textDe: 'Einmalig alle Premium-Extras ausprobieren. Endet von selbst, kein Abo, keine Kosten.',
+  textEn: 'Try all premium extras once. Ends by itself, no subscription, no cost.',
+);
+
 ShopProduct? productById(String id) {
+  if (id == kTrialProduct.id) return kTrialProduct;
   for (final p in kShopProducts) {
     if (p.id == id) return p;
   }
@@ -307,10 +382,36 @@ class ShopService extends ChangeNotifier {
     return best;
   }
 
+  /// Gratis-Test schon benutzt? (Später prüft das der Store je Konto.)
+  bool get trialUsed => _purchases.any((p) => p.productId == kTrialProduct.id);
+
+  /// Gratis-Test anbieten: noch nie benutzt und gerade kein Premium.
+  bool get trialAvailable => !premium && !trialUsed;
+
+  /// Läuft Premium gerade nur über den Gratis-Test?
+  bool get onTrial => activeSubscription?.productId == kTrialProduct.id;
+
+  /// Startet die 7 Tage. false = nicht (mehr) möglich.
+  Future<bool> startTrial() async {
+    if (!trialAvailable) return false;
+    final now = _clock();
+    _purchases.add(OwnedPurchase(
+      productId: kTrialProduct.id,
+      orderId: 'trial-${now.microsecondsSinceEpoch}',
+      date: now,
+      expires: now.add(const Duration(days: kTrialDays)),
+      test: testMode,
+    ));
+    notifyListeners();
+    await _save();
+    return true;
+  }
+
   /// Schon gekauft und noch aktiv? (Spenden gehen immer wieder.)
   bool isOwned(ShopProduct p) {
     if (p.kind == ProductKind.support) return false;
-    if (p.kind == ProductKind.subscription) return premium;
+    // Während des Gratis-Tests darf man Premium schon kaufen.
+    if (p.kind == ProductKind.subscription) return premium && !onTrial;
     return p.grants.every(grants.contains);
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/performance/smoothness.dart';
 import 'features/analysis/analysis_service.dart';
 import 'features/settings/settings_service.dart';
 import 'features/shop/shop_service.dart';
@@ -23,6 +24,7 @@ import 'features/storage/backup.dart';
 import 'features/online/online_service.dart';
 import 'features/online/supabase_api.dart';
 import 'features/rivals/rival_service.dart';
+import 'features/premium/collections.dart';
 import 'features/account/account_service.dart';
 
 Future<void> main() async {
@@ -35,6 +37,9 @@ Future<void> main() async {
   await SettingsService.instance.load();
   SoundService.instance = SoundService(AudioPlayersBackend());
   backupStore = DeviceStore();
+  CollectionService.instance = CollectionService(DeviceStore());
+  await CollectionService.instance.load();
+  AppData.protectedGames = () => CollectionService.instance.protectedIds;
   AppData.instance = AppData(DeviceStore());
   await AppData.instance.load();
   AnalysisService.instance = AnalysisService(DeviceStore());
@@ -71,6 +76,7 @@ Future<void> main() async {
       await DeviceStore().read(SupabaseOnlineApi.keySession) != null) {
     OnlineService.instance.connect().then((_) => OnlineAlerts.instance.start());
   }
+  SmoothnessGuard().start();
   runApp(const ChessVerseApp());
 }
 
@@ -83,7 +89,11 @@ void _registerLicenses() {
         'assets/pieces/fantasy/LICENSE.txt',
     'Figuren „Chessnut“ (Alexis Luengas, Apache 2.0)':
         'assets/pieces/chessnut/LICENSE.txt',
+    'Premium-Figuren und Bretter (ChessRegent)':
+        'assets/pieces/LICENSE_CHESSREGENT.txt',
     'Sounds (ChessRegent, CC0)': 'assets/sounds/LICENSE.txt',
+    'Ersatz-Schriften „Noto“ (Google, SIL Open Font License)':
+        'assets/fonts/OFL-NotoSansSymbols2.txt',
   };
   LicenseRegistry.addLicense(() async* {
     for (final MapEntry(key: name, value: path) in files.entries) {

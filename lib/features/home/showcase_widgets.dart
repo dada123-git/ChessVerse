@@ -45,6 +45,7 @@ class MiniBoard extends StatelessWidget {
             lastMove: null,
             flipped: flipped,
             interactive: false,
+            shadow: false,
             onSquareTap: (_) {},
             onDragStart: (_) {},
             onDrop: (_, _) {},

@@ -36,6 +36,9 @@ class AppData extends ChangeNotifier {
   /// So viele beendete Partien werden höchstens aufbewahrt.
   static const maxHistory = 500;
 
+  /// Partien, die beim Aufräumen nie gelöscht werden (gemerkte Partien).
+  static Set<String> Function() protectedGames = () => const {};
+
   final KeyValueStore _store;
 
   PlayerProfile _profile = PlayerProfile.create();
@@ -460,7 +463,11 @@ class AppData extends ChangeNotifier {
     );
     _history = [record, ...old];
     if (_history.length > maxHistory) {
-      _history = _history.sublist(0, maxHistory);
+      final keep = protectedGames();
+      _history = [
+        for (final (i, r) in _history.indexed)
+          if (i < maxHistory || keep.contains(r.id)) r,
+      ];
     }
     final rated = _rateComputer(_ratings, record) != null;
     final counted = _lifetime.add(record);

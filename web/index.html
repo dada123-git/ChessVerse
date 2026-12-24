@@ -44,6 +44,33 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <!-- Schwache Handys: Auflösung begrenzen (lib/core/performance). Gilt 7 Tage
+       auf diesem Gerät, danach wird neu gemessen. -->
+  <script>
+    (function () {
+      var KEY = 'chessregent.maxResolution', WEEK = 7 * 24 * 3600 * 1000;
+      var own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+      if (!own || !own.get || !own.configurable) return;
+      var max = 0;
+      try {
+        var saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (saved && Date.now() - saved.at < WEEK) max = saved.max;
+      } catch (e) {}
+      Object.defineProperty(window, 'devicePixelRatio', {
+        configurable: true,
+        get: function () {
+          var real = own.get.call(window);
+          return max >= 1 && real > max ? max : real;
+        }
+      });
+      window.chessRegentMaxResolution = function (value) {
+        max = value;
+        try { localStorage.setItem(KEY, JSON.stringify({ max: value, at: Date.now() })); } catch (e) {}
+        (window.visualViewport || window).dispatchEvent(new Event('resize'));
+      };
+    })();
+  </script>
+
   <title>ChessRegent</title>
   <link rel="manifest" href="manifest.json">
 </head>

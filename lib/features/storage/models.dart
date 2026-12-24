@@ -121,11 +121,13 @@ class GameSettings {
     this.blackName,
     this.autoRotate = false,
     this.tableMode = false,
+    this.pieceFlip = false,
     this.allowUndo = true,
     this.rated = true,
     this.coach,
     this.coachElo,
     this.variant,
+    this.mirror,
   });
 
   final GameMode mode;
@@ -133,6 +135,9 @@ class GameSettings {
   /// Schachvariante ohne eigene Startnummer: 'antichess' = Räuberschach.
   /// null = normales Schach (bzw. Chess960 über [chess960Number]).
   final String? variant;
+
+  /// Spiegelgegner: 'now' oder 'past' (siehe premium/mirror.dart).
+  final String? mirror;
 
   /// Räuberschach (Schlagen ist Pflicht, wer alles los ist, gewinnt).
   bool get antichess => variant == 'antichess';
@@ -167,8 +172,12 @@ class GameSettings {
   /// Zu zweit am Gerät: Brett dreht sich nach jedem Zug.
   final bool autoRotate;
 
-  /// Tischmodus: Figuren der oberen Seite stehen auf dem Kopf.
+  /// Tischmodus: Ganzes Brett dreht sich nach jedem Zug um 180° zur Seite am Zug.
   final bool tableMode;
+
+  /// Figuren drehen: Brett bleibt, alle Figuren stehen
+  /// auf dem Kopf, wenn die obere Seite am Zug ist.
+  final bool pieceFlip;
 
   /// Zurücknehmen erlaubt.
   final bool allowUndo;
@@ -193,11 +202,13 @@ class GameSettings {
     if (blackName != null) 'blackName': blackName,
     if (autoRotate) 'autoRotate': true,
     if (tableMode) 'tableMode': true,
+    if (pieceFlip) 'pieceFlip': true,
     if (!allowUndo) 'allowUndo': false,
     if (!rated) 'rated': false,
     if (coach != null) 'coach': coach,
     if (coachElo != null) 'coachElo': coachElo,
     if (variant != null) 'variant': variant,
+    if (mirror != null) 'mirror': mirror,
   };
 
   factory GameSettings.fromJson(Map<String, Object?> j) => GameSettings(
@@ -213,11 +224,13 @@ class GameSettings {
     blackName: j['blackName'] as String?,
     autoRotate: j['autoRotate'] == true,
     tableMode: j['tableMode'] == true,
+    pieceFlip: j['pieceFlip'] == true,
     allowUndo: j['allowUndo'] != false,
     rated: j['rated'] != false,
     coach: j['coach'] as String?,
     coachElo: (j['coachElo'] as num?)?.toInt(),
     variant: j['variant'] as String?,
+    mirror: j['mirror'] as String?,
   );
 }
 

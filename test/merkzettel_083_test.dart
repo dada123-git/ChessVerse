@@ -54,7 +54,7 @@ void main() {
     expect(explainAlternatives(p), isA<List>());
   });
 
-  testWidgets('Tischmodus dreht nur die Figuren der oberen Seite', (t) async {
+  testWidgets('turnedColor dreht nur die Figuren einer Farbe', (t) async {
     await t.pumpWidget(MaterialApp(
       home: Center(
         child: SizedBox(

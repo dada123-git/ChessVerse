@@ -16,6 +16,7 @@ import '../online/online_api.dart';
 import '../online/online_profile_widgets.dart';
 import '../online/online_service.dart';
 import '../storage/models.dart' show kAvatarColors;
+import '../legal/legal_page.dart';
 import 'account_service.dart';
 
 /// Entscheidet beim Start: Startbildschirm, Wahl des Spielstands oder App.
@@ -118,6 +119,8 @@ class WelcomePage extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted, fontSize: 13, height: 1.4),
             ),
+            const SizedBox(height: 18),
+            const LegalLinks(),
           ],
         ),
       ),
@@ -378,6 +381,15 @@ class _RegisterPageState extends State<RegisterPage> {
                 tx('Deine E-Mail nutzen wir nur für die Anmeldung. Andere Spieler sehen nur deinen Login-Namen.',
                     'We only use your email to sign you in. Other players only see your username.'),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('reg_privacy'),
+                icon: Icon(Icons.privacy_tip_outlined, size: 18, color: AppColors.gold),
+                label: Text(tx('Datenschutzerklärung lesen', 'Read privacy policy')),
+                onPressed: () => openLegalPage(context, privacy: true),
               ),
             ),
             _errorBox(_error),

@@ -1,0 +1,24 @@
+Beta 0.97.0 (Impressum & Datenschutz, eigene Zug-Bewertung) – baut auf 0.96 (Bots) auf.
+Dateien nach C:\dev\ChessVerse:
+NEU   lib/features/legal/legal_page.dart
+NEU   test/rechtliches_097_test.dart
+NEU   impressum.json            (Anschrift + E-Mail fürs Impressum, NICHT in Git)
+ÄND   lib/features/analysis/game_analysis.dart
+ÄND   lib/features/analysis/analysis_widgets.dart
+ÄND   lib/features/analysis/game_analysis_page.dart
+ÄND   lib/features/treasury/treasury.dart
+ÄND   lib/features/settings/settings_page.dart
+ÄND   lib/features/account/account_pages.dart
+ÄND   lib/features/home/home_page.dart
+ÄND   lib/features/online/puzzle_ranking_page.dart
+ÄND   lib/features/online/online_hub_page.dart
+ÄND   lib/features/puzzles/puzzle_hub_page.dart
+ÄND   lib/features/board/game_page.dart
+ÄND   lib/features/play/game_setup_page.dart
+ÄND   lib/features/storage/models.dart
+ÄND   lib/core/app_info.dart
+ÄND   pubspec.yaml
+ÄND   CHANGELOG.md
+ÄND   .gitignore
+Fertiger Web-Build: C:\dev\ChessVerse\web_0.97 (enthält auch die Bots aus 0.96)
+Build-Befehl ab jetzt: flutter build web --release --dart-define-from-file=online.json --dart-define-from-file=impressum.json

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,12 +14,15 @@ import '../../core/widgets/royal_scaffold.dart';
 import '../board/board_layout.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
+import '../board/game_show.dart';
 import '../board/move_strip.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_service.dart';
 import 'online_alerts.dart';
 import 'online_history.dart';
 import 'online_profile_widgets.dart';
+import 'bot_brain.dart';
+import '../engine/engine_runner.dart';
 import 'online_api.dart';
 import 'online_service.dart';
 
@@ -117,6 +121,20 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
 
   Future<void> _refresh() async {
     try {
+      // Kein Mensch gefunden? Nach der Wartezeit springt ggf. ein anderer
+      // Spieler ein (Server entscheidet, siehe 023).
+      final w0 = _waiting;
+      if (w0 != null && w0.createdBy == _me && !w0.isDaily) {
+        try {
+          final f = await _api.botFill(w0.id);
+          if (f.status == OnlineGameStatus.active) {
+            if (!mounted || _left) return;
+            _waiting = null;
+            _openGame(f);
+            return;
+          }
+        } catch (_) {}
+      }
       final mine = await _api.myGames();
       final open = await _api.openGames();
       final ids = <String>{
@@ -571,6 +589,59 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   ({String uci, int ply, String? result, String? reason, String san})? _pending;
   bool _sending = false;
   bool _announced = false;
+
+  /// Partie lief noch, als die Seite geöffnet wurde (nur dann Auftritte).
+  late final bool _sawLive = _active;
+
+  /// Tor zum Spielanfang liegt gerade über dem Brett.
+  bool _intro = false;
+  bool _introChecked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_introChecked) return;
+    _introChecked = true;
+    _intro = _sawLive &&
+        !_spectator &&
+        !_g.isDaily &&
+        _g.moves.length < 2 &&
+        GameShow.enabled(context);
+  }
+
+  /// Unter 30 s auf einer Uhr: laufende Figuren gleiten nur noch kurz.
+  bool get _hurry => !_g.isDaily && (_left(true) < 30000 || _left(false) < 30000);
+
+  /// Feld des Königs, der am Ende umkippt.
+  int? get _fallenKing => switch (_g.status == OnlineGameStatus.finished
+          ? _g.result
+          : null) {
+        '1-0' => _game.position.kingSquare(PieceColor.black),
+        '0-1' => _game.position.kingSquare(PieceColor.white),
+        _ => null,
+      };
+
+  String _introName(bool white) =>
+      _players[white ? _g.whiteId : _g.blackId]?.name ??
+      (white ? PieceColor.white : PieceColor.black).label;
+
+  /// Bild im Ergebnis-Fenster: Siegerehrung, bei Abbruch nur die Krone.
+  Widget _resultIcon() {
+    if (_g.status != OnlineGameStatus.finished) return const CrownMark(size: 26);
+    final draw = _g.result == '1/2-1/2';
+    final won = (_g.result == '1-0') == _iAmWhite;
+    return VictoryCeremony(
+      key: const Key('victory_ceremony'),
+      kind: draw
+          ? CeremonyKind.draw
+          : won
+          ? CeremonyKind.win
+          : CeremonyKind.loss,
+      color: _iAmWhite ? PieceColor.white : PieceColor.black,
+      name: _introName(_iAmWhite),
+      animate: _sawLive,
+    );
+  }
   DateTime? _lastClaim;
   StreamSubscription<OnlineGame>? _sub;
   Timer? _ticker;
@@ -621,6 +692,15 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   /// Zeit am Brett, seit die Seite offen ist (für die Spielzeit-Statistik).
   final _playWatch = Stopwatch()..start();
 
+  /// Gegner ist ein Bot (023): seine Züge rechnet diese App.
+  BotBrain? _brain;
+  EngineRunner? _engine;
+  int _botPly = -1;
+  int _botScore = 0;
+  bool _botDrawBusy = false;
+  bool _botGreeted = false;
+  bool _botSaidBye = false;
+
   @override
   void initState() {
     super.initState();
@@ -634,6 +714,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _fetchEmotes();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     _loadPlayers();
+    _loadBot();
     if (!_active)
       WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAnnounce());
   }
@@ -644,6 +725,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _ticker?.cancel();
     _poll?.cancel();
     _bubbleTimer?.cancel();
+    _engine?.dispose();
+    _engine = null;
     OnlineAlerts.instance.refresh();
     super.dispose();
   }
@@ -794,6 +877,144 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     });
     _maybeAnnounce();
     _playPremove();
+    _botAct();
+  }
+
+  // ---------------------------------------------- Bot-Gegner (023)
+
+  Future<void> _loadBot() async {
+    if (_spectator) return;
+    try {
+      final info = await _api.botInfo(_g.id);
+      if (info == null || !mounted) return;
+      _brain = BotBrain(info);
+      _engine = EngineRunner();
+      // Schon lange vorbei? Dann nicht mehr grüßen/verabschieden.
+      _botGreeted = _g.moves.length >= 2 || !_active;
+      _botSaidBye = !_active;
+      _botAct();
+    } catch (_) {}
+  }
+
+  bool get _botWhite => !_iAmWhite;
+
+  /// Bot reagiert auf den aktuellen Stand: grüßen, ziehen, Remis, Abschied.
+  void _botAct() {
+    final brain = _brain;
+    if (brain == null || !mounted || _spectator) return;
+    if (!_active) {
+      if (!_botSaidBye && _g.status == OnlineGameStatus.finished) {
+        _botSaidBye = true;
+        final draw = _g.result == '1/2-1/2';
+        final botWon = draw ? null : (_g.result == '1-0') == _botWhite;
+        final code = brain.farewell(botWon);
+        if (code != null) {
+          Future.delayed(Duration(milliseconds: 1200 + brain.reactionMs()), () {
+            _api.botEmote(_g.id, code).then((_) => _fetchEmotes(), onError: (_) {});
+          });
+        }
+      }
+      return;
+    }
+    if (!_botGreeted) {
+      _botGreeted = true;
+      final code = brain.greeting();
+      if (code != null) {
+        Future.delayed(Duration(milliseconds: 800 + brain.reactionMs()), () {
+          if (mounted && _active) {
+            _api.botEmote(_g.id, code).then((_) => _fetchEmotes(), onError: (_) {});
+          }
+        });
+      }
+    }
+    if (_g.drawOffer == _me && !_botDrawBusy) _botAnswerDraw(brain);
+    if (_g.whiteToMove == _botWhite && _botPly != _g.moves.length) {
+      _botThink(brain);
+    }
+  }
+
+  Future<void> _botAnswerDraw(BotBrain brain) async {
+    _botDrawBusy = true;
+    await Future<void>.delayed(Duration(milliseconds: brain.reactionMs()));
+    try {
+      if (mounted && _active && _g.drawOffer == _me) {
+        final accept = brain.acceptDraw(_botScore, ply: _g.moves.length);
+        _update(await _api.botAnswerDraw(_g.id, accept: accept));
+      }
+    } catch (_) {
+    } finally {
+      _botDrawBusy = false;
+    }
+  }
+
+  Future<void> _botThink(BotBrain brain) async {
+    final ply = _g.moves.length;
+    _botPly = ply;
+    final game = gameFromUci(_g.moves);
+    final pos = game.position;
+    if (pos.legalMoves.isEmpty) return;
+    final clock = _left(_botWhite);
+    final thinkMs = brain.thinkTimeMs(
+      position: pos,
+      ply: ply,
+      clockMs: clock,
+      incrementMs: _g.incrementMs,
+      lastMove: game.lastMove?.move,
+    );
+    final watch = Stopwatch()..start();
+    String? uci;
+    final book = brain.bookMove(_g.moves);
+    if (book != null && pos.legalMoves.any((m) => m.uci == book)) {
+      uci = book;
+    } else {
+      final level = brain.levelFor(ply: ply, thinkMs: thinkMs, clockMs: clock);
+      try {
+        final r = await _engine?.findMove(
+          pos,
+          level,
+          history: game.positions,
+          maxTimeMs: level.timeMs,
+        );
+        if (r != null) {
+          uci = r.move.uci;
+          _botScore = r.score;
+          if (ply >= 16 && brain.shouldResign(r.score, ply: ply)) {
+            await Future<void>.delayed(Duration(milliseconds: brain.reactionMs()));
+            if (mounted && _active && _g.moves.length == ply) {
+              try {
+                _update(await _api.botResign(_g.id));
+              } catch (_) {}
+            }
+            return;
+          }
+        }
+      } catch (_) {}
+      uci ??= pos.legalMoves[Random().nextInt(pos.legalMoves.length)].uci;
+    }
+    final rest = thinkMs - watch.elapsedMilliseconds;
+    if (rest > 0) await Future<void>.delayed(Duration(milliseconds: rest));
+    if (!mounted || !_active || _g.moves.length != ply) return;
+    final after = gameFromUci([..._g.moves, uci]);
+    final out = after.outcome;
+    try {
+      final g = await _api.botMove(
+        _g.id,
+        uci,
+        ply + 1,
+        thinkMs: thinkMs,
+        endResult: out == null
+            ? null
+            : (out.winner == null ? '1/2-1/2' : (out.winner == PieceColor.white ? '1-0' : '0-1')),
+        endReason: out?.reason.name,
+      );
+      _update(g);
+    } catch (_) {
+      // Später erneut versuchen (z. B. kurz keine Verbindung).
+      _botPly = -1;
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) _fetch().then((_) => _botAct());
+      });
+    }
   }
 
   /// Vorgemerkten Zug spielen, sobald man am Zug ist (wenn er erlaubt ist).
@@ -852,7 +1073,21 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     // Gegner hat keine Zeit mehr (oder fängt nicht an) -> beim Server melden.
     if (_spectator) return;
     final oppToMove = _g.whiteToMove != _iAmWhite;
-    if (!oppToMove) return;
+    if (!oppToMove) {
+      // Gegen einen Bot meldet „der Bot“, wenn meine Zeit um ist.
+      if (_brain == null || _g.isDaily) return;
+      final mineOver = _g.moves.length < 2
+          ? DateTime.now().difference(_syncedAt) > const Duration(seconds: 61)
+          : _left(_iAmWhite) <= 0;
+      final l = _lastClaim;
+      if (mineOver &&
+          !_sending &&
+          (l == null || DateTime.now().difference(l) > const Duration(seconds: 3))) {
+        _lastClaim = DateTime.now();
+        _api.botClaimTimeout(_g.id).then(_update, onError: (_) {});
+      }
+      return;
+    }
     final overdue = _g.isDaily
         ? _left(!_iAmWhite) <= -1000
         : _g.moves.length < 2
@@ -1185,10 +1420,17 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       return;
     _announced = true;
     if (_spectator) return;
+    // Erst letzten Zug und kippenden König zeigen, dann das Ergebnis.
+    final last = _game.lastMove?.move;
+    final showLast = _sawLive && last != null && GameShow.enabled(context)
+        ? Future<void>.delayed(ChessBoard.travelTime(context, last) +
+            const Duration(milliseconds: 1000))
+        : null;
     await _saveToHistory();
     final before = OnlineService.instance.me?.rating;
     await OnlineService.instance.refreshMe();
     final after = OnlineService.instance.me?.rating;
+    await showLast;
     if (!mounted) return;
     final diff = (before != null && after != null) ? after - before : 0;
     showDialog<void>(
@@ -1200,7 +1442,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(color: AppColors.gold.withValues(alpha: 0.5)),
         ),
-        icon: const CrownMark(size: 26),
+        scrollable: true,
+        icon: _resultIcon(),
         title: Text(
           _resultText(),
           textAlign: TextAlign.center,
@@ -1363,7 +1606,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           final board = Center(
             child: SizedBox(
               width: size,
-              child: ChessBoard(
+              child: Stack(children: [ChessBoard(
                 key: const Key('online_board'),
                 position: _game.position,
                 selected: _myTurn ? _selected : _preSel,
@@ -1371,6 +1614,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                 flipped: flipped,
                 interactive: _pending == null && (_myTurn || _canPremove),
                 moveCount: _game.moves.length,
+                hurry: _hurry || _premove != null,
+                fallenKing: _fallenKing,
                 premove: [
                   if (_premove case final p?) ...[p.$1, p.$2],
                 ],
@@ -1381,6 +1626,19 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                 },
                 onDrop: (from, to) => _tryMove(from, to),
               ),
+                if (_intro)
+                  Positioned.fill(
+                    child: GameIntro(
+                      key: const Key('online_intro'),
+                      top: _introName(flipped),
+                      bottom: _introName(!flipped),
+                      topColor: flipped ? PieceColor.white : PieceColor.black,
+                      onDone: () {
+                        if (_intro) setState(() => _intro = false);
+                      },
+                    ),
+                  ),
+              ]),
             ),
           );
           final moveStrip = MoveStrip(

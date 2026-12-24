@@ -6,17 +6,18 @@ import '../board/chess_position.dart';
 import 'game_analysis.dart';
 
 /// Farbe je Zug-Einstufung.
+/// Eigene „Royal Luxury“-Farben (Edelsteine und Metalle).
 Color moveClassColor(MoveClass c) => switch (c) {
-  MoveClass.brilliant => const Color(0xFF4FC3C9),
-  MoveClass.great => const Color(0xFF6E9BE0),
+  MoveClass.brilliant => const Color(0xFFB88AE8), // Amethyst
+  MoveClass.great => const Color(0xFFE2A982), // Roségold
   MoveClass.best => AppColors.gold,
-  MoveClass.excellent => const Color(0xFF7FC47F),
-  MoveClass.good => const Color(0xFF8BC48A),
-  MoveClass.book => const Color(0xFFB59A72),
-  MoveClass.miss => const Color(0xFFD9708F),
-  MoveClass.inaccuracy => const Color(0xFFE6C35C),
-  MoveClass.mistake => const Color(0xFFE8954A),
-  MoveClass.blunder => const Color(0xFFE05A4F),
+  MoveClass.excellent => const Color(0xFF6FBF9A), // Jade
+  MoveClass.good => const Color(0xFF9DB88A), // Salbei
+  MoveClass.book => const Color(0xFFC8B48C), // Pergament
+  MoveClass.miss => const Color(0xFF9A8FB8), // Schiefer-Violett
+  MoveClass.inaccuracy => const Color(0xFFE3C064), // Bernstein
+  MoveClass.mistake => const Color(0xFFD9874A), // Kupfer
+  MoveClass.blunder => const Color(0xFFC9433F), // Rubin
 };
 
 /// Bewertungsgraph: Fläche = Gewinnchance von Weiß (oben 100 %, unten 0 %).

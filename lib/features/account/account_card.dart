@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_alert.dart';
+import '../online/bot_brain.dart';
 import '../online/online_api.dart';
 import '../online/online_service.dart';
 import 'account_pages.dart';
@@ -143,6 +144,16 @@ class AccountCard extends StatelessWidget {
                         builder: (_) => const GiftPremiumDialog(),
                       ),
                     ),
+                  if (me?.isAdmin ?? false)
+                    OutlinedButton.icon(
+                      key: const Key('account_bots'),
+                      icon: const Icon(Icons.smart_toy_outlined),
+                      label: Text(tx('Online-Gegner (Bots)', 'Online opponents (bots)')),
+                      onPressed: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => const BotSettingsDialog(),
+                      ),
+                    ),
                   TextButton.icon(
                     key: const Key('account_logout'),
                     icon: const Icon(Icons.logout),
@@ -263,6 +274,125 @@ class _GiftPremiumDialogState extends State<GiftPremiumDialog> {
           onPressed: _busy ? null : _send,
           child: Text(tx('Verschenken', 'Gift')),
         ),
+      ],
+    );
+  }
+}
+
+
+/// Nur Besitzer: Bots im Online-Modus an/aus, Wartezeit, Elo (SQL 023).
+class BotSettingsDialog extends StatefulWidget {
+  const BotSettingsDialog({super.key});
+
+  @override
+  State<BotSettingsDialog> createState() => _BotSettingsDialogState();
+}
+
+class _BotSettingsDialogState extends State<BotSettingsDialog> {
+  BotSettings? _s;
+  bool _busy = false;
+  String? _msg;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final s = await OnlineService.instance.api.botSettings();
+      if (mounted) setState(() => _s = s);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is OnlineException
+            ? e.message
+            : tx('Noch nicht eingerichtet (SQL 023 fehlt?).', 'Not set up yet (SQL 023 missing?).'));
+      }
+    }
+  }
+
+  Future<void> _save() async {
+    final s = _s;
+    if (s == null) return;
+    setState(() {
+      _busy = true;
+      _msg = null;
+      _error = null;
+    });
+    try {
+      await OnlineService.instance.api
+          .setBotSettings(enabled: s.enabled, waitSeconds: s.waitSeconds, rated: s.rated);
+      if (mounted) setState(() => _msg = tx('Gespeichert.', 'Saved.'));
+    } catch (e) {
+      if (mounted) setState(() => _error = e is OnlineException ? e.message : '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _s;
+    return AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: Text(tx('Online-Gegner (Bots)', 'Online opponents (bots)'), style: AppText.display(22)),
+      content: s == null
+          ? (_error != null
+              ? Text(_error!, style: const TextStyle(color: Color(0xFFE57373)))
+              : const SizedBox(height: 60, child: Center(child: CircularProgressIndicator())))
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tx('${s.bots} Bots vorhanden. Findet die Suche keinen Menschen, springt nach der Wartezeit ein Bot mit ähnlicher Elo ein.',
+                      '${s.bots} bots available. If no human is found, a bot with a similar rating joins after the waiting time.'),
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                ),
+                SwitchListTile(
+                  key: const Key('bots_enabled'),
+                  contentPadding: EdgeInsets.zero,
+                  value: s.enabled,
+                  title: Text(tx('Bots einspringen lassen', 'Let bots join')),
+                  onChanged: (v) => setState(() => _s = BotSettings(
+                      enabled: v, waitSeconds: s.waitSeconds, rated: s.rated, bots: s.bots)),
+                ),
+                SwitchListTile(
+                  key: const Key('bots_rated'),
+                  contentPadding: EdgeInsets.zero,
+                  value: s.rated,
+                  title: Text(tx('Zählt für die Online-Elo', 'Counts for online rating')),
+                  onChanged: (v) => setState(() => _s = BotSettings(
+                      enabled: s.enabled, waitSeconds: s.waitSeconds, rated: v, bots: s.bots)),
+                ),
+                const SizedBox(height: 6),
+                Text(tx('Wartezeit: ${s.waitSeconds} Sekunden', 'Waiting time: ${s.waitSeconds} seconds')),
+                Slider(
+                  key: const Key('bots_wait'),
+                  value: s.waitSeconds.toDouble().clamp(3, 60),
+                  min: 3,
+                  max: 60,
+                  divisions: 57,
+                  label: '${s.waitSeconds} s',
+                  onChanged: (v) => setState(() => _s = BotSettings(
+                      enabled: s.enabled, waitSeconds: v.round(), rated: s.rated, bots: s.bots)),
+                ),
+                if (_msg != null)
+                  Text(_msg!, key: const Key('bots_saved'), style: const TextStyle(color: Color(0xFF81C784))),
+                if (_error != null)
+                  Text(_error!, style: const TextStyle(color: Color(0xFFE57373))),
+              ],
+            ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tx('Schließen', 'Close'))),
+        if (s != null)
+          FilledButton(
+            key: const Key('bots_save'),
+            onPressed: _busy ? null : _save,
+            child: Text(tx('Speichern', 'Save')),
+          ),
       ],
     );
   }

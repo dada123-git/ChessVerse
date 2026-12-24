@@ -1,0 +1,28 @@
+Beta 0.98.0 (flüssiger auf Handys + Coach-Update) – baut auf 0.97 auf.
+Dateien nach C:\dev\ChessVerse:
+NEU   lib/core/performance/smoothness.dart
+NEU   lib/core/performance/resolution_stub.dart
+NEU   lib/core/performance/resolution_web.dart
+NEU   lib/core/widgets/baked_paint.dart
+NEU   web/flutter_bootstrap.js
+NEU   web/fonts/                 (ganzer Ordner, 46 Dateien, 4,6 MB)
+NEU   test/fluessig_098_test.dart
+NEU   test/coach_ermutigung_test.dart
+ÄND   web/index.html
+ÄND   lib/main.dart
+ÄND   lib/core/app_info.dart
+ÄND   lib/core/navigation/main_shell.dart
+ÄND   lib/core/theme/app_theme.dart
+ÄND   lib/core/widgets/ornaments.dart
+ÄND   lib/core/widgets/royal_scaffold.dart
+ÄND   lib/features/banner/royal_banner.dart
+ÄND   lib/features/board/chess_board.dart
+ÄND   lib/features/coach/coach_analyst.dart
+ÄND   lib/features/coach/coaches.dart
+ÄND   lib/features/home/showcase_widgets.dart
+ÄND   lib/features/legal/legal_page.dart
+ÄND   test/rechtliches_097_test.dart
+ÄND   pubspec.yaml
+ÄND   CHANGELOG.md
+Fertiger Web-Build: Projektdateien chessverse-web-0.98 (enthält auch 0.96 Bots und 0.97 Impressum)
+Build-Befehl: flutter build web --release --no-web-resources-cdn --dart-define-from-file=online.json --dart-define-from-file=impressum.json

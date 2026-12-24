@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase/supabase.dart';
 
 import '../storage/key_value_store.dart';
+import 'bot_brain.dart';
 import 'online_api.dart';
 
 /// Server-Adresse aus `online.json` (leer = Online aus).
@@ -471,6 +472,23 @@ class SupabaseOnlineApi implements OnlineApi {
   Future<void> joinClan(String clanId) => _guard(
     () async => await _client.rpc('join_clan', params: {'p_clan': clanId}),
   );
+
+  /// Rückmeldung der Tester (SQL 022). Mit Anmeldung, damit der Absender
+  /// bekannt ist; Gäste ohne Verbindung nutzen [sendFeedbackAnonymous].
+  Future<void> sendFeedback(Map<String, dynamic> params) =>
+      _guard(() async => await _client.rpc('send_feedback', params: params));
+
+  /// Rückmeldung ohne Anmeldung (nur mit dem öffentlichen Schlüssel).
+  static Future<void> sendFeedbackAnonymous(Map<String, dynamic> params) async {
+    final client = SupabaseClient(supabaseUrl, supabaseKey);
+    try {
+      await client.rpc('send_feedback', params: params);
+    } on PostgrestException catch (e) {
+      throw OnlineException(e.message);
+    } finally {
+      await client.dispose();
+    }
+  }
 
   @override
   Future<void> deleteAccount() => _guard(() async {
@@ -979,6 +997,100 @@ class SupabaseOnlineApi implements OnlineApi {
           params: {'p_game': id, 'p_accept': accept},
         ),
       ),
+    ),
+  );
+
+  // ---------------------------------------------- Bots (023)
+
+  @override
+  Future<OnlineGame> botFill(String gameId) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('bot_fill', params: {'p_game': gameId})),
+    ),
+  );
+
+  @override
+  Future<BotInfo?> botInfo(String gameId) => _guard(() async {
+    final r = await _client.rpc('bot_info', params: {'p_game': gameId});
+    final rows = r is List ? r : const [];
+    if (rows.isEmpty) return null;
+    return BotInfo.fromJson(_map(rows.first));
+  });
+
+  @override
+  Future<OnlineGame> botMove(
+    String gameId,
+    String uci,
+    int ply, {
+    required int thinkMs,
+    String? endResult,
+    String? endReason,
+  }) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(
+        await _client.rpc(
+          'bot_move',
+          params: {
+            'p_game': gameId,
+            'p_uci': uci,
+            'p_ply': ply,
+            'p_think_ms': thinkMs,
+            'p_end_result': endResult,
+            'p_end_reason': endReason,
+          },
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> botResign(String gameId) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('bot_resign', params: {'p_game': gameId})),
+    ),
+  );
+
+  @override
+  Future<OnlineGame> botAnswerDraw(String gameId, {required bool accept}) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(
+        await _client.rpc(
+          'bot_answer_draw',
+          params: {'p_game': gameId, 'p_accept': accept},
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Future<void> botEmote(String gameId, int code) => _guard(
+    () async => await _client.rpc('bot_emote', params: {'p_game': gameId, 'p_code': code}),
+  );
+
+  @override
+  Future<OnlineGame> botClaimTimeout(String gameId) => _guard(
+    () async => OnlineGame.fromJson(
+      _map(await _client.rpc('bot_claim_timeout', params: {'p_game': gameId})),
+    ),
+  );
+
+  @override
+  Future<BotSettings> botSettings() => _guard(() async {
+    final r = await _client.rpc('admin_bot_settings');
+    final rows = r is List ? r : [r];
+    if (rows.isEmpty || rows.first == null) return const BotSettings();
+    return BotSettings.fromJson(_map(rows.first));
+  });
+
+  @override
+  Future<void> setBotSettings({
+    required bool enabled,
+    required int waitSeconds,
+    required bool rated,
+  }) => _guard(
+    () async => await _client.rpc(
+      'admin_set_bot_settings',
+      params: {'p_enabled': enabled, 'p_wait': waitSeconds, 'p_rated': rated},
     ),
   );
 

@@ -9,6 +9,8 @@ import 'dart:math';
 import '../../core/l10n/strings.dart';
 import '../board/chess_position.dart';
 import '../engine/chess_engine.dart';
+import '../analysis/pgn_import.dart';
+import '../library/library_content.dart';
 
 /// Güte eines Zuges (Verlust gegenüber dem besten Zug).
 enum MoveQuality { best, good, inaccuracy, mistake, blunder }
@@ -648,6 +650,38 @@ CoachFeedback reviewMove({
   }
   points.add(CoachPoint(CoachTone.info, tx('Was heißt das?', 'What does it mean?'), qualityMeaning(quality)));
 
+  // Ermutigung, Überraschungs-Lob und ein Merksatz – abhängig vom
+  // bisherigen Verlauf der Partie.
+  final tactic = played.captured != null && pieceValue(played.captured!.type) >= 3 ||
+      after.isCheckmate ||
+      feats.any((f) => f.contains('Gabel') || f.contains('fork'));
+  final mood = CoachSession.react(
+    seed: seed,
+    quality: quality,
+    evalAfter: evalAfter,
+    tactic: tactic,
+    friendly: friendly,
+    rnd: rnd,
+  );
+  if (mood != null) points.insert(0, mood);
+  final lesson = CoachSession.lesson(
+    seed: seed,
+    hanging: weak.contains(Weakness.hangingPiece),
+    missedMate: weak.contains(Weakness.missedCheck),
+    kingSafety: weak.contains(Weakness.kingSafety),
+    earlyQueen: weak.contains(Weakness.earlyQueen),
+    opening: before.fullmoveNumber <= 10,
+    capture: played.captured != null,
+    endgame: endgame,
+    good: quality.index <= MoveQuality.good.index,
+  );
+  points.insert(min(points.length, mood == null ? 2 : 3), lesson);
+  final open = CoachSession.openingNote(after, me: false);
+  if (open != null) points.insert(min(points.length, 1), open);
+  final basics = studentElo <= 500 ? CoachSession.pieceBasics(seed, mover.type) : null;
+  if (basics != null) points.insert(min(points.length, 2), basics);
+  CoachSession.record(seed, quality, evalAfter, weak: weak);
+
   return CoachFeedback(
     headline: headline,
     tone: tone,
@@ -673,8 +707,10 @@ int _material(ChessPosition p) {
 /// Erklärung des eigenen Trainerzugs (null = nichts Erwähnenswertes).
 String? explainOwnMove(ChessPosition before, ChessMove m) {
   final f = moveFeatures(before, m, me: true);
-  if (f.isEmpty) return null;
-  return f.take(2).join(' ');
+  final open = CoachSession.openingNote(before.after(m), me: true);
+  final parts = [...f.take(2), if (open != null) open.text];
+  if (parts.isEmpty) return null;
+  return parts.join(' ');
 }
 
 /// Gestufter Hinweis für die Stellung [p] mit bestem Zug [best].
@@ -811,4 +847,310 @@ String undevelopedText(ChessPosition p, PieceColor me) {
   ];
   return tx('Entwickle deine Figuren. Noch auf dem Startfeld: ${parts.join(' und ')}.',
       'Develop your pieces. Still on their starting squares: ${parts.join(' and ')}.');
+}
+
+
+/// Verlauf der laufenden Trainingspartie: Serien guter Züge, Fehler,
+/// Bewertung – damit der Coach lobt, ermutigt und nicht immer dasselbe sagt.
+/// [seed] ist die Zuganzahl nach dem Spielerzug (wächst in einer Partie).
+class CoachSession {
+  CoachSession._();
+  static final Map<int, MoveQuality> _q = {};
+  static final Map<int, int> _eval = {};
+  static final Set<int> _usedLessons = {};
+  static final Map<int, Set<Weakness>> _weak = {};
+  static final Set<String> _openingsSaid = {};
+  static final Set<PieceType> _basicsSaid = {};
+
+  static void reset() {
+    _q.clear();
+    _eval.clear();
+    _usedLessons.clear();
+    _weak.clear();
+    _openingsSaid.clear();
+    _basicsSaid.clear();
+  }
+
+  static Map<String, Opening>? _openingIndex;
+
+  static String _boardKey(ChessPosition p) {
+    final f = p.toFen().split(' ');
+    return '${f[0]} ${f[1]}';
+  }
+
+  /// Bekannte Eröffnung in dieser Stellung (aus der Schachbibliothek).
+  static Opening? openingAt(ChessPosition p) {
+    _openingIndex ??= () {
+      final m = <String, Opening>{};
+      for (final o in openings) {
+        try {
+          m[_boardKey(importGame(o.moves).game.position)] = o;
+        } catch (_) {}
+      }
+      return m;
+    }();
+    return _openingIndex![_boardKey(p)];
+  }
+
+  /// Hinweis „Wir spielen jetzt die … – Idee: …“ (einmal je Eröffnung).
+  static CoachPoint? openingNote(ChessPosition after, {required bool me}) {
+    final o = openingAt(after);
+    if (o == null || !_openingsSaid.add(o.id)) return null;
+    return CoachPoint(
+        CoachTone.info,
+        tx('Eröffnung', 'Opening'),
+        tx('Wir sind jetzt in der Eröffnung „${o.name}“. Die Idee: ${o.idea} Mehr dazu findest du in der Schachbibliothek.',
+            'We are now in the “${o.name}”. The idea: ${o.idea} You can find more in the chess library.'));
+  }
+
+  /// Für Einsteiger: einmal je Figurenart erklären, wie sie zieht.
+  static CoachPoint? pieceBasics(int seed, PieceType t) {
+    if (seed <= 2) _basicsSaid.clear();
+    if (!_basicsSaid.add(t)) return null;
+    final (String de, String en) = switch (t) {
+      PieceType.pawn => ('Der Bauer zieht ein Feld geradeaus, beim ersten Zug auch zwei. Schlagen kann er nur schräg nach vorn.',
+          'The pawn moves one square forward, two on its first move. It captures only diagonally forward.'),
+      PieceType.knight => ('Der Springer springt wie ein L: zwei Felder in eine Richtung, dann eins zur Seite. Er kann über andere Figuren springen.',
+          'The knight jumps in an L: two squares one way, then one to the side. It can jump over other pieces.'),
+      PieceType.bishop => ('Der Läufer zieht schräg, so weit er will. Er bleibt immer auf seiner Feldfarbe.',
+          'The bishop moves diagonally as far as it likes. It always stays on its square colour.'),
+      PieceType.rook => ('Der Turm zieht gerade – vor, zurück oder zur Seite –, so weit der Weg frei ist.',
+          'The rook moves straight – forward, back or sideways – as far as the path is clear.'),
+      PieceType.queen => ('Die Dame kann wie Turm und Läufer ziehen: gerade und schräg, beliebig weit. Sie ist deine stärkste Figur.',
+          'The queen moves like rook and bishop: straight and diagonal, any distance. She is your strongest piece.'),
+      PieceType.king => ('Der König zieht nur ein Feld in jede Richtung. Er darf nie auf ein Feld, das angegriffen wird.',
+          'The king moves one square in any direction. It may never move onto an attacked square.'),
+    };
+    return CoachPoint(CoachTone.info, tx('So zieht die Figur', 'How it moves'), tx(de, en));
+  }
+
+  /// Bei neuer Partie oder Zurücknehmen alles ab [seed] vergessen.
+  static void _trim(int seed) {
+    if (seed <= 2) {
+      reset();
+      return;
+    }
+    _q.removeWhere((k, _) => k >= seed);
+    _eval.removeWhere((k, _) => k >= seed);
+  }
+
+  static void record(int seed, MoveQuality q, int? eval, {Set<Weakness> weak = const {}}) {
+    _trim(seed);
+    _q[seed] = q;
+    if (eval != null) _eval[seed] = eval;
+    if (weak.isNotEmpty) _weak[seed] = weak;
+  }
+
+  /// Häufigste Schwäche dieser Partie.
+  static Weakness? gameWeakness() {
+    final c = <Weakness, int>{};
+    for (final w in _weak.values.expand((x) => x)) {
+      c[w] = (c[w] ?? 0) + 1;
+    }
+    if (c.isEmpty) return null;
+    return (c.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+  }
+
+  static String _weakTip(Weakness w) => switch (w) {
+        Weakness.hangingPiece => tx('Prüfe vor jedem Zug, ob deine Figuren gedeckt sind.', 'Check before every move whether your pieces are protected.'),
+        Weakness.earlyQueen => tx('Entwickle zuerst Springer und Läufer, dann die Dame.', 'Develop knights and bishops first, then the queen.'),
+        Weakness.missedCheck => tx('Suche zuerst nach Schachgeboten und Matt.', 'Look for checks and mates first.'),
+        Weakness.kingSafety => tx('Rochiere früh und halte die Bauern vor deinem König.', 'Castle early and keep the pawns in front of your king.'),
+        Weakness.pawnStructure => tx('Achte auf deine Bauern – Doppelbauern sind schwer zu verteidigen.', 'Watch your pawns – doubled pawns are hard to defend.'),
+        Weakness.missedTactic => tx('Schau nach Gabeln und ungedeckten Figuren des Gegners.', 'Look for forks and undefended enemy pieces.'),
+        Weakness.endgame => tx('Im Endspiel: König aktivieren, Freibauern vorschieben.', 'In the endgame: activate the king, push passed pawns.'),
+      };
+
+  static List<MoveQuality> _before(int seed) {
+    final keys = _q.keys.where((k) => k < seed).toList()..sort();
+    return [for (final k in keys) _q[k]!];
+  }
+
+  static bool _isGood(MoveQuality q) => q.index <= MoveQuality.good.index;
+  static bool _isBad(MoveQuality q) => q.index >= MoveQuality.mistake.index;
+
+  /// Lob, Überraschung oder Mutmacher für diesen Zug (oder null).
+  static CoachPoint? react({
+    required int seed,
+    required MoveQuality quality,
+    required int? evalAfter,
+    required bool tactic,
+    required bool friendly,
+    required Random rnd,
+  }) {
+    if (seed <= 2) reset();
+    String pick(List<String> l) => l[rnd.nextInt(l.length)];
+    final prev = _before(seed);
+    var streak = 0;
+    for (final q in prev.reversed) {
+      if (!_isGood(q)) break;
+      streak++;
+    }
+    final lastBad = prev.isNotEmpty && _isBad(prev.last);
+    final twoBad = prev.length >= 2 && _isBad(prev.last) && _isBad(prev[prev.length - 2]);
+    final minEval = _eval.entries.where((e) => e.key < seed).fold<int?>(
+        null, (m, e) => m == null || e.value < m ? e.value : m);
+    CoachPoint good(String de, String en) => CoachPoint(CoachTone.good, tx('Lob', 'Praise'), tx(de, en));
+    CoachPoint cheer(String de, String en) => CoachPoint(CoachTone.good, tx('Kopf hoch', 'Chin up'), tx(de, en));
+
+    if (quality == MoveQuality.best && tactic) {
+      return good(
+          pick([
+            'Wow, den Zug hätte ich nicht von dir erwartet! Genau so spielen starke Spieler.',
+            'Das hätte ich dir nicht zugetraut – richtig stark gesehen! Ich bin beeindruckt.',
+            'Uff, damit habe ich nicht gerechnet. Du hast die Taktik sofort erkannt!',
+          ]),
+          pick([
+            'Wow, I did not expect that move from you! That is how strong players play.',
+            'I did not see that coming – really well spotted! I am impressed.',
+            'Oof, I did not expect that. You spotted the tactic right away!',
+          ]));
+    }
+    if (_isGood(quality) && evalAfter != null && minEval != null && minEval <= -200 && evalAfter >= -50) {
+      return good('Du hast dich zurückgekämpft! Eben stand ich noch deutlich besser, jetzt ist alles wieder offen. Genau diese Hartnäckigkeit gewinnt Partien.',
+          'You fought your way back! A moment ago I was clearly better, now it is open again. That kind of fighting spirit wins games.');
+    }
+    if (_isGood(quality) && lastBad) {
+      return good(
+          pick([
+            'Stark reagiert! Nach dem Fehler eben hast du dich sofort gefangen.',
+            'Sehr gut, du lässt dich von einem Fehler nicht aus der Ruhe bringen.',
+          ]),
+          pick([
+            'Strong reaction! You recovered right after that mistake.',
+            'Very good, one mistake does not throw you off.',
+          ]));
+    }
+    if (_isGood(quality) && streak + 1 >= 3 && (streak + 1) % 3 == 0) {
+      final n = streak + 1;
+      return good('Schon $n gute Züge in Folge! Du spielst richtig konzentriert – weiter so!',
+          'Already $n good moves in a row! You are really focused – keep it up!');
+    }
+    if (quality == MoveQuality.best && rnd.nextInt(4) == 0) {
+      return good(
+          pick([
+            'Den hätte ich so nicht von dir erwartet – sehr gut!',
+            'Genau richtig. Du wirst von Zug zu Zug besser.',
+            'Klasse! So einen Zug spielt man nicht aus Zufall.',
+          ]),
+          pick([
+            'I did not quite expect that from you – very good!',
+            'Exactly right. You get better with every move.',
+            'Great! A move like that is no accident.',
+          ]));
+    }
+    if (_isBad(quality) && twoBad) {
+      return cheer('Atme kurz durch. Prüfe vor jedem Zug drei Dinge: Gibt es ein Schach? Kann ich etwas schlagen? Was droht mein Gegner? Du schaffst das!',
+          'Take a breath. Before every move check three things: is there a check? Can I capture something? What is my opponent threatening? You can do it!');
+    }
+    if (_isBad(quality)) {
+      return cheer(
+          friendly
+              ? pick([
+                  'Kein Problem – genau dafür trainieren wir. Aus Fehlern lernt man am meisten.',
+                  'Das passiert jedem, auch Großmeistern. Wichtig ist, dass du verstehst, warum.',
+                  'Nicht schlimm! Du kannst den Zug korrigieren und es gleich besser machen.',
+                ])
+              : pick([
+                  'Passiert. Entscheidend ist, was du daraus lernst.',
+                  'Ein Fehler, keine Katastrophe. Konzentrier dich auf den nächsten Zug.',
+                ]),
+          friendly
+              ? pick([
+                  'No problem – that is exactly what training is for. Mistakes teach the most.',
+                  'That happens to everyone, even grandmasters. What matters is understanding why.',
+                  'Not a big deal! You can correct the move and do better right away.',
+                ])
+              : pick([
+                  'It happens. What matters is what you learn from it.',
+                  'A mistake, not a disaster. Focus on the next move.',
+                ]));
+    }
+    if (quality == MoveQuality.inaccuracy && rnd.nextBool()) {
+      return cheer('Du bist auf dem richtigen Weg – es fehlt nur noch ein kleines Stück.',
+          'You are on the right track – just a little bit missing.');
+    }
+    return null;
+  }
+
+  static const _general = [
+    ('Spiele mit allen Figuren: Eine Figur, die nicht mitspielt, ist wie ein Spieler auf der Bank.', 'Play with all your pieces: an idle piece is like a player on the bench.'),
+    ('Wenn du einen guten Zug gefunden hast, suche einen noch besseren.', 'When you find a good move, look for a better one.'),
+    ('Türme gehören auf offene Linien – dort, wo keine Bauern im Weg stehen.', 'Rooks belong on open files – where no pawns are in the way.'),
+    ('Bauern können nicht zurück. Überlege gut, bevor du sie ziehst.', 'Pawns cannot move back. Think before you push them.'),
+    ('Frag dich nach jedem Zug des Gegners: Warum hat er das gespielt? Was will er?', 'After every opponent move ask: why did they play that? What do they want?'),
+    ('Tausche, wenn du vorne liegst. Liegst du hinten, halte die Figuren auf dem Brett.', 'Trade when you are ahead. When behind, keep the pieces on the board.'),
+    ('Läufer mögen offene Stellungen, Springer mögen geschlossene.', 'Bishops like open positions, knights like closed ones.'),
+    ('Ein Springer am Rand ist eine Schande – im Zentrum ist er viel stärker.', 'A knight on the rim is dim – in the centre it is much stronger.'),
+    ('Gib nicht ohne Grund Schach. Ein Schach muss dir etwas bringen.', 'Do not give check without a reason. A check should gain you something.'),
+    ('Zwei Läufer zusammen sind oft stärker als Läufer und Springer.', 'Two bishops together are often stronger than bishop and knight.'),
+  ];
+
+  /// Merksatz passend zur Situation, möglichst ohne Wiederholung.
+  static CoachPoint lesson({
+    required int seed,
+    required bool hanging,
+    required bool missedMate,
+    required bool kingSafety,
+    required bool earlyQueen,
+    required bool opening,
+    required bool capture,
+    required bool endgame,
+    required bool good,
+  }) {
+    if (seed <= 2) _usedLessons.clear();
+    (String, String) text;
+    if (hanging) {
+      text = ('Vor jedem Zug fragen: Welche Figur lasse ich ungedeckt? Was kann mein Gegner danach schlagen?',
+          'Before every move ask: which piece do I leave undefended? What can my opponent capture next?');
+    } else if (missedMate) {
+      text = ('Suche immer zuerst nach Schachgeboten, dann nach Schlagzügen, dann nach Drohungen.',
+          'Always look for checks first, then captures, then threats.');
+    } else if (kingSafety) {
+      text = ('Ein sicherer König ist die halbe Miete. Rochiere früh und lass die Bauern vor dem König stehen.',
+          'A safe king is half the battle. Castle early and leave the pawns in front of the king.');
+    } else if (earlyQueen) {
+      text = ('Die Dame ist deine wertvollste Figur. Bring sie erst ins Spiel, wenn Springer und Läufer entwickelt sind.',
+          'The queen is your most valuable piece. Bring her out only after knights and bishops.');
+    } else if (capture) {
+      text = ('Zähle beim Schlagen: Wie viele Figuren greifen das Feld an, wie viele verteidigen es?',
+          'When capturing, count: how many pieces attack the square, how many defend it?');
+    } else if (endgame) {
+      text = ('Im Endspiel ist der König eine starke Figur – hol ihn ins Zentrum und hilf deinen Bauern.',
+          'In the endgame the king is a strong piece – bring it to the centre and help your pawns.');
+    } else if (opening && _usedLessons.add(-1)) {
+      text = ('Die drei Regeln der Eröffnung: Zentrum besetzen, Figuren entwickeln, König in Sicherheit bringen.',
+          'The three opening rules: take the centre, develop your pieces, get your king safe.');
+    } else {
+      var i = seed % _general.length;
+      for (var n = 0; n < _general.length && _usedLessons.contains(i); n++) {
+        i = (i + 1) % _general.length;
+      }
+      _usedLessons.add(i);
+      text = _general[i];
+    }
+    return CoachPoint(CoachTone.info, tx('Merke', 'Remember'), tx(text.$1, text.$2));
+  }
+
+  /// Kurze Bilanz der Partie für die Schlussworte des Coaches.
+  static String? summary() {
+    if (_q.isEmpty) return null;
+    final good = _q.values.where(_isGood).length;
+    final inacc = _q.values.where((q) => q == MoveQuality.inaccuracy).length;
+    final bad = _q.values.where(_isBad).length;
+    final total = _q.length;
+    final share = (good * 100 / total).round();
+    final praise = share >= 70
+        ? tx('Das war richtig stark gespielt!', 'That was really strong play!')
+        : share >= 45
+            ? tx('Da steckt schon viel Gutes drin.', 'There is a lot of good stuff in there already.')
+            : tx('Jede Partie macht dich besser – bleib dran!', 'Every game makes you better – keep going!');
+    final w = gameWeakness();
+    final lessonText = w == null
+        ? ''
+        : tx(' Daran arbeiten wir als Nächstes: ${w.label}. ${_weakTip(w)}', ' What we work on next: ${w.label}. ${_weakTip(w)}');
+    return tx(
+        'Deine Bilanz: ${good == 1 ? '1 guter Zug' : '$good gute Züge'}, ${inacc == 1 ? '1 Ungenauigkeit' : '$inacc Ungenauigkeiten'}, $bad Fehler. $praise Ich freue mich auf die nächste Partie mit dir.$lessonText',
+        'Your summary: ${good == 1 ? '1 good move' : '$good good moves'}, ${inacc == 1 ? '1 inaccuracy' : '$inacc inaccuracies'}, ${bad == 1 ? '1 mistake' : '$bad mistakes'}. $praise I look forward to our next game.$lessonText');
+  }
 }

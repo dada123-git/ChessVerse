@@ -306,8 +306,9 @@ void main() {
     expect(server.games[open.single.id]!.drawOffer, isNull);
 
     // Ben gibt auf -> Ergebnis-Fenster mit Wertung.
+    // Vorher kippt gut eine Sekunde lang der König auf dem Brett.
     await ben.resign(open.single.id);
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 16; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byKey(const Key('online_result')), findsOneWidget);

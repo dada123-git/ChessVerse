@@ -2,6 +2,7 @@ ChessRegent – Sounds
 ===================
 
 move.wav, capture.wav, check.wav, end.wav, win.wav, loss.wav, draw.wav
+Dazu die Klangpakete kristall, samt, palast und arcade (24.12.2026).
 
 Selbst erzeugt für ChessRegent (11.12.2026) mit dem Skript
 tool/make_sounds.py (reine Rechnung mit numpy, keine Aufnahmen,

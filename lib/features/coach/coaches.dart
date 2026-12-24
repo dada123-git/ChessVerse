@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/strings.dart';
 import '../puzzles/puzzle_service.dart';
+import 'coach_analyst.dart';
 import 'coach_service.dart';
 
 /// Spezialgebiet eines Trainers.
@@ -203,7 +204,10 @@ enum CoachMoment { start, check, capture, bigCapture, lostPiece, win, loss, draw
 
 /// Kommentar eines Trainers zu einem Moment (nie ein Zughinweis, außer [hint]).
 String coachComment(Persona p, CoachMoment m, {int seed = 0}) {
+  if (m == CoachMoment.start) CoachSession.reset();
   final r = Random(seed);
+  final sum = CoachSession.summary();
+  final tail = sum == null ? '' : ' $sum';
   String pick(List<String> l) => l[r.nextInt(l.length)];
   final c = p.profile;
   final friendly = p.friendly;
@@ -234,13 +238,13 @@ String coachComment(Persona p, CoachMoment m, {int seed = 0}) {
         : strict
             ? tx('Das kostet Material. Konzentration!', 'That costs material. Focus!')
             : tx('Danke für das Geschenk!', 'Thanks for the gift!'),
-    CoachMoment.win => tx('Glückwunsch, du hast mich besiegt! Das hast du dir verdient.',
-        'Congratulations, you beat me! You earned it.'),
+    CoachMoment.win => tx('Glückwunsch, du hast mich besiegt! Das hast du dir verdient.$tail',
+        'Congratulations, you beat me! You earned it.$tail'),
     CoachMoment.loss => friendly
-        ? tx('Gute Partie! Schau dir die Analyse an, dort lernst du am meisten.',
-            'Good game! Have a look at the analysis, that is where you learn most.')
-        : tx('Diesmal ich. Die Analyse zeigt dir, wo es kippte.', 'My win this time. The analysis shows where it turned.'),
-    CoachMoment.draw => tx('Remis – ein faires Ergebnis.', 'A draw – a fair result.'),
+        ? tx('Gute Partie! Schau dir die Analyse an, dort lernst du am meisten.$tail Gib nicht auf – die nächste Partie holst du dir!',
+            'Good game! Have a look at the analysis, that is where you learn most.$tail Do not give up – you will get the next one!')
+        : tx('Diesmal ich. Die Analyse zeigt dir, wo es kippte.$tail', 'My win this time. The analysis shows where it turned.$tail'),
+    CoachMoment.draw => tx('Remis – ein faires Ergebnis.$tail', 'A draw – a fair result.$tail'),
     CoachMoment.hint => tx('Mein Tipp: Schau dir das markierte Feld an.', 'My tip: look at the highlighted square.'),
   };
 }

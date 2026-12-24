@@ -13,6 +13,7 @@ import '../../core/l10n/strings.dart';
 import '../board/chess_position.dart';
 import '../rating/glicko.dart';
 import '../rating/rating_book.dart';
+import 'bot_brain.dart';
 
 /// Öffentliches Online-Profil (Tabelle `profiles`).
 /// Bedenkzeit als Text: „3+2“ oder bei Fernschach „3 Tage/Zug“.
@@ -1123,6 +1124,39 @@ abstract class OnlineApi {
   /// Neue Nachrichten in Echtzeit (alle, die ich lesen darf).
   Stream<OnlineMessage> watchMessages();
 
+  // ---------------------------------------------- Online-Gegner wie Menschen (023)
+
+  /// Meine wartende Herausforderung: Findet sich kein Mensch, nimmt nach der
+  /// Wartezeit ein Bot an (sonst kommt die Partie unverändert zurück).
+  Future<OnlineGame> botFill(String gameId);
+
+  /// Ist mein Gegner in dieser Partie ein Bot? null = Mensch.
+  Future<BotInfo?> botInfo(String gameId);
+
+  /// Zug des Bots senden (von meiner App berechnet).
+  Future<OnlineGame> botMove(
+    String gameId,
+    String uci,
+    int ply, {
+    required int thinkMs,
+    String? endResult,
+    String? endReason,
+  });
+  Future<OnlineGame> botResign(String gameId);
+  Future<OnlineGame> botAnswerDraw(String gameId, {required bool accept});
+  Future<void> botEmote(String gameId, int code);
+
+  /// Meine Zeit ist um (oder ich fange nicht an): Bot gewinnt bzw. Abbruch.
+  Future<OnlineGame> botClaimTimeout(String gameId);
+
+  /// Nur Besitzer: Bot-Schalter lesen und ändern.
+  Future<BotSettings> botSettings();
+  Future<void> setBotSettings({
+    required bool enabled,
+    required int waitSeconds,
+    required bool rated,
+  });
+
   Future<void> dispose();
 }
 
@@ -1165,6 +1199,19 @@ class FakeOnlineServer {
   /// Glicko-Wertungen je Spieler und Kategorie, Schlüssel „id|speed“.
   final ratings = <String, SpeedRating>{};
   final tournaments = <String, OnlineTournament>{};
+
+  /// Bots (wie Tabelle bot_players) und ihre Schalter (bot_settings).
+  final bots = <String, BotInfo>{};
+  BotSettings botSettings = const BotSettings();
+
+  /// Bot anlegen (für Tests): Profil + Eintrag in [bots].
+  String addBot(String name, {int rating = 1200, double tempo = 1, String opening = ''}) {
+    final id = newId();
+    profiles[id] = OnlineProfile(id: id, name: name, rating: rating, username: name,
+        friendCode: id.toUpperCase().padRight(8, 'X').substring(0, 8));
+    bots[id] = BotInfo(botId: id, rating: rating, tempo: tempo, opening: opening);
+    return id;
+  }
 
   /// Turnier-Teilnehmer: Schlüssel 'turnier|spieler' -> Beitrittszeit.
   final tournamentPlayers = <String, DateTime>{};
@@ -2466,6 +2513,160 @@ class FakeOnlineApi implements OnlineApi {
     return _finish(g, white ? '0-1' : '1-0', 'resign');
   }
 
+  // ---------------------------------------------- Bots (wie 023)
+
+  /// Als Bot handeln (für die Bot-Funktionen unten).
+  Future<T> _asBot<T>(String bot, Future<T> Function() f) async {
+    final me = _me;
+    _me = bot;
+    try {
+      return await f();
+    } finally {
+      _me = me;
+    }
+  }
+
+  String? _botOpponent(OnlineGame g) {
+    final opp = g.opponentOf(_uid);
+    return opp != null && server.bots.containsKey(opp) && g.isWhite(_uid) != null ? opp : null;
+  }
+
+  @override
+  Future<OnlineGame> botFill(String gameId) async {
+    final g = await game(gameId);
+    final s = server.botSettings;
+    if (g.status != OnlineGameStatus.waiting || g.createdBy != _uid || !s.enabled ||
+        g.isDaily || g.arenaId != null) {
+      return g;
+    }
+    String? bot;
+    if (g.invitedId != null) {
+      if (!server.bots.containsKey(g.invitedId)) return g;
+      bot = g.invitedId;
+    } else {
+      final age = server.now().difference(g.createdAt ?? server.now());
+      if (age < Duration(seconds: s.waitSeconds)) return g;
+      final my = server.profiles[_uid]!.rating;
+      final busy = {
+        for (final x in server.games.values)
+          if (x.status == OnlineGameStatus.active) ...[?x.whiteId, ?x.blackId],
+      };
+      final free = [
+        for (final b in server.bots.keys)
+          if (!busy.contains(b)) b,
+      ]..sort((a, b) => (server.profiles[a]!.rating - my).abs()
+          .compareTo((server.profiles[b]!.rating - my).abs()));
+      if (free.isEmpty) return g;
+      bot = free.first;
+    }
+    return _asBot(bot!, () => joinGame(gameId));
+  }
+
+  @override
+  Future<BotInfo?> botInfo(String gameId) async {
+    final g = await game(gameId);
+    final b = _botOpponent(g);
+    if (b == null) return null;
+    final info = server.bots[b]!;
+    return BotInfo(
+      botId: b,
+      rating: server.profiles[b]!.rating,
+      tempo: info.tempo,
+      opening: info.opening,
+    );
+  }
+
+  @override
+  Future<OnlineGame> botMove(
+    String gameId,
+    String uci,
+    int ply, {
+    required int thinkMs,
+    String? endResult,
+    String? endReason,
+  }) async {
+    final g = await game(gameId);
+    final b = _botOpponent(g);
+    if (b == null) throw const OnlineException('Nicht am Zug');
+    // Verbrauchte Zeit höchstens die geplante Bedenkzeit (wie der Server).
+    final last = g.lastMoveAt;
+    if (last != null &&
+        server.now().difference(last).inMilliseconds > thinkMs) {
+      server.games[g.id] = _copy(
+        g,
+        lastMoveAt: server.now().subtract(Duration(milliseconds: thinkMs)),
+      );
+    }
+    return _asBot(b, () => playMove(gameId, uci, ply,
+        endResult: endResult, endReason: endReason));
+  }
+
+  @override
+  Future<OnlineGame> botResign(String gameId) async {
+    final g = await game(gameId);
+    final b = _botOpponent(g);
+    if (b == null) throw const OnlineException('Nicht deine Partie');
+    if (g.status != OnlineGameStatus.active) return g;
+    return _asBot(b, () => resign(gameId));
+  }
+
+  @override
+  Future<OnlineGame> botAnswerDraw(String gameId, {required bool accept}) async {
+    final g = await game(gameId);
+    final b = _botOpponent(g);
+    if (b == null) throw const OnlineException('Nicht deine Partie');
+    if (g.status != OnlineGameStatus.active || g.drawOffer != _uid) return g;
+    return _asBot(b, () => answerDraw(gameId, accept: accept));
+  }
+
+  @override
+  Future<void> botEmote(String gameId, int code) async {
+    final g = await game(gameId);
+    final b = _botOpponent(g);
+    if (b == null) throw const OnlineException('Nicht deine Partie');
+    await _asBot(b, () => sendEmote(gameId, code));
+  }
+
+  @override
+  Future<OnlineGame> botClaimTimeout(String gameId) async {
+    final g = await game(gameId);
+    final b = _botOpponent(g);
+    if (b == null) throw const OnlineException('Nicht deine Partie');
+    if (g.status != OnlineGameStatus.active) return g;
+    if (g.isWhite(_uid) != g.whiteToMove) return g; // Bot ist am Zug
+    return _asBot(b, () => claimTimeout(gameId));
+  }
+
+  @override
+  Future<BotSettings> botSettings() async {
+    if (server.profiles[_uid]?.isAdmin != true) {
+      throw const OnlineException('Nur der Besitzer.');
+    }
+    final s = server.botSettings;
+    return BotSettings(
+      enabled: s.enabled,
+      waitSeconds: s.waitSeconds,
+      rated: s.rated,
+      bots: server.bots.length,
+    );
+  }
+
+  @override
+  Future<void> setBotSettings({
+    required bool enabled,
+    required int waitSeconds,
+    required bool rated,
+  }) async {
+    if (server.profiles[_uid]?.isAdmin != true) {
+      throw const OnlineException('Nur der Besitzer.');
+    }
+    server.botSettings = BotSettings(
+      enabled: enabled,
+      waitSeconds: waitSeconds.clamp(3, 120),
+      rated: rated,
+    );
+  }
+
   @override
   Future<OnlineGame> claimTimeout(String id) async {
     final g = await game(id);
@@ -2474,6 +2675,11 @@ class FakeOnlineApi implements OnlineApi {
     if (mine == null) throw const OnlineException('Nicht deine Partie');
     if (mine == g.whiteToMove)
       throw const OnlineException('Du bist selbst am Zug');
+    // Bot am Zug „denkt noch“ (023): kein Zeitverlust, wenn die App zu war.
+    if (server.bots.containsKey(g.whiteToMove ? g.whiteId : g.blackId) &&
+        !server.bots.containsKey(_uid)) {
+      return g;
+    }
     final elapsed = server.now().difference(g.lastMoveAt!).inMilliseconds;
     if (g.moves.length < 2) {
       if (elapsed > (g.isDaily ? g.initialMs : 60000)) {
