@@ -65,6 +65,8 @@ const kPremiumGrants = {
   'pack_play',
   'pack_art',
   'pack_fantasy',
+  'pack_legends',
+  'pack_adventure',
   'supporter',
 };
 
@@ -140,6 +142,26 @@ const kShopProducts = <ShopProduct>[
     titleEn: 'Space & sweets design pack',
     textDe: '3 Figurensätze (Weltraum, Zuckerbäcker, Roboter) und 3 Bretter (Galaxie, Zuckerguss, Platine). Dauerhaft deins.',
     textEn: '3 piece sets (Space, Confectioner, Robots) and 3 boards (Galaxy, Icing, Circuit board). Yours forever.',
+  ),
+  ShopProduct(
+    id: 'pack_legends',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_legends'},
+    titleDe: 'Designpaket Sagen & Legenden',
+    titleEn: 'Myths & legends design pack',
+    textDe: '3 Figurensätze (Wunderland, Olymp, Wikinger) und 3 Bretter (Spielkarten, Tempel, Fjord). Dauerhaft deins.',
+    textEn: '3 piece sets (Wonderland, Olympus, Vikings) and 3 boards (Playing cards, Temple, Fjord). Yours forever.',
+  ),
+  ShopProduct(
+    id: 'pack_adventure',
+    kind: ProductKind.pack,
+    priceCents: 199,
+    grants: {'pack_adventure'},
+    titleDe: 'Designpaket Abenteuer',
+    titleEn: 'Adventure design pack',
+    textDe: '3 Figurensätze (Raumflotte, Gruselschloss, Piratenbucht) und 3 Bretter (Sternenflug, Spuknacht, Karibik). Dauerhaft deins.',
+    textEn: '3 piece sets (Star fleet, Haunted castle, Pirate cove) and 3 boards (Star flight, Spooky night, Caribbean). Yours forever.',
   ),
   ShopProduct(
     id: 'pack_gala',

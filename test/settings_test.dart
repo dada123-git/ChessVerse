@@ -161,6 +161,7 @@ void main() {
 
     final emerald = find.byKey(const Key('board_emerald'));
     await tester.ensureVisible(emerald);
+    await tester.pumpAndSettle();
     await tester.tap(emerald);
     await tester.pumpAndSettle();
     expect(SettingsService.instance.value.boardTheme, 'emerald');
@@ -176,6 +177,7 @@ void main() {
 
     final fantasy = find.byKey(const Key('pieces_fantasy'));
     await tester.ensureVisible(fantasy);
+    await tester.pumpAndSettle();
     await tester.tap(fantasy);
     await tester.pumpAndSettle();
     expect(SettingsService.instance.value.pieceSet, 'fantasy');

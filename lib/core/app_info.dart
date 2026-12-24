@@ -5,7 +5,7 @@ class AppInfo {
   AppInfo._();
 
   static const String name = 'ChessRegent';
-  static const String version = 'Beta 1.1.0';
+  static const String version = 'Beta 1.2.0';
   static const String phase = 'Testversion';
 
   /// Entwickler und Urheber der App.

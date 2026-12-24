@@ -4,6 +4,14 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.2.0 – 24.12.2026
+
+Neue Themen-Designs, alle selbst gezeichnet und ohne geschützte Marken oder Filmfiguren.
+
+- Figuren: Raumflotte, Wunderland, Olymp, Wikinger, Gruselschloss, Piratenbucht.
+- Bretter: Sternenflug, Spielkarten, Tempel, Fjord, Spuknacht, Karibik.
+- Shop: Designpakete „Sagen & Legenden“ und „Abenteuer“ (je 1,99 €, Testmodus), beide in Premium enthalten.
+
 ## Beta 1.1.0 – 24.12.2026
 
 - „Passwort vergessen?“ beim Anmelden: E-Mail eingeben, Link aus der Mail antippen, neues Passwort wählen, fertig angemeldet. Abgelaufene Links werden verständlich erklärt. Braucht in Supabase einen eigenen Mail-Versand (SMTP).

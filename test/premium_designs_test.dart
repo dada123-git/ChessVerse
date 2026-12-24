@@ -62,7 +62,7 @@ void main() {
   testWidgets('Auswahl: gesperrt öffnet Shop, mit Premium wählbar',
       (tester) async {
     SettingsService.instance = SettingsService(MemoryStore());
-    await tester.binding.setSurfaceSize(const Size(390, 3400));
+    await tester.binding.setSurfaceSize(const Size(390, 5200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(const MaterialApp(home: PersonalizationPage()));
     await tester.pumpAndSettle();

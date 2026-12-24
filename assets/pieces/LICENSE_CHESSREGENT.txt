@@ -3,12 +3,19 @@ ChessRegent – eigene Figuren und Bretter
 
 Figurensätze: Regent, Art déco, Siegel, Ritterhof, Kristall, Edelholz,
               Atelier, Neon, Pixel, Katzenhof, Porzellan, Skizze,
-              Buntglas, Weltraum, Zuckerbäcker, Roboter
+              Buntglas, Weltraum, Zuckerbäcker, Roboter,
+              Raumflotte, Wunderland, Olymp, Wikinger,
+              Gruselschloss, Piratenbucht
 Bretter:      Nussbaum, Carrara, Pergament, Jade, Roségold, Sternennacht,
               Nordlicht, Gletscher, Neonstadt, Lava, Fliesen,
-              Schiefertafel, Roter Samt, Galaxie, Zuckerguss, Platine
+              Schiefertafel, Roter Samt, Galaxie, Zuckerguss, Platine,
+              Sternenflug, Spielkarten, Tempel, Fjord, Spuknacht, Karibik
 
 Eigens für ChessRegent gestaltet und per Programm gezeichnet
-(23.12.2026). Keine fremden Bilder oder Vorlagen verwendet.
+(23. und 24.12.2026). Keine fremden Bilder oder Vorlagen verwendet.
+
+Wunderland, Olymp, Wikinger, Gruselschloss und Piratenbucht greifen nur
+allgemeine Motive aus alten, gemeinfreien Geschichten und Sagen auf.
+Raumflotte ist frei erfunden und gehört zu keiner Film- oder Spielreihe.
 
 © 2026 David Erdtmann. Alle Rechte vorbehalten.

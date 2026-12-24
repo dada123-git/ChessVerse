@@ -1,0 +1,5 @@
+ChessRegent Beta 1.2.0 (Build 108) - 24.12.2026
+Basis 1.1.0+107. Neu: 6 Figurensaetze, 6 Bretter, 2 Designpakete. Keine neue SQL.
+HOCHLADEN: Inhalt von chessregent-web-1.2.zip bei Cloudflare (Worker chessregent) als neue Version.
+SELBST BAUEN
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=online.json --dart-define-from-file=impressum.json
