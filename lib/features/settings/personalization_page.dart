@@ -15,15 +15,13 @@ import 'app_settings.dart';
 import 'board_themes.dart';
 import 'settings_service.dart';
 import 'settings_widgets.dart';
+import 'motion_preview.dart';
+import 'piece_motion_page.dart';
 
 /// Personalisierung: Hell/Dunkel, Brett, Figuren, Animationen.
 /// Jede Änderung wird sofort gespeichert und in der Vorschau gezeigt.
 class PersonalizationPage extends StatelessWidget {
   const PersonalizationPage({super.key});
-
-  /// Beispielstellung für die Vorschau (Italienische Partie).
-  static final _preview = ChessPosition.fromFen(
-      'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3');
 
   @override
   Widget build(BuildContext context) {
@@ -41,10 +39,7 @@ class PersonalizationPage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
               child: SizedBox(
                 width: (box.maxHeight * 0.32).clamp(120.0, 300.0),
-                child: _PreviewBoard(
-                  position: _preview,
-                  motion: s.pieceMotion,
-                ),
+                child: MotionPreview(settings: s),
               ),
             ),
             Expanded(child: ListView(
@@ -169,18 +164,7 @@ class PersonalizationPage extends StatelessWidget {
                     onSelected: (v) =>
                         set((x) => x.copyWith(animationSpeed: v)),
                   ),
-                  ChoiceRow<PieceMotion>(
-                    title: tx('Figuren-Bewegung', 'Piece movement'),
-                    keyPrefix: 'motion',
-                    enabled: s.animations,
-                    values: PieceMotion.values,
-                    selected: s.pieceMotion,
-                    label: (v) => switch (v) {
-                      PieceMotion.glide => tx('Gleiten', 'Glide'),
-                      PieceMotion.walk => tx('Laufen', 'Walk'),
-                    },
-                    onSelected: (v) => set((x) => x.copyWith(pieceMotion: v)),
-                  ),
+                  const PieceMotionTile(),
                   SwitchRow(
                     key: const Key('set_game_show'),
                     title: tx('Spielanfang und Siegerehrung',
@@ -215,58 +199,6 @@ class PersonalizationPage extends StatelessWidget {
       },
     );
   }
-}
-
-/// Vorschau-Brett. Beim Umschalten auf „Laufen“ oder „Gleiten“ zieht der
-/// schwarze Springer einmal, damit man den Unterschied sofort sieht.
-class _PreviewBoard extends StatefulWidget {
-  const _PreviewBoard({required this.position, required this.motion});
-
-  final ChessPosition position;
-  final PieceMotion motion;
-
-  @override
-  State<_PreviewBoard> createState() => _PreviewBoardState();
-}
-
-class _PreviewBoardState extends State<_PreviewBoard> {
-  late ChessPosition _position = widget.position;
-  ChessMove _last = ChessMove(parseSquare('f1'), parseSquare('c4'));
-  int _count = 0;
-
-  @override
-  void didUpdateWidget(_PreviewBoard old) {
-    super.didUpdateWidget(old);
-    if (old.motion == widget.motion) return;
-    final from = parseSquare('g8'), to = parseSquare('f6');
-    // Erst zurückstellen (Sprung um 2 = ohne Animation), dann ziehen.
-    setState(() {
-      _position = widget.position;
-      _count += 2;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        _position = ChessPosition.fromFen(widget.position.toFen())
-          ..play(from, to);
-        _last = ChessMove(from, to);
-        _count++;
-      });
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) => ChessBoard(
-        key: const Key('preview_board'),
-        position: _position,
-        selected: _count == 0 ? parseSquare('g8') : null,
-        lastMove: _last,
-        moveCount: _count,
-        interactive: false,
-        onSquareTap: (_) {},
-        onDragStart: (_) {},
-        onDrop: (_, _) {},
-      );
 }
 
 /// Kleines 3×3-Brettmuster mit Namen.

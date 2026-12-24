@@ -27,6 +27,9 @@ enum GameSound {
 /// Technik zum Abspielen. In Tests: [SilentSoundBackend].
 abstract class SoundBackend {
   Future<void> play(GameSound sound, double volume, {SoundPack? pack});
+
+  /// Kurzer Schritt-Klang, [asset] = Pfad unter assets/.
+  Future<void> step(String asset, double volume);
   void dispose() {}
 }
 
@@ -36,6 +39,12 @@ class SilentSoundBackend implements SoundBackend {
 
   /// Zum Prüfen in Tests: was wäre gespielt worden?
   final List<GameSound> played = [];
+
+  /// Schritt-Klänge laufender Figuren.
+  final List<String> steps = [];
+
+  @override
+  Future<void> step(String asset, double volume) async => steps.add(asset);
 
   @override
   Future<void> play(GameSound sound, double volume, {SoundPack? pack}) async => played.add(sound);

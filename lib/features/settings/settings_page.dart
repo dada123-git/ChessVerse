@@ -15,6 +15,7 @@ import '../sound/sound_service.dart';
 import 'app_settings.dart';
 import 'settings_service.dart';
 import 'settings_widgets.dart';
+import 'piece_motion_page.dart';
 import 'backup_section.dart';
 import 'account_section.dart';
 
@@ -75,6 +76,7 @@ class SettingsPage extends StatelessWidget {
                     value: s.autoQueen,
                     onChanged: (v) => set((x) => x.copyWith(autoQueen: v)),
                   ),
+                  const PieceMotionTile(),
                 ],
               ),
               SettingsSection(

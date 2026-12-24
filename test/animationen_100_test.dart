@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +13,8 @@ import 'package:chessverse/features/board/game_page.dart';
 import 'package:chessverse/features/board/game_show.dart';
 import 'package:chessverse/features/board/piece_walk.dart';
 import 'package:chessverse/features/settings/app_settings.dart';
-import 'package:chessverse/features/settings/personalization_page.dart';
+import 'package:chessverse/features/settings/piece_motion_page.dart';
+import 'package:chessverse/features/settings/settings_page.dart';
 import 'package:chessverse/features/settings/settings_service.dart';
 import 'package:chessverse/features/sound/sound_service.dart';
 import 'package:chessverse/features/storage/app_data.dart';
@@ -85,8 +88,8 @@ void main() {
       }
     });
     test('Dauer ist gedeckelt, Haltung beginnt und endet auf dem Feld', () {
-      for (final s in AnimationSpeed.values) {
-        expect(walkDuration(7, s).inMilliseconds, lessThanOrEqualTo(1300));
+      for (final s in [0.5, 1.0, 2.0]) {
+        expect(walkDuration(7, s).inMilliseconds, lessThanOrEqualTo(1700));
         expect(walkDuration(1, s), lessThan(walkDuration(3, s)));
       }
       final p = walkPath(sq('g1'), sq('f3'));
@@ -273,20 +276,127 @@ void main() {
     });
   });
 
-  testWidgets('Einstellung umschalten: gespeichert, Vorschau zieht einmal', (t) async {
-    await open(t, home: const PersonalizationPage());
+  group('Anpassen', () {
+    test('Alle neuen Einstellungen überleben Speichern und Laden', () {
+      const s = AppSettings(
+          pieceMotion: PieceMotion.hop, walkSwing: WalkSwing.strong, walkTempo: 1.5,
+          walkKnightOnly: true, walkShadow: false, knightTurns: false, knightJumps: false,
+          walkSound: WalkSound.snow, walkVolume: 0.3);
+      expect(AppSettings.fromJson(s.toJson()), s);
+      // Alte Speicherstände ohne die neuen Felder und unsinnige Werte.
+      expect(AppSettings.fromJson(const {}), const AppSettings());
+      expect(AppSettings.fromJson(const {'walkTempo': 99, 'walkSound': 'x'}).walkTempo, 2);
+    });
+    test('Jeder Stil beginnt und endet still; Schwung wirkt', () {
+      final p = walkPath(sq('a1'), sq('d4'));
+      for (final m in PieceMotion.values) {
+        for (final sw in WalkSwing.values) {
+          final e = walkPose(p, 1, motion: m, swing: sw.factor);
+          expect((e.lift, e.lean, e.stretch), (0, 0, 1));
+        }
+      }
+      double top(PieceMotion m, double swing) => [
+            for (var i = 0; i <= 100; i++) walkPose(p, i / 100, motion: m, swing: swing).lift
+          ].reduce((a, b) => a > b ? a : b);
+      expect(top(PieceMotion.sneak, 1), 0);
+      expect(top(PieceMotion.hop, 1), greaterThan(top(PieceMotion.walk, 1)));
+      expect(top(PieceMotion.hop, 1.7), greaterThan(top(PieceMotion.hop, 0.5)));
+    });
+    test('Schritte: je Feld einer, übersprungene Felder zählen nicht', () {
+      final p = walkPath(sq('g1'), sq('f3'));
+      expect(footfalls(p, 0), 0);
+      expect(footfalls(p, 1), 3);
+      expect(footfalls(p, 1, occupied: {1}), 2);
+    });
+
+    testWidgets('Schritt-Klang: passend zur Figur, abschaltbar, Datei vorhanden', (t) async {
+      final backend = SilentSoundBackend();
+      SoundService.instance = SoundService(backend);
+      await walkOn();
+      await open(t);
+      await t.pumpAndSettle();
+      await move(t, 'g1', 'f3');
+      await t.pumpAndSettle();
+      expect(backend.steps, isNotEmpty);
+      expect(backend.steps.toSet(), {'sounds/steps/hooves_1.wav', 'sounds/steps/hooves_2.wav'});
+      expect(backend.played, [GameSound.move]);
+      backend.steps.clear();
+      await SettingsService.instance.update((s) => s.copyWith(walkSound: WalkSound.off));
+      await move(t, 'e7', 'e5');
+      await t.pumpAndSettle();
+      expect(backend.steps, isEmpty);
+      for (final w in WalkSound.values) {
+        if (w == WalkSound.off || w == WalkSound.auto) continue;
+        for (final n in [1, 2]) {
+          expect(File('assets/sounds/steps/${w.name}_$n.wav').existsSync(), isTrue);
+        }
+      }
+    });
+
+    testWidgets('Zug-Klang kommt erst, wenn die laufende Figur ankommt', (t) async {
+      final backend = SilentSoundBackend();
+      SoundService.instance = SoundService(backend);
+      await walkOn();
+      await open(t);
+      await t.pumpAndSettle();
+      await move(t, 'g1', 'f3');
+      await t.pump(const Duration(milliseconds: 300));
+      expect(backend.played, isEmpty);
+      await t.pump(const Duration(milliseconds: 700));
+      expect(backend.played, [GameSound.move]);
+    });
+
+    testWidgets('Nur das Pferd: andere Figuren gleiten', (t) async {
+      await walkOn();
+      await SettingsService.instance.update((s) => s.copyWith(walkKnightOnly: true));
+      await open(t);
+      await t.pumpAndSettle();
+      await move(t, 'e2', 'e4');
+      await t.pump(const Duration(milliseconds: 80));
+      expect(walkers(), findsNothing);
+      await t.pumpAndSettle();
+      await move(t, 'b8', 'c6');
+      await t.pump(const Duration(milliseconds: 80));
+      expect(walkers(), findsOneWidget);
+      await t.pumpAndSettle();
+    });
+  });
+
+  testWidgets('Einstellungen: Regler nur beim Laufen, Vorschau führt vor', (t) async {
+    await open(t, home: const PieceMotionPage());
     await t.scrollUntilVisible(find.byKey(const Key('motion_walk')), 300,
         scrollable: find.byType(Scrollable).last);
     await t.ensureVisible(find.byKey(const Key('motion_walk')));
     await t.pumpAndSettle();
+    expect(find.byKey(const Key('set_walk_tempo')), findsNothing);
     await t.tap(find.byKey(const Key('motion_walk')));
     await t.pump();
-    await t.pump();
+    await t.pump(const Duration(milliseconds: 260));
     await t.pump(const Duration(milliseconds: 100));
     expect(SettingsService.instance.value.pieceMotion, PieceMotion.walk);
     expect(walkers(), findsOneWidget);
+    for (var i = 0; i < 40; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    // Vorgeführt: Springer, Springer, Läufer.
+    expect(t.widget<ChessBoard>(find.byKey(const Key('preview_board'))).position.pieceAt(sq('c5'))?.type,
+        PieceType.bishop);
+    for (final k in ['swing_strong', 'knight_only_true', 'set_walk_shadow', 'walk_sound_magic', 'motion_demo']) {
+      await t.scrollUntilVisible(find.byKey(Key(k)), 200, scrollable: find.byType(Scrollable).last);
+      await t.pumpAndSettle();
+      expect(find.byKey(Key(k)), findsOneWidget);
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Seite ist direkt aus den Einstellungen erreichbar', (t) async {
+    await open(t, home: const SettingsPage());
+    await t.scrollUntilVisible(find.byKey(const Key('open_piece_motion')), 200,
+        scrollable: find.byType(Scrollable).last);
+    await t.ensureVisible(find.byKey(const Key('open_piece_motion')));
     await t.pumpAndSettle();
-    final back = AppSettings.fromJson(SettingsService.instance.value.toJson());
-    expect(back.pieceMotion, PieceMotion.walk);
+    await t.tap(find.byKey(const Key('open_piece_motion')));
+    await t.pumpAndSettle();
+    expect(find.byType(PieceMotionPage), findsOneWidget);
   });
 }

@@ -326,9 +326,12 @@ class _GamePageState extends State<GamePage> {
   /// Sanfte Drehung: so lange den Zug zeigen, bis die Figur angekommen ist.
   int get _turnHoldMs {
     final m = _game.lastMove?.move;
-    if (m == null || !ChessBoard.walks(context)) return 350;
+    final piece = m == null ? null : _position.pieceAt(m.to)?.type;
+    if (m == null || !ChessBoard.walks(context, piece)) return 350;
     return max(350,
-        ChessBoard.travelTime(context, m, hurry: _hurry).inMilliseconds + 50);
+        ChessBoard.travelTime(context, m, piece: piece, hurry: _hurry)
+                .inMilliseconds +
+            50);
   }
 
   @override
@@ -607,6 +610,7 @@ class _GamePageState extends State<GamePage> {
     _engine.dispose();
     _coachEngine?.dispose();
     CoachVoice.instance.skip();
+    _moveSound?.cancel();
     _ticker?.cancel();
     _moveScroll.dispose();
     super.dispose();
@@ -641,6 +645,7 @@ class _GamePageState extends State<GamePage> {
           ? PieceType.queen
           : await _askPromotion(_position.sideToMove);
       if (promotion == null) {
+        _dragged = false;
         setState(() => _selected = null); // abgebrochen
         return;
       }
@@ -845,7 +850,14 @@ class _GamePageState extends State<GamePage> {
   }
 
 
+  /// Zug-Klang, der auf die laufende Figur wartet.
+  Timer? _moveSound;
+
+  /// Letzter Zug wurde gezogen (Drag & Drop): Die Figur läuft dann nicht.
+  bool _dragged = false;
+
   void _afterMove() {
+    _moveSound?.cancel();
     _coachHint = null;
     _hint = null;
     _advice = null;
@@ -858,12 +870,20 @@ class _GamePageState extends State<GamePage> {
     if (!_coachTraining) _coachReactRated();
     final last = _game.lastMove?.move;
     if (last != null && _game.outcome == null) {
-      SoundService.instance.playForMove(
-        capture: last.captured != null || last.isEnPassant,
-        check: _position.isInCheck(_position.sideToMove),
-        gameOver: false,
-      );
+      final capture = last.captured != null || last.isEnPassant;
+      final check = _position.isInCheck(_position.sideToMove);
+      void play() => SoundService.instance
+          .playForMove(capture: capture, check: check, gameOver: false);
+      // Läuft die Figur, klackt es erst, wenn sie ankommt.
+      final piece = _position.pieceAt(last.to)?.type;
+      if (!_dragged && !_hurry && ChessBoard.walks(context, piece)) {
+        _moveSound = Timer(
+            ChessBoard.travelTime(context, last, piece: piece), play);
+      } else {
+        play();
+      }
     }
+    _dragged = false;
     _clockAfterMove();
     _scrollMovesToEnd();
     final outcome = _game.outcome;
@@ -905,10 +925,11 @@ class _GamePageState extends State<GamePage> {
       if (cancelled()) return;
     }
     final own = _game.lastMove?.move;
+    final ownPiece = own == null ? null : _position.pieceAt(own.to)?.type;
     final showMs = _intro
         ? GameShow.intro.inMilliseconds + 100
-        : clock == null && own != null && ChessBoard.walks(context)
-            ? ChessBoard.travelTime(context, own).inMilliseconds + 100
+        : clock == null && own != null && ChessBoard.walks(context, ownPiece)
+            ? ChessBoard.travelTime(context, own, piece: ownPiece).inMilliseconds + 100
             : 0;
     final results = await Future.wait([
       if (mirrorMove != null)
@@ -1509,7 +1530,10 @@ class _GamePageState extends State<GamePage> {
                   ],
                   onSquareTap: _onSquareTap,
                   onDragStart: _onDragStart,
-                  onDrop: _tryMove,
+                  onDrop: (from, to) {
+                    _dragged = true;
+                    _tryMove(from, to);
+                  },
                 ),
                 ),
                 if (_badgeSquare != null && !_turning && _feedback?.quality != null)

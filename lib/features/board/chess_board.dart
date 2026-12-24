@@ -1,9 +1,11 @@
+import 'dart:math' show max;
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../settings/app_settings.dart' show PieceMotion;
+import '../sound/walk_sounds.dart';
 import '../settings/board_themes.dart';
 import '../settings/settings_service.dart';
 import 'chess_position.dart';
@@ -44,21 +46,23 @@ class ChessBoard extends StatefulWidget {
   final int? fallenKing;
 
   /// Wie lange die Figur bei [move] unterwegs ist (0 = keine Animation).
-  /// [board] ist die Stellung vor dem Zug.
+  /// [piece] ist die ziehende Figur.
   static Duration travelTime(BuildContext context, ChessMove move,
-      {bool hurry = false}) {
+      {required PieceType? piece, bool hurry = false}) {
     final s = SettingsService.instance.value;
     if (!s.animations) return Duration.zero;
-    if (hurry || !walks(context)) return s.moveDuration;
+    if (hurry || !walks(context, piece)) return s.moveDuration;
     return walkDuration(
-        walkPath(move.from, move.to).length - 1, s.animationSpeed);
+        walkPath(move.from, move.to).length - 1, s.walkTempo);
   }
 
-  /// Laufen die Figuren? „Bewegung reduzieren“ am Gerät hat Vorrang.
-  static bool walks(BuildContext context) {
+  /// Läuft [piece] (statt zu gleiten)? „Bewegung reduzieren“ am Gerät hat
+  /// Vorrang.
+  static bool walks(BuildContext context, PieceType? piece) {
     final s = SettingsService.instance.value;
     return s.animations &&
-        s.pieceMotion == PieceMotion.walk &&
+        s.pieceMotion != PieceMotion.glide &&
+        (!s.walkKnightOnly || piece == PieceType.knight) &&
         !MediaQuery.disableAnimationsOf(context);
   }
 
@@ -127,6 +131,7 @@ class _Slide {
 class _ChessBoardState extends State<ChessBoard>
     with TickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(vsync: this)
+    ..addListener(_playSteps)
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) {
         _endSlides();
@@ -207,7 +212,9 @@ class _ChessBoardState extends State<ChessBoard>
     }
     var slides = _slidesFor(move, before, _board);
     if (slides.isEmpty) return;
-    final walk = !widget.hurry && ChessBoard.walks(context);
+    final mover = before[move.from]?.type;
+    final walk = !widget.hurry && ChessBoard.walks(context, mover);
+    _steps = 0;
     if (walk) {
       slides = [
         for (final s in slides)
@@ -224,13 +231,32 @@ class _ChessBoardState extends State<ChessBoard>
     }
     _slides = slides;
     _anim
-      ..duration = ChessBoard.travelTime(context, move, hurry: widget.hurry)
+      ..duration = ChessBoard.travelTime(context, move,
+          piece: mover, hurry: widget.hurry)
       ..forward(from: 0);
   }
 
   static _Slide _walk(Piece piece, int from, int to, List<Piece?> before) {
     final path = walkPath(from, to, before);
-    return _Slide(piece, from, to, path, occupiedSteps(path, before));
+    final jumps = piece.type == PieceType.knight &&
+        SettingsService.instance.value.knightJumps;
+    return _Slide(piece, from, to, path,
+        jumps ? occupiedSteps(path, before) : const {});
+  }
+
+  /// Schon gehörte Schritte des laufenden Zuges.
+  int _steps = 0;
+
+  /// Bei jedem Aufsetzen ein Schritt-Klang (Rochade: nur der König).
+  void _playSteps() {
+    if (_slides.isEmpty) return;
+    final slide = _slides.first;
+    final path = slide.path;
+    if (path == null) return;
+    final n = footfalls(path, _anim.value, occupied: slide.occupied);
+    if (n <= _steps) return;
+    _steps = n;
+    WalkSounds.instance.step(slide.piece.type, n);
   }
 
   /// König umkippen lassen, sobald der letzte Zug angekommen ist.
@@ -248,7 +274,9 @@ class _ChessBoardState extends State<ChessBoard>
     final m = widget.lastMove;
     final wait = m == null || old.moveCount == widget.moveCount
         ? 0
-        : ChessBoard.travelTime(context, m, hurry: widget.hurry).inMilliseconds;
+        : ChessBoard.travelTime(context, m,
+                piece: widget.position.pieceAt(m.to)?.type, hurry: widget.hurry)
+            .inMilliseconds;
     const fallMs = 650;
     _fallCurve =
         Interval(wait / (wait + fallMs), 1, curve: Curves.bounceOut);
@@ -517,6 +545,7 @@ class _ChessBoardState extends State<ChessBoard>
   Widget _walker(_Slide slide, List<int> path, double size, PieceSet pieces) {
     final piece = slide.piece;
     final turned = widget.turnAll || piece.color == widget.turnedColor;
+    final opts = SettingsService.instance.value;
     final figure = PieceView(piece, size: size, pieceSet: pieces);
     final shadow = Container(
       width: size * 0.66,
@@ -528,7 +557,10 @@ class _ChessBoardState extends State<ChessBoard>
       animation: _anim,
       builder: (context, _) {
         final p = walkPose(path, _anim.value,
+            motion: opts.pieceMotion,
+            swing: opts.walkSwing.factor,
             knight: piece.type == PieceType.knight,
+            turns: opts.knightTurns,
             mirrored: flipped != turned,
             occupied: slide.occupied);
         return Positioned(
@@ -542,10 +574,10 @@ class _ChessBoardState extends State<ChessBoard>
               quarterTurns: turned ? 2 : 0,
               child: Stack(clipBehavior: Clip.none, children: [
                 // Je höher die Figur, desto kleiner der Schatten.
-                Positioned(
+                if (opts.walkShadow) Positioned(
                   left: size * 0.17,
                   bottom: size * 0.02,
-                  child: Transform.scale(scale: 1 - 1.4 * p.lift, child: shadow),
+                  child: Transform.scale(scale: max(0.25, 1 - 1.4 * p.lift), child: shadow),
                 ),
                 Transform(
                   alignment: const Alignment(0, 0.84),

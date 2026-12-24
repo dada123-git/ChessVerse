@@ -168,5 +168,54 @@ def make_packs():
     save_pack(p, "draw", chip([523, 523], 0.16, 0.07), 0.4)
 
 
+# ── Schritt-Klänge laufender Figuren ────────────────────────────────────
+# Je Klang zwei Fassungen (linker und rechter Fuß).
+# Aufruf:  python tool/make_sounds.py steps
+def clop(f):
+    """Huf auf Holz: hohler, kurzer Doppelton."""
+    n = int(SR * 0.11)
+    t = np.arange(n) / SR
+    tone = np.sin(2 * np.pi * f * t * (1 - 0.6 * t)) * env(n, 0.001, 0.018)
+    ring = 0.45 * np.sin(2 * np.pi * f * 1.52 * t) * env(n, 0.001, 0.011)
+    return tone + ring + 0.25 * lowpass(rng.standard_normal(n), 5) * env(n, 0.0005, 0.004)
+
+
+def clank(f):
+    """Rüstung: gedämpfter Tritt mit leisem Metall."""
+    n = int(SR * 0.2)
+    t = np.arange(n) / SR
+    metal = sum(a * np.sin(2 * np.pi * f * m * t) * env(n, 0.001, d) for m, a, d in
+                ((1, 0.30, 0.040), (1.47, 0.24, 0.032), (2.09, 0.18, 0.026), (2.83, 0.12, 0.018)))
+    thud = np.sin(2 * np.pi * 120 * t) * env(n, 0.002, 0.026)
+    return mix((0, thud), (0.012, metal[: n - int(SR * 0.012)]))
+
+
+def crunch(bright, seed):
+    """Schnee: viele winzige Körner knirschen."""
+    r = np.random.default_rng(seed)
+    n = int(SR * 0.17)
+    t = np.arange(n) / SR
+    grains = np.repeat(r.random(n // 90 + 1) ** 3, 90)[:n]
+    noise = r.standard_normal(n)
+    noise = lowpass(noise, bright) - lowpass(noise, 60)
+    return noise * grains * np.sin(np.pi * np.clip(t / 0.17, 0, 1)) ** 0.7
+
+
+def make_steps():
+    p = "steps"
+    save_pack(p, "wood_1", wood(0.09, 230, 7), 0.55)
+    save_pack(p, "wood_2", wood(0.09, 200, 8), 0.5)
+    save_pack(p, "hooves_1", clop(820), 0.6)
+    save_pack(p, "hooves_2", clop(650), 0.6)
+    save_pack(p, "stone_1", mix((0, soft(95, 0.16, 0.03)), (0, 0.4 * marble(240, 0.16))), 0.75)
+    save_pack(p, "stone_2", mix((0, soft(82, 0.16, 0.03)), (0, 0.4 * marble(205, 0.16))), 0.75)
+    save_pack(p, "armor_1", clank(1330), 0.55)
+    save_pack(p, "armor_2", clank(1180), 0.55)
+    save_pack(p, "snow_1", crunch(4, 11), 0.5)
+    save_pack(p, "snow_2", crunch(5, 12), 0.5)
+    save_pack(p, "magic_1", mix((0, glass(1319, 0.3, 0.07)), (0.03, 0.5 * glass(1976, 0.27, 0.06))), 0.4)
+    save_pack(p, "magic_2", mix((0, glass(1568, 0.3, 0.07)), (0.03, 0.5 * glass(2349, 0.27, 0.06))), 0.4)
+
+
 if len(sys.argv) > 1:
-    make_packs()
+    make_steps() if sys.argv[1] == "steps" else make_packs()

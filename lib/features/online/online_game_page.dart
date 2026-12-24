@@ -1416,7 +1416,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     // Erst letzten Zug und kippenden König zeigen, dann das Ergebnis.
     final last = _game.lastMove?.move;
     final showLast = _sawLive && last != null && GameShow.enabled(context)
-        ? Future<void>.delayed(ChessBoard.travelTime(context, last) +
+        ? Future<void>.delayed(ChessBoard.travelTime(context, last,
+                piece: _game.position.pieceAt(last.to)?.type) +
             const Duration(milliseconds: 1000))
         : null;
     await _saveToHistory();

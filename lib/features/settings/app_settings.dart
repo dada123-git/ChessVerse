@@ -15,8 +15,22 @@ enum AnimationSpeed {
   final int ms;
 }
 
-/// Wie Figuren zum Zielfeld kommen: direkt gleiten oder Feld für Feld laufen.
-enum PieceMotion { glide, walk }
+/// Wie Figuren zum Zielfeld kommen: direkt gleiten, geduckt schleichen,
+/// Feld für Feld laufen oder hüpfen.
+enum PieceMotion { glide, sneak, walk, hop }
+
+/// Wie viel Schwung laufende Figuren haben (Sprunghöhe, Neigung, Streckung).
+enum WalkSwing {
+  soft(0.5),
+  normal(1),
+  strong(1.7);
+
+  const WalkSwing(this.factor);
+  final double factor;
+}
+
+/// Schritt-Klang laufender Figuren. [auto]: passend zur Figur.
+enum WalkSound { off, auto, wood, hooves, stone, armor, snow, magic }
 
 /// Sprache der Oberfläche.
 enum AppLanguage {
@@ -55,6 +69,14 @@ class AppSettings {
     this.animations = true,
     this.animationSpeed = AnimationSpeed.normal,
     this.pieceMotion = PieceMotion.glide,
+    this.walkSwing = WalkSwing.normal,
+    this.walkTempo = 1.0,
+    this.walkKnightOnly = false,
+    this.walkShadow = true,
+    this.knightTurns = true,
+    this.knightJumps = true,
+    this.walkSound = WalkSound.auto,
+    this.walkVolume = 0.6,
     this.gameShow = true,
     this.sound = true,
     this.volume = 0.7,
@@ -94,6 +116,28 @@ class AppSettings {
 
   /// Figuren gleiten oder laufen Feld für Feld.
   final PieceMotion pieceMotion;
+
+  final WalkSwing walkSwing;
+
+  /// Lauf-Tempo: 0.5 (gemütlich) bis 2.0 (flott).
+  final double walkTempo;
+
+  /// Nur der Springer läuft, alle anderen gleiten.
+  final bool walkKnightOnly;
+
+  /// Schatten unter laufenden Figuren.
+  final bool walkShadow;
+
+  /// Springer schaut in Laufrichtung.
+  final bool knightTurns;
+
+  /// Springer setzt über Figuren im Weg hinweg.
+  final bool knightJumps;
+
+  final WalkSound walkSound;
+
+  /// Lautstärke der Schritte im Verhältnis zur Gesamtlautstärke (0–1).
+  final double walkVolume;
 
   /// Auftritte zum Spielanfang und Spielende (Tor, Siegerehrung).
   final bool gameShow;
@@ -163,6 +207,14 @@ class AppSettings {
     bool? animations,
     AnimationSpeed? animationSpeed,
     PieceMotion? pieceMotion,
+    WalkSwing? walkSwing,
+    double? walkTempo,
+    bool? walkKnightOnly,
+    bool? walkShadow,
+    bool? knightTurns,
+    bool? knightJumps,
+    WalkSound? walkSound,
+    double? walkVolume,
     bool? gameShow,
     bool? sound,
     double? volume,
@@ -195,6 +247,14 @@ class AppSettings {
         animations: animations ?? this.animations,
         animationSpeed: animationSpeed ?? this.animationSpeed,
         pieceMotion: pieceMotion ?? this.pieceMotion,
+        walkSwing: walkSwing ?? this.walkSwing,
+        walkTempo: (walkTempo ?? this.walkTempo).clamp(0.5, 2.0),
+        walkKnightOnly: walkKnightOnly ?? this.walkKnightOnly,
+        walkShadow: walkShadow ?? this.walkShadow,
+        knightTurns: knightTurns ?? this.knightTurns,
+        knightJumps: knightJumps ?? this.knightJumps,
+        walkSound: walkSound ?? this.walkSound,
+        walkVolume: (walkVolume ?? this.walkVolume).clamp(0.0, 1.0),
         gameShow: gameShow ?? this.gameShow,
         sound: sound ?? this.sound,
         volume: (volume ?? this.volume).clamp(0.0, 1.0),
@@ -228,6 +288,14 @@ class AppSettings {
         'animations': animations,
         'animationSpeed': animationSpeed.name,
         'pieceMotion': pieceMotion.name,
+        'walkSwing': walkSwing.name,
+        'walkTempo': walkTempo,
+        'walkKnightOnly': walkKnightOnly,
+        'walkShadow': walkShadow,
+        'knightTurns': knightTurns,
+        'knightJumps': knightJumps,
+        'walkSound': walkSound.name,
+        'walkVolume': walkVolume,
         'gameShow': gameShow,
         'sound': sound,
         'volume': volume,
@@ -270,6 +338,18 @@ class AppSettings {
           AnimationSpeed.values, j['animationSpeed'], d.animationSpeed),
       pieceMotion: _enumByName(
           PieceMotion.values, j['pieceMotion'], d.pieceMotion),
+      walkSwing: _enumByName(WalkSwing.values, j['walkSwing'], d.walkSwing),
+      walkTempo: j['walkTempo'] is num
+          ? (j['walkTempo'] as num).toDouble().clamp(0.5, 2.0)
+          : d.walkTempo,
+      walkKnightOnly: b('walkKnightOnly', d.walkKnightOnly),
+      walkShadow: b('walkShadow', d.walkShadow),
+      knightTurns: b('knightTurns', d.knightTurns),
+      knightJumps: b('knightJumps', d.knightJumps),
+      walkSound: _enumByName(WalkSound.values, j['walkSound'], d.walkSound),
+      walkVolume: j['walkVolume'] is num
+          ? (j['walkVolume'] as num).toDouble().clamp(0.0, 1.0)
+          : d.walkVolume,
       gameShow: b('gameShow', d.gameShow),
       sound: b('sound', d.sound),
       volume: j['volume'] is num

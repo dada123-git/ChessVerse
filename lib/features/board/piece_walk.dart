@@ -76,16 +76,25 @@ Set<int> occupiedSteps(List<int> path, List<Piece?> board) => {
         if (board[path[i]] != null) i,
     };
 
-/// Dauer für [steps] Schritte. Lange Wege werden zügiger gegangen, damit
-/// kein Zug länger als 0,85 s (langsam: 1,3 s) dauert.
-Duration walkDuration(int steps, AnimationSpeed speed) {
-  final (per, cap) = switch (speed) {
-    AnimationSpeed.slow => (340, 1300),
-    AnimationSpeed.normal => (230, 850),
-    AnimationSpeed.fast => (130, 480),
-  };
+/// Dauer für [steps] Schritte beim Lauf-Tempo [tempo] (0.5 bis 2). Lange
+/// Wege werden zügiger gegangen: höchstens 0,85 s, gemütlich 1,7 s.
+Duration walkDuration(int steps, double tempo) {
+  const per = 230, cap = 850;
   // Ein einzelner Schritt braucht etwas mehr Zeit, damit man ihn sieht.
-  return Duration(milliseconds: min(cap, per * steps + per ~/ 2));
+  return Duration(
+      milliseconds: (min(cap, per * steps + per ~/ 2) / tempo).round());
+}
+
+/// Wie oft die Figur beim Fortschritt [t] schon aufgesetzt hat
+/// (für die Schritt-Klänge).
+int footfalls(List<int> path, double t, {Set<int> occupied = const {}}) {
+  final steps = path.length - 1;
+  final reached = t >= 1 ? steps : (_progress(t) * steps).floor();
+  var n = 0;
+  for (var i = 1; i <= reached; i++) {
+    if (!occupied.contains(i)) n++;
+  }
+  return n;
 }
 
 /// Weicher Verlauf von 0 nach 1.
@@ -133,12 +142,17 @@ double _turn(double x) {
 
 /// Haltung auf dem Weg [path] beim Fortschritt [t] (0 bis 1).
 ///
-/// [knight]: Der Springer galoppiert mit einem flachen Sprung je Feld und
-/// setzt in einem hohen über die Stellen [occupied] hinweg. Alle anderen
-/// Figuren schreiten ruhig. [mirrored]: Höhere Linien liegen aus
-/// Sicht der Figur links (Brett oder Figur gedreht).
+/// [motion]: Beim Laufen galoppiert der Springer ([knight]) mit einem flachen
+/// Sprung je Feld, alle anderen schreiten ruhig. Beim Hüpfen springt jede
+/// Figur, beim Schleichen bleibt jede geduckt am Boden. [swing] verstärkt oder
+/// dämpft das. Über die Stellen [occupied] setzt der Springer hinweg.
+/// [turns]: Der Springer schaut in Laufrichtung. [mirrored]: Höhere Linien
+/// liegen aus Sicht der Figur links (Brett oder Figur gedreht).
 WalkPose walkPose(List<int> path, double t,
-    {bool knight = false,
+    {PieceMotion motion = PieceMotion.walk,
+    double swing = 1,
+    bool knight = false,
+    bool turns = true,
     bool mirrored = false,
     Set<int> occupied = const {}}) {
   final steps = path.length - 1;
@@ -150,8 +164,21 @@ WalkPose walkPose(List<int> path, double t,
   final (p, direction) = _along(path, s);
   final right = mirrored ? -direction.dx : direction.dx;
   // Am Anfang und Ende steht die Figur wieder gerade.
-  final awake = _smooth(t / 0.15) * _smooth((1 - t) / 0.15);
-  if (!knight) {
+  final awake = swing * _smooth(t / 0.15) * _smooth((1 - t) / 0.15);
+
+  final net = fileOf(path.last) - fileOf(path.first);
+  final turnRound = knight && turns && (mirrored ? -net : net) > 0;
+  final facing = turnRound ? _turn(t / 0.1) * -_turn((1 - t) / 0.1) : 1.0;
+
+  if (motion == PieceMotion.sneak) {
+    // Zusammenziehen und strecken, einmal je Feld.
+    final creep = (1 - cos(2 * pi * s)) / 2;
+    return WalkPose(p.dx, p.dy,
+        lean: awake * 0.06 * right,
+        stretch: 1 - awake * (0.05 + 0.09 * creep),
+        facing: facing);
+  }
+  if (motion != PieceMotion.hop && !knight) {
     final pace = (1 - cos(2 * pi * s)) / 2;
     return WalkPose(p.dx, p.dy,
         lift: awake * (0.03 + 0.035 * pace), lean: awake * 0.07 * right);
@@ -166,12 +193,10 @@ WalkPose walkPose(List<int> path, double t,
   }
   final phase = pi * (s - start) / (land - start);
   final hop = sin(phase);
-  final jump = 0.14 + 0.18 * (land - start - 1);
-  final net = fileOf(path.last) - fileOf(path.first);
-  final turnRound = (mirrored ? -net : net) > 0;
-  final facing = turnRound ? _turn(t / 0.1) * -_turn((1 - t) / 0.1) : 1.0;
+  final jump =
+      (motion == PieceMotion.hop ? 0.24 : 0.14) + 0.18 * (land - start - 1);
   // Kopf hoch beim Absprung, runter beim Landen.
-  final pitch = 0.1 * cos(phase) * facing;
+  final pitch = knight ? 0.1 * cos(phase) * facing : 0.0;
   return WalkPose(p.dx, p.dy,
       lift: awake * jump * hop,
       lean: awake * (0.05 * right + pitch * hop),

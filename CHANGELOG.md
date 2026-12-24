@@ -4,6 +4,15 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.3.0 – 24.12.2026
+
+Figuren-Bewegung zum Anpassen (Einstellungen > Spiel > Figuren-Bewegung, eigene Seite mit Vorschau-Brett).
+
+- Vier Stile: Gleiten (Standard), Schleichen, Laufen, Hüpfen. Für alle Figuren oder nur für das Pferd.
+- Schwung, Lauf-Tempo (50–200 %), Schatten, Pferd schaut in Laufrichtung, Pferd springt über Figuren.
+- Lauf-Klänge: passend zur Figur, Holz, Hufe, Stein, Rüstung, Schnee, Zauber oder aus, mit eigener Lautstärke. Alle selbst erzeugt.
+- Läuft eine Figur, kommt der Zug-Klang erst, wenn sie ankommt.
+
 ## Beta 1.2.0 – 24.12.2026
 
 Neue Themen-Designs, alle selbst gezeichnet und ohne geschützte Marken oder Filmfiguren.
