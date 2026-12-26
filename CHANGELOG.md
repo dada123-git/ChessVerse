@@ -4,6 +4,15 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.4.2 – 26.12.2026
+
+Feedback eines Testers
+- Einstufung und Lektionen: Das Brett bleibt während einer Aufgabe auf deiner Seite und dreht sich nicht mehr nach jedem Zug.
+- Freunde herausfordern: Bedenkzeit und Farbe sind jetzt wählbar, auch Fernschach mit 24 Stunden, 3 oder 7 Tagen pro Zug (vorher immer 5+3).
+- Offene Fernschach-Einladungen bleiben 3 Tage bestehen, auch wenn du nebenbei eine schnelle Partie suchst (SQL 026).
+- Chat in der Partie: Gegen Freunde kannst du während des Spiels eigene Nachrichten schreiben. Neue Nachrichten erscheinen kurz als Sprechblase.
+- Vor der ersten eigenen Nachricht fragt die App nach dem Alter (mindestens 13) und den Chat-Regeln. Ein- und ausschalten unter Einstellungen, Online-Partien.
+
 ## Beta 1.4.1 – 25.12.2026
 
 Rückmeldungen direkt in der App (nur Besitzer-Konto)

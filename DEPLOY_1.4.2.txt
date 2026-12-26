@@ -1,0 +1,6 @@
+ChessRegent Beta 1.4.2 (Build 113) - 26.12.2026
+Basis 1.4.1+112. Neu: Feedback eines Testers (siehe CHANGELOG.md).
+1) SQL ZUERST: supabase/026_daily_challenges.sql in Supabase ausfuehren (nach 025). Kontrolle: Tabelle mit create_game und quick_match.
+2) HOCHLADEN: chessregent-web-1.4.2.zip bei Cloudflare (Worker chessregent).
+   Zurueck auf 1.4.1: Cloudflare-Version 2853b9a6-a1c3-402a-aef7-c4c88be18410 neu ausrollen.
+3) PC: update_1.4.2.zip in C:\dev\ChessVerse entpacken (nur auf Stand 1.4.1).

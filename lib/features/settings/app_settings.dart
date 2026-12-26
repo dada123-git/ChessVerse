@@ -115,6 +115,7 @@ class AppSettings {
     this.highContrast = false,
     this.confirmMoves = ConfirmMoves.daily,
     this.premoves = true,
+    this.freeChat = false,
     this.localWhiteName = '',
     this.localBlackName = '',
     this.localAutoRotate = true,
@@ -191,6 +192,10 @@ class AppSettings {
   /// Online: Zug vormerken, während der Gegner nachdenkt.
   final bool premoves;
 
+  /// Online: freier Text im Chat. Erst an, wenn der Spieler bestätigt hat,
+  /// dass er mindestens 13 ist und die Chat-Regeln einhält.
+  final bool freeChat;
+
   /// Zu zweit am Gerät: zuletzt benutzte Namen ('' = „Weiß“/„Schwarz“).
   final String localWhiteName;
   final String localBlackName;
@@ -253,6 +258,7 @@ class AppSettings {
     bool? highContrast,
     ConfirmMoves? confirmMoves,
     bool? premoves,
+    bool? freeChat,
     String? localWhiteName,
     String? localBlackName,
     bool? localAutoRotate,
@@ -293,6 +299,7 @@ class AppSettings {
         highContrast: highContrast ?? this.highContrast,
         confirmMoves: confirmMoves ?? this.confirmMoves,
         premoves: premoves ?? this.premoves,
+        freeChat: freeChat ?? this.freeChat,
         localWhiteName: localWhiteName ?? this.localWhiteName,
         localBlackName: localBlackName ?? this.localBlackName,
         localAutoRotate: localAutoRotate ?? this.localAutoRotate,
@@ -334,6 +341,7 @@ class AppSettings {
         'highContrast': highContrast,
         'confirmMoves': confirmMoves.name,
         'premoves': premoves,
+        'freeChat': freeChat,
         'localWhiteName': localWhiteName,
         'localBlackName': localBlackName,
         'localAutoRotate': localAutoRotate,
@@ -390,6 +398,7 @@ class AppSettings {
       highContrast: b('highContrast', d.highContrast),
       confirmMoves: _enumByName(ConfirmMoves.values, j['confirmMoves'], d.confirmMoves),
       premoves: b('premoves', d.premoves),
+      freeChat: b('freeChat', d.freeChat),
       localWhiteName: j['localWhiteName'] is String ? j['localWhiteName'] as String : '',
       localBlackName: j['localBlackName'] is String ? j['localBlackName'] as String : '',
       localAutoRotate: b('localAutoRotate', d.localAutoRotate),

@@ -5,6 +5,7 @@ import '../coach/coach_voice.dart';
 import '../legal/legal_page.dart';
 import '../coach/coaches.dart';
 
+import '../online/chat_rules.dart';
 import '../../core/widgets/brand_mark.dart';
 import '../../core/app_info.dart';
 import '../../core/l10n/strings.dart';
@@ -106,6 +107,18 @@ class SettingsPage extends StatelessWidget {
                             'It is played at once if it is legal.'),
                     value: s.premoves,
                     onChanged: (v) => set((x) => x.copyWith(premoves: v)),
+                  ),
+                  SwitchRow(
+                    key: const Key('set_free_chat'),
+                    title: tx('Freier Chat', 'Free text chat'),
+                    subtitle: tx(
+                        'Eigene Nachrichten an Freunde und im Clan. Ab 13 Jahren.',
+                        'Write your own messages to friends and in your clan. Ages 13 and up.'),
+                    value: s.freeChat,
+                    onChanged: (v) => v
+                        ? Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => const ChatRulesPage()))
+                        : set((x) => x.copyWith(freeChat: false)),
                   ),
                 ],
               ),

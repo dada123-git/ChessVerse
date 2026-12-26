@@ -140,6 +140,9 @@ class TaskRun {
 
   final TaskStep task;
   ChessPosition position;
+
+  /// Seite des Spielers: Er macht immer den ersten Zug der Aufgabe.
+  late final PieceColor playerSide = ChessPosition.fromFen(task.fen).sideToMove;
   int index = 0;
   int moveCount = 0;
   ChessMove? lastMove;

@@ -1979,6 +1979,18 @@ class FakeOnlineApi implements OnlineApi {
     return _withCount(c);
   }
 
+  /// Wie der Server (026): Eigene offene Herausforderungen aufräumen.
+  /// Fernschach bleibt stehen, außer [replaces] (gleicher Empfänger).
+  void _dropWaiting({bool Function(OnlineGame g)? replaces}) {
+    for (final g in server.games.values.toList()) {
+      if (g.createdBy == _uid &&
+          g.status == OnlineGameStatus.waiting &&
+          (!g.isDaily || (replaces?.call(g) ?? false))) {
+        server._emit(_copy(g, status: OnlineGameStatus.aborted));
+      }
+    }
+  }
+
   @override
   Future<OnlineGame> createGame({
     required String color,
@@ -1996,11 +2008,8 @@ class FakeOnlineApi implements OnlineApi {
     } else if (initialMs < 60000 || initialMs > 3600000) {
       throw const OnlineException('Ungültige Bedenkzeit');
     }
-    for (final g in server.games.values.toList()) {
-      if (g.createdBy == _uid && g.status == OnlineGameStatus.waiting) {
-        server._emit(_copy(g, status: OnlineGameStatus.aborted));
-      }
-    }
+    _dropWaiting(replaces: (g) =>
+        initialMs >= OnlineGame.dayMs && g.invitedId == invitedId);
     final white =
         color == 'white' || (color == 'random' && Random().nextBool());
     final g = OnlineGame(
@@ -3013,11 +3022,7 @@ class FakeOnlineApi implements OnlineApi {
               ),
         );
     if (candidates.isNotEmpty) {
-      for (final g in server.games.values.toList()) {
-        if (g.createdBy == _uid && g.status == OnlineGameStatus.waiting) {
-          server._emit(_copy(g, status: OnlineGameStatus.aborted));
-        }
-      }
+      _dropWaiting();
       return joinGame(candidates.first.id);
     }
     return createGame(

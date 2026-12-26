@@ -11,7 +11,6 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_alert.dart';
 import '../../core/widgets/royal_scaffold.dart';
-import '../board/time_chips.dart';
 import '../board/board_layout.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
@@ -23,12 +22,12 @@ import 'online_alerts.dart';
 import 'online_history.dart';
 import 'online_profile_widgets.dart';
 import 'bot_brain.dart';
+import 'challenge_sheet.dart';
+import 'chat_filter.dart';
+import 'chat_page.dart';
 import '../engine/engine_runner.dart';
 import 'online_api.dart';
 import 'online_service.dart';
-
-/// Bedenkzeiten für Online-Partien: (Minuten, Sekunden Zuschlag).
-const onlineTimeControls = [(3, 2), (5, 3), (10, 0), (15, 10)];
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -43,9 +42,6 @@ ChessGame gameFromUci(List<String> moves) {
   }
   return g;
 }
-
-/// Bedenkzeiten für Fernschach (Tage pro Zug).
-const onlineDailyDays = [1, 3, 7];
 
 String _clock(int ms) {
   final s = (ms.clamp(0, 1 << 31) / 1000).ceil();
@@ -96,17 +92,13 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   /// Eine Partie liegt gerade über der Lobby: nicht weiter nachfragen,
   /// sonst öffnet sich eine zweite Partie darüber.
   bool _inGame = false;
+
+  /// Weitere eigene Fernschach-Herausforderungen, die noch offen sind.
+  List<OnlineGame> _sentDaily = const [];
   bool _refreshing = false;
 
   OnlineApi get _api => OnlineService.instance.api;
   String get _me => OnlineService.instance.api.userId ?? '';
-
-  /// Alle wählbaren Bedenkzeiten: erst normale, dann Fernschach.
-  /// Rückgabe (Millisekunden, Zuschlag in Millisekunden).
-  static final List<(int, int)> _controls = [
-    for (final (min, inc) in onlineTimeControls) (min * 60000, inc * 1000),
-    for (final d in onlineDailyDays) (d * OnlineGame.dayMs, 0),
-  ];
 
   @override
   void initState() {
@@ -184,9 +176,21 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
                         : const Duration(minutes: 10)))
               g,
         ];
-        _waiting ??= mine
+        final sent = mine
             .where((g) => g.status == OnlineGameStatus.waiting)
-            .firstOrNull;
+            .toList();
+        // Schnelle Partie zuerst: Nur auf sie wartet man hier wirklich.
+        _waiting ??=
+            sent.where((g) => !g.isDaily).firstOrNull ?? sent.firstOrNull;
+        _sentDaily = [
+          for (final g in sent)
+            if (g.isDaily &&
+                g.id != _waiting?.id &&
+                (g.createdAt == null ||
+                    now.difference(g.createdAt!.toUtc()) <
+                        const Duration(days: 3)))
+              g,
+        ];
         _loaded = true;
       });
     } catch (e) {
@@ -219,7 +223,7 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   Future<void> _create() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final (ms, inc) = _controls[_tc];
+    final (ms, inc) = onlineControls[_tc];
     try {
       final g = await _api.createGame(
         color: _color,
@@ -238,7 +242,7 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   Future<void> _quick() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final (ms, inc) = _controls[_tc];
+    final (ms, inc) = onlineControls[_tc];
     try {
       final g = await _api.quickMatch(initialMs: ms, incrementMs: inc);
       if (!mounted) return;
@@ -254,10 +258,14 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
     }
   }
 
-  Future<void> _cancel() async {
-    final w = _waiting;
-    if (w == null) return;
-    setState(() => _waiting = null);
+  Future<void> _cancel(OnlineGame w) async {
+    setState(() {
+      if (_waiting?.id == w.id) _waiting = null;
+      _sentDaily = [
+        for (final g in _sentDaily)
+          if (g.id != w.id) g,
+      ];
+    });
     try {
       await _api.cancelGame(w.id);
     } catch (_) {}
@@ -279,6 +287,89 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   }
 
   String _name(String? id) => id == null ? '?' : (_names[id]?.name ?? '…');
+
+  String _invitedName(OnlineGame g) => g.id == widget.waitingFor?.id
+      ? (widget.waitingName ?? _name(g.invitedId))
+      : _name(g.invitedId);
+
+  /// Eigene Herausforderung, die noch niemand angenommen hat.
+  Widget _waitingCard(OnlineGame waiting, {required Key key, bool first = false}) =>
+              LuxuryCard(
+                key: key,
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        if (waiting.isDaily)
+                          Icon(Icons.mail_outline, color: AppColors.gold)
+                        else
+                        SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: AppColors.gold,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                waiting.invitedId != null
+                                    ? tx(
+                                        'Warte auf ${_invitedName(waiting)} …',
+                                        'Waiting for ${_invitedName(waiting)} …',
+                                      )
+                                    : tx(
+                                        'Warte auf einen Gegner …',
+                                        'Waiting for an opponent …',
+                                      ),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                '${waiting.timeLabel} · ${waiting.whiteId == _me ? tx('du spielst Weiß', 'you play White') : tx('du spielst Schwarz', 'you play Black')}',
+                                style: TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (waiting.isDaily)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          tx(
+                            'Fernschach: Du musst nicht warten. Die Herausforderung bleibt 3 Tage offen, '
+                                'die Partie erscheint dann oben unter „Deine laufenden Partien“.',
+                            'Daily chess: no need to wait. The challenge stays open for 3 days; '
+                                'the game then appears under “Your running games”.',
+                          ),
+                          style: TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton(
+                        key: Key(first ? 'lobby_cancel' : 'lobby_cancel_${waiting.id}'),
+                        onPressed: () => _cancel(waiting),
+                        child: Text(tx('Zurückziehen', 'Withdraw')),
+                      ),
+                    ),
+                  ],
+                ),
+              );
 
   @override
   Widget build(BuildContext context) {
@@ -342,81 +433,16 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
               ],
               const SizedBox(height: 12),
             ],
-            if (waiting != null)
-              LuxuryCard(
-                key: const Key('lobby_waiting'),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: AppColors.gold,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                waiting.invitedId != null
-                                    ? tx(
-                                        'Warte auf ${widget.waitingName ?? _name(waiting.invitedId)} …',
-                                        'Waiting for ${widget.waitingName ?? _name(waiting.invitedId)} …',
-                                      )
-                                    : tx(
-                                        'Warte auf einen Gegner …',
-                                        'Waiting for an opponent …',
-                                      ),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                '${waiting.timeLabel} · ${waiting.whiteId == _me ? tx('du spielst Weiß', 'you play White') : tx('du spielst Schwarz', 'you play Black')}',
-                                style: TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (waiting.isDaily)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          tx(
-                            'Fernschach: Du musst nicht warten. Die Herausforderung bleibt 3 Tage offen, '
-                                'die Partie erscheint dann oben unter „Deine laufenden Partien“.',
-                            'Daily chess: no need to wait. The challenge stays open for 3 days; '
-                                'the game then appears under “Your running games”.',
-                          ),
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton(
-                        key: const Key('lobby_cancel'),
-                        onPressed: _cancel,
-                        child: Text(tx('Zurückziehen', 'Withdraw')),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
+            if (waiting != null) ...[
+              _waitingCard(waiting, key: const Key('lobby_waiting'), first: true),
+              const SizedBox(height: 12),
+            ],
+            for (final g in _sentDaily) ...[
+              _waitingCard(g, key: Key('lobby_sent_${g.id}')),
+              const SizedBox(height: 12),
+            ],
+            // Auf Fernschach wartet man nicht: Weiter spielen ist möglich.
+            if (waiting == null || waiting.isDaily)
               LuxuryCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -426,56 +452,15 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
                       style: AppText.overline(),
                     ),
                     const SizedBox(height: 10),
-                    TimeChips(
-                      keyPrefix: 'lobby_tc',
-                      times: onlineTimeControls,
+                    OnlineTimePicker(
+                      keyPrefix: 'lobby',
                       selected: _tc,
                       onSelected: (i) => setState(() => _tc = i),
                     ),
                     const SizedBox(height: 10),
-                    Text(
-                      tx(
-                        'FERNSCHACH (ZEIT PRO ZUG)',
-                        'DAILY CHESS (TIME PER MOVE)',
-                      ),
-                      style: AppText.overline(),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final (i, d) in onlineDailyDays.indexed)
-                          ChoiceChip(
-                            key: Key('lobby_daily_$i'),
-                            label: Text(
-                              tx(
-                                d == 1 ? '1 Tag' : '$d Tage',
-                                d == 1 ? '1 day' : '$d days',
-                              ),
-                            ),
-                            selected: _tc == onlineTimeControls.length + i,
-                            onSelected: (_) => setState(
-                              () => _tc = onlineTimeControls.length + i,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final (c, de, en) in const [
-                          ('white', 'Weiß', 'White'),
-                          ('random', 'Zufall', 'Random'),
-                          ('black', 'Schwarz', 'Black'),
-                        ])
-                          ChoiceChip(
-                            label: Text(tx(de, en)),
-                            selected: _color == c,
-                            onSelected: (_) => setState(() => _color = c),
-                          ),
-                      ],
+                    ColorPick(
+                      selected: _color,
+                      onSelected: (c) => setState(() => _color = c),
                     ),
                     const SizedBox(height: 14),
                     GoldButton(
@@ -688,6 +673,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   bool _muted = false;
   Timer? _bubbleTimer;
 
+  /// Gegner, wenn er ein bestätigter Freund ist: Dann gibt es hier auch
+  /// den freien Chat (derselbe wie in der Freundesliste).
+  OnlineProfile? _friend;
+  StreamSubscription<OnlineMessage>? _chatSub;
+  bool _chatOpen = false;
+  bool _chatUnread = false;
+
   /// Nach 4 s neu zeichnen, damit die Sprechblase verschwindet.
   void _showBubble(String id, String text) {
     _bubbles[id] = (text, DateTime.now().add(const Duration(seconds: 4)));
@@ -747,6 +739,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _fetchEmotes();
     _ticker = Timer.periodic(const Duration(milliseconds: 250), (_) => _tick());
     _loadPlayers();
+    _loadFriend();
     _loadBot();
     if (!_active)
       WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAnnounce());
@@ -758,6 +751,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _ticker?.cancel();
     _poll?.cancel();
     _bubbleTimer?.cancel();
+    _chatSub?.cancel();
     _engine?.dispose();
     _engine = null;
     OnlineAlerts.instance.refresh();
@@ -772,6 +766,92 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       if (mounted) setState(() {});
     } catch (_) {}
   }
+
+  Future<void> _loadFriend() async {
+    final opp = _opponentId;
+    if (_spectator || opp == null) return;
+    try {
+      final f = (await _api.friends())
+          .where((f) => f.accepted && f.other.id == opp)
+          .firstOrNull;
+      if (f == null || !mounted) return;
+      setState(() => _friend = f.other);
+      _chatSub = _api.watchMessages().listen(_onChat, onError: (_) {});
+    } catch (_) {}
+  }
+
+  /// Neue Nachricht des Freundes: kurz als Sprechblase, Punkt am Chat-Knopf.
+  void _onChat(OnlineMessage m) {
+    if (!mounted || _muted || _chatOpen) return;
+    if (m.fromId != _friend?.id || !m.isWithFriend(_me, m.fromId)) return;
+    setState(() {
+      _chatUnread = true;
+      if (SettingsService.instance.value.freeChat) {
+        _showBubble(m.fromId, filterChat(m.text));
+      }
+    });
+  }
+
+  Future<void> _openChat() async {
+    final f = _friend;
+    if (f == null || _chatOpen) return;
+    setState(() {
+      _chatOpen = true;
+      _chatUnread = false;
+    });
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => Padding(
+        // Eingabefeld über der Tastatur halten.
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: SizedBox(
+          key: const Key('game_chat_sheet'),
+          height: MediaQuery.sizeOf(context).height *
+              (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0.42 : 0.6),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        f.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.display(18),
+                      ),
+                    ),
+                    IconButton(
+                      key: const Key('game_chat_close'),
+                      tooltip: tx('Schließen', 'Close'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(child: ChatView(friend: f)),
+            ],
+          ),
+        ),
+      ),
+    );
+    _chatOpen = false;
+    if (mounted) setState(() {});
+  }
+
+  /// Knopf für den freien Chat; nur wenn der Gegner ein Freund ist.
+  Widget _chatButton() => OutlinedButton.icon(
+    key: const Key('online_chat'),
+    onPressed: _openChat,
+    icon: Badge(
+      isLabelVisible: _chatUnread,
+      child: const Icon(Icons.forum_outlined),
+    ),
+    label: Text(tx('Chat', 'Chat')),
+  );
 
   /// Neue Kurznachrichten holen. Beim ersten Mal nur merken, nicht zeigen
   /// (alte Nachrichten sollen nicht erneut aufpoppen).
@@ -865,6 +945,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     return Container(
       key: Key('emote_bubble_${id == _me ? 'me' : 'opp'}'),
       margin: const EdgeInsets.only(right: 8),
+      // Eine Zeile, sonst wächst die Leiste und das Brett springt.
+      constraints: const BoxConstraints(maxWidth: 130),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.surfaceHigh,
@@ -873,6 +955,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       ),
       child: Text(
         b.$1,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
       ),
     );
@@ -1879,12 +1963,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                     icon: const Icon(Icons.flag_outlined),
                     label: Text(tx('Aufgeben', 'Resign')),
                   ),
+                  if (_friend != null) _chatButton(),
                   IconButton(
                     key: const Key('online_emote'),
                     tooltip: tx('Kurznachricht', 'Quick message'),
                     onPressed: _openEmotes,
                     icon: Icon(
-                      Icons.chat_bubble_outline,
+                      Icons.emoji_emotions_outlined,
                       color: AppColors.gold,
                     ),
                   ),
@@ -1900,12 +1985,16 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   icon: Icons.replay,
                   onPressed: _rematch,
                 ),
+              if (_friend != null) ...[
+                const SizedBox(height: 8),
+                Center(child: _chatButton()),
+              ],
               if (_canEmote)
                 Center(
                   child: TextButton.icon(
                     key: const Key('online_emote'),
                     onPressed: _openEmotes,
-                    icon: const Icon(Icons.chat_bubble_outline),
+                    icon: const Icon(Icons.emoji_emotions_outlined),
                     label: Text(tx('Kurznachricht', 'Quick message')),
                   ),
                 ),

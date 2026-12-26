@@ -482,6 +482,7 @@ void main() {
   });
 
   testWidgets('Chat-Seite: Nachricht senden und empfangen', (tester) async {
+    await SettingsService.instance.update((s) => s.copyWith(freeChat: true));
     final server = FakeOnlineServer();
     final me = FakeOnlineApi(server, name: 'Anna');
     OnlineService.instance = OnlineService(() => me);

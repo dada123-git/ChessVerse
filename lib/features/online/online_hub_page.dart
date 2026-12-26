@@ -12,6 +12,7 @@ import '../../core/widgets/royal_alert.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../home/showcase_widgets.dart';
 import 'arena_page.dart';
+import 'challenge_sheet.dart';
 import 'chat_page.dart';
 import 'clan_admin.dart';
 import 'clan_duel_page.dart';
@@ -416,12 +417,14 @@ class _FriendsPageState extends State<FriendsPage> {
 
   Future<void> _challenge(OnlineProfile p) async {
     if (_busy) return; // Doppeltipp: nur eine Einladung
+    final pick = await showChallengeSheet(context, p.name);
+    if (pick == null || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       final g = await _api.createGame(
-        color: 'random',
-        initialMs: 5 * 60000,
-        incrementMs: 3000,
+        color: pick.color,
+        initialMs: pick.initialMs,
+        incrementMs: pick.incrementMs,
         invitedId: p.id,
       );
       if (!mounted) return;
@@ -606,10 +609,7 @@ class _FriendsPageState extends State<FriendsPage> {
                           ),
                           IconButton(
                             key: Key('friend_challenge_${f.other.id}'),
-                            tooltip: tx(
-                              'Herausfordern (5+3)',
-                              'Challenge (5+3)',
-                            ),
+                            tooltip: tx('Herausfordern', 'Challenge'),
                             icon: Icon(
                               Icons.sports_esports_outlined,
                               color: AppColors.gold,

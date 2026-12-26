@@ -68,6 +68,8 @@ const errorTexts = {
       'Only leaders and officers can do that.',
   'Partie nicht gefunden':
       'Game not found',
+  'Zu viele offene Herausforderungen':
+      'Too many open challenges',
   'Partie nicht mehr offen':
       'This game is no longer open',
   'Nicht eingeladen':

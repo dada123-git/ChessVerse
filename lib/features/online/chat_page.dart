@@ -6,12 +6,14 @@ import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../settings/settings_service.dart';
 import 'chat_filter.dart';
+import 'chat_rules.dart';
 import 'online_api.dart';
 import 'online_service.dart';
 
-/// Chat mit einem Freund ([friend]) oder im Clan ([clan]).
-class ChatPage extends StatefulWidget {
+/// Chat mit einem Freund ([friend]) oder im Clan ([clan]) als eigene Seite.
+class ChatPage extends StatelessWidget {
   const ChatPage({super.key, this.friend, this.clan, this.pollInterval})
     : assert((friend == null) != (clan == null));
 
@@ -20,10 +22,52 @@ class ChatPage extends StatefulWidget {
   final Duration? pollInterval;
 
   @override
-  State<ChatPage> createState() => _ChatPageState();
+  Widget build(BuildContext context) => RoyalScaffold(
+    decor: false,
+    appBar: AppBar(
+      title: Text(
+        clan != null ? '[${clan!.tag}] ${clan!.name}' : friend!.name,
+        style: AppText.display(20),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      centerTitle: true,
+    ),
+    child: ChatView(friend: friend, clan: clan, pollInterval: pollInterval),
+  );
 }
 
-class _ChatPageState extends State<ChatPage> {
+/// Der Chat selbst (Verlauf und Eingabe), auch als Blatt über einer Partie.
+/// Solange die Chat-Regeln nicht bestätigt sind, stehen sie hier zuerst.
+class ChatView extends StatelessWidget {
+  const ChatView({super.key, this.friend, this.clan, this.pollInterval})
+    : assert((friend == null) != (clan == null));
+
+  final OnlineProfile? friend;
+  final OnlineClan? clan;
+  final Duration? pollInterval;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: SettingsService.instance,
+    builder: (context, _) => SettingsService.instance.value.freeChat
+        ? _Chat(friend: friend, clan: clan, pollInterval: pollInterval)
+        : const ChatRules(),
+  );
+}
+
+class _Chat extends StatefulWidget {
+  const _Chat({this.friend, this.clan, this.pollInterval});
+
+  final OnlineProfile? friend;
+  final OnlineClan? clan;
+  final Duration? pollInterval;
+
+  @override
+  State<_Chat> createState() => _ChatState();
+}
+
+class _ChatState extends State<_Chat> {
   final _text = TextEditingController();
   final _scroll = ScrollController();
   List<OnlineMessage> _messages = const [];
@@ -259,21 +303,7 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.clan != null
-        ? '[${widget.clan!.tag}] ${widget.clan!.name}'
-        : widget.friend!.name;
-    return RoyalScaffold(
-      decor: false,
-      appBar: AppBar(
-        title: Text(
-          title,
-          style: AppText.display(20),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        centerTitle: true,
-      ),
-      child: Column(
+    return Column(
         children: [
           Expanded(
             child: !_loaded && _error == null
@@ -358,7 +388,6 @@ class _ChatPageState extends State<ChatPage> {
             ),
           ),
         ],
-      ),
     );
   }
 }

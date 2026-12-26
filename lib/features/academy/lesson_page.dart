@@ -321,8 +321,11 @@ class _LessonPageState extends State<LessonPage> {
             lastMove: interactive ? r?.lastMove : null,
             moveCount: interactive ? r?.moveCount : null,
             hint: interactive ? _hint : show,
-            flipped: pos.sideToMove == PieceColor.black &&
-                (interactive || _step is QuizStep),
+            // Bei Aufgaben zählt die Seite, die anfängt (der Spieler). Sonst
+            // würde sich das Brett nach jedem Zug drehen.
+            flipped: interactive
+                ? r?.playerSide == PieceColor.black
+                : pos.sideToMove == PieceColor.black && _step is QuizStep,
             interactive: interactive && _canMove,
             onSquareTap: _onSquareTap,
             onDragStart: (sq) {

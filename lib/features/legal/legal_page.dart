@@ -195,7 +195,9 @@ class LegalPage extends StatelessWidget {
           'Datenschutz-Aufsichtsbehörde beschweren, z. B. in deinem Bundesland.'),
 
       _h2('11. Alter'),
-      _p('Ein Konto und die Online-Funktionen sind ab 13 Jahren erlaubt.'),
+      _p('Ein Konto und die Online-Funktionen sind ab 13 Jahren erlaubt. Der Chat mit eigenen Texten öffnet '
+          'sich erst, wenn du dein Alter (mindestens 13) und die Chat-Regeln bestätigt hast. Diese Bestätigung '
+          'steht in deinen App-Einstellungen.'),
 
       _h2('12. Änderungen'),
       _p('Wenn sich die App ändert, passen wir diese Erklärung an. Es gilt die Fassung in der App.'),
