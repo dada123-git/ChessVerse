@@ -21,10 +21,18 @@ IconData categoryIcon(RatingCategory c) => switch (c) {
 String signed(int v) =>
     ltr(v > 0 ? '+$v' : (v < 0 ? '−${-v}' : '±0'));
 
-/// Grüne/rote Pille: „Computer-Elo 1200 → 1236 (+36)“.
 /// Kategorien mit Elo, die angezeigt werden. Gegen den Computer gibt es
 /// keine Elo mehr (alte Werte bleiben intern gespeichert).
 const kEloCategories = [RatingCategory.bullet, RatingCategory.blitz, RatingCategory.rapid];
+
+/// Blitz und Rapid immer. Bullet nur, wenn man es schon gespielt hat: In der
+/// normalen Online-Suche gibt es kein Bullet, nur in Arenen und Clan-Duellen.
+List<RatingCategory> visibleEloCategories(RatingBook book) => [
+  for (final c in kEloCategories)
+    if (c != RatingCategory.bullet || book[c].games > 0) c,
+];
+
+/// Grüne/rote Pille: „Blitz-Elo 1200 → 1236 (+36)“.
 
 class EloChangePill extends StatelessWidget {
   const EloChangePill({super.key, required this.entry});
@@ -60,10 +68,10 @@ String gamesText(int n) => n == 1
     ? tx('1 Partie', '1 game')
     : tx('$n Partien', '$n games');
 
-/// Elo-Zahl mit „?“, solange sie vorläufig ist.
 /// Elo als Zahl. Vorläufig wird NICHT mit „?“ markiert, sondern daneben in
-/// Worten erklärt ([provisionalText]).
-String eloText(CategoryRating r) => '${r.rating}';
+/// Worten erklärt ([provisionalText]). Ohne gespielte Partie „–“ statt des
+/// Startwerts 1200.
+String eloText(CategoryRating r) => r.games == 0 ? '–' : '${r.rating}';
 
 /// Erklärung einer vorläufigen Wertung (leer, wenn bestätigt).
 String provisionalText(CategoryRating r) {
@@ -146,14 +154,17 @@ class RatingTile extends StatelessWidget {
                 ),
               ),
               Text(
-                provisional
+                rating.games == 0
+                    ? tx('Noch keine Wertung', 'No rating yet')
+                    : provisional
                     ? tx('Vorläufig · ${gamesText(rating.games)}', 'Provisional · ${gamesText(rating.games)}')
                     : gamesText(rating.games),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: AppColors.textMuted, fontSize: 11.5),
               ),
-              Text(
+              if (rating.games > 0)
+                Text(
                 rating.peak == null
                     ? tx('Rekord: –', 'Best: –')
                     : tx('Rekord: ${rating.peak}', 'Best: ${rating.peak}'),
@@ -169,7 +180,7 @@ class RatingTile extends StatelessWidget {
   }
 }
 
-/// Vier Kacheln nebeneinander (schmal: 2 × 2).
+/// Eine Kachel je Bedenkzeit nebeneinander.
 class RatingTiles extends StatelessWidget {
   const RatingTiles({super.key, required this.book, this.onTap});
 
@@ -180,13 +191,14 @@ class RatingTiles extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final perRow = c.maxWidth < 520 ? 2 : 4;
+        final cats = visibleEloCategories(book);
+        final perRow = c.maxWidth < 520 ? 2 : cats.length;
         final w = (c.maxWidth - 8 * (perRow - 1)) / perRow;
         return Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final cat in kEloCategories)
+            for (final cat in cats)
               SizedBox(
                 width: w,
                 child: RatingTile(

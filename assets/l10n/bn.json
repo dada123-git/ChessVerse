@@ -3170,5 +3170,10 @@
 "Under 13? You can still send ready-made quick messages such as “Good luck!” during a game.": "বয়স 13-এর কম? খেলার সময় তবু “শুভকামনা!”-র মতো তৈরি দ্রুত বার্তা পাঠাতে পারবেন।",
 "Free text chat": "মুক্ত চ্যাট",
 "Write your own messages to friends and in your clan. Ages 13 and up.": "বন্ধুদের ও ক্ল্যানে নিজের বার্তা লিখুন। 13 বছর বা তার বেশি।",
-"1 day": "1 দিন"
+"1 day": "1 দিন",
+"No rating yet": "এখনও রেটিং নেই",
+"{0} Elo": "{0} Elo",
+"This game does not count towards your Elo.": "এই গেমটি আপনার Elo-তে গণনা হয় না।",
+" · {0} games · {1} wins": " · {0} গেম · {1} জয়",
+"{0} member": "{0} সদস্য"
 }

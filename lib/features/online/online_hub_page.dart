@@ -11,6 +11,8 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_alert.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../home/showcase_widgets.dart';
+import '../rating/rating_widgets.dart';
+import '../storage/app_data.dart';
 import 'arena_page.dart';
 import 'challenge_sheet.dart';
 import 'chat_page.dart';
@@ -22,6 +24,7 @@ import 'online_game_page.dart';
 import 'online_models.dart';
 import 'online_page.dart';
 import 'online_service.dart';
+import 'player_ratings.dart';
 import 'online_social_page.dart';
 import 'friend_tournament_page.dart';
 import 'leaderboard_page.dart';
@@ -63,7 +66,7 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
     final s = OnlineService.instance;
     if (!s.configured) return const OnlinePreviewPage();
     return ListenableBuilder(
-      listenable: s,
+      listenable: Listenable.merge([s, AppData.instance]),
       builder: (context, _) {
         final me = s.me;
         return RoyalScaffold(
@@ -125,11 +128,12 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
                   ].join('\n'),
                   leading: OnlineAvatar(profile: me, size: 58),
                   stats: [
-                    StatCell(
-                      Icons.trending_up,
-                      '${me.rating}',
-                      tx('Online-Wertung', 'Online rating'),
-                    ),
+                    for (final c in visibleEloCategories(AppData.instance.ratings))
+                      StatCell(
+                        categoryIcon(c),
+                        eloText(AppData.instance.ratings[c]),
+                        tx('${c.label}-Elo', '${c.label} Elo'),
+                      ),
                     StatCell(
                       Icons.sports_esports_outlined,
                       '${me.gamesPlayed}',
@@ -344,11 +348,10 @@ Widget _playerRow(
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text(
-              tx(
-                'Wertung ${p.rating} · ${p.gamesPlayed} Partien',
-                'Rating ${p.rating} · ${p.gamesPlayed} games',
-              ),
+            PlayerRatingText(
+              playerId: p.id,
+              after: ' · ${gamesText(p.gamesPlayed)}',
+              maxLines: 2,
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ],
@@ -750,8 +753,6 @@ class _ClansPageState extends State<ClansPage> {
                       stats: [
                         StatCell(Icons.groups_outlined, '${members.length}',
                             tx('Mitglieder', 'Members')),
-                        StatCell(Icons.trending_up,
-                            '${members.isEmpty ? 0 : (members.fold<int>(0, (s, m) => s + m.player.rating) / members.length).round()}', tx('Ø Wertung', 'Avg rating')),
                         StatCell(
                             Icons.sports_esports_outlined,
                             '${members.fold<int>(0, (s, m) => s + m.player.gamesPlayed)}',

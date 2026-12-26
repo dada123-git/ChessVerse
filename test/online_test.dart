@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:chessverse/features/rating/rating_book.dart';
 import 'package:chessverse/app.dart';
 import 'package:chessverse/core/l10n/strings.dart';
 import 'package:chessverse/core/theme/app_colors.dart';
@@ -1310,9 +1311,11 @@ void main() {
     expect(st.opponents.first, b.userId);
     expect(st.vs[b.userId]!.wins, 3);
     expect(st.vs[c.userId]!.short, '0 S · 1 R · 1 N');
-    expect(st.ratings.length, 5);
-    expect(st.ratings.first, 1362);
-    expect(st.ratings.last, (await a.myProfile()).rating);
+    // Verlauf je Bedenkzeit getrennt, nichts wird vermischt.
+    expect(st.ratings[RatingCategory.blitz], hasLength(3));
+    expect(st.ratings[RatingCategory.blitz]!.first, 1362);
+    expect(st.ratings[RatingCategory.rapid], hasLength(1));
+    expect(st.ratings[RatingCategory.bullet]!.single, (await a.myProfile()).rating);
     expect(st.bestStreak, 2);
     expect(st.currentStreak, 1);
     expect(st.bestWinRating, 1200);
@@ -1345,7 +1348,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(ChessVerseApp(key: UniqueKey(), home: const OnlineStatsPage()));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byKey(const Key('ostats_chart')), findsOneWidget);
+    expect(find.byKey(const Key('ostats_chart_blitz')), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const Key('ostats_total'))).data, '2 S · 0 R · 0 N');
     expect(find.byKey(const Key('ostats_speed_blitz')), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('ostats_vs_Ben')), 200,

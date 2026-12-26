@@ -44,7 +44,7 @@ class RanksPage extends StatelessWidget {
               const SizedBox(height: 22),
               SectionHeader(tx('Rang je Wertung', 'Rank per rating')),
               const SizedBox(height: 10),
-              for (final c in RatingCategory.values) ...[
+              for (final c in visibleEloCategories(book)) ...[
                 _CategoryRankRow(category: c, rating: book[c]),
                 const SizedBox(height: 8),
               ],
@@ -203,7 +203,9 @@ class _CategoryRankRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   rank?.title ??
-                      (left > 0
+                      (rating.games == 0
+                          ? tx('Noch keine Wertung', 'No rating yet')
+                          : left > 0
                           ? tx('Vorläufig · noch $left ${left == 1 ? 'Partie' : 'Partien'}',
                               'Provisional · $left more ${left == 1 ? 'game' : 'games'}')
                           : tx('Vorläufig · Wertung noch unsicher', 'Provisional · rating uncertain')),

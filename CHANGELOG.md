@@ -4,6 +4,26 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.4.4 – 26.12.2026
+
+Elo je Bedenkzeit
+- Statt einer „Online-Wertung“, die zwischen Blitz und Rapid sprang, gibt es überall getrennte, beschriftete Zahlen: Blitz-Elo und Rapid-Elo.
+- Ohne gespielte Partie steht dort „Noch keine Wertung“ statt 1200.
+- Bullet erscheint nur, wenn du es schon gespielt hast (geht nur in Arenen und Clan-Duellen).
+- In einer Partie, in der Lobby und in Arenen steht die Elo der jeweiligen Bedenkzeit. Am Ende siehst du, welche Elo sich geändert hat.
+- Der Wertungsverlauf in der Online-Statistik ist nach Bedenkzeit getrennt.
+- Die Computer-Zeile unter „Ränge“ und der gemischte Elo-Durchschnitt bei Clans sind weg.
+
+## Beta 1.4.3 – 26.12.2026
+
+Sprache leichter finden (Wunsch eines Testers)
+- Neuer Sprachknopf mit Weltkugel auf dem Begrüßungsbildschirm und oben auf der Startseite. Jede Sprache steht dort in ihrer eigenen Schreibweise.
+- In den Einstellungen steht die Sprache jetzt ganz oben.
+- Beim allerersten Start übernimmt die App die Sprache des Geräts; gibt es sie nicht, erscheint Englisch. Eine schon gewählte Sprache bleibt.
+
+Russisch
+- Neue Sprache: Russisch (alle Texte). Züge stehen in internationaler Schreibweise (Nf3), Datum und Kommazahlen in russischer.
+
 ## Beta 1.4.2 – 26.12.2026
 
 Feedback eines Testers

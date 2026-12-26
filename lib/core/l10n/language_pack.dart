@@ -9,7 +9,8 @@ import 'translations.dart';
 class LanguagePack {
   LanguagePack._();
 
-  /// Schriften (Noto Sans, OFL) für Sprachen ohne lateinische Buchstaben,
+  /// Schriften (Noto Sans, OFL) für Schriftzeichen, die in den mitgelieferten
+  /// Schriften fehlen (Russisch ist in Roboto und Playfair Display enthalten),
   /// Name wie die Datei in assets/fonts. Die chinesische enthält rund 3.800
   /// Zeichen.
   static const fonts = [

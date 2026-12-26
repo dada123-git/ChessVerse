@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../feedback/feedback_page.dart';
+import '../rating/rating_book.dart';
 import '../rating/rating_widgets.dart';
 import '../rating/ranks_page.dart';
 import '../rating/royal_rank.dart';
@@ -668,7 +669,7 @@ class _EloSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final book = data.ratings;
-    final online = book.bestConfirmedOnline();
+    final played = [for (final c in RatingCategory.online) if (book[c].games > 0) c];
     TextStyle line([Color? col]) =>
         TextStyle(color: col ?? AppColors.text, fontSize: 13.5, fontWeight: FontWeight.w600);
     // Gegen den Computer gibt es keine Elo mehr – nur Online-Wertungen.
@@ -676,10 +677,14 @@ class _EloSummary extends StatelessWidget {
       key: const Key('profile_elo_summary'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (online != null)
-          Text(tx('Online-Elo (${online.$1.label}): ${online.$2}',
-              'Online Elo (${online.$1.label}): ${online.$2}'), style: line())
-        else
+        for (final c in played)
+          Text(
+            tx('${c.label}-Elo ${book[c].rating}', '${c.label} Elo ${book[c].rating}') +
+                (book[c].provisional() ? tx(' · vorläufig', ' · provisional') : ''),
+            key: Key('profile_elo_${c.name}'),
+            style: line(),
+          ),
+        if (played.isEmpty)
           Text(tx('Noch keine Online-Elo', 'No online Elo yet'),
               key: const Key('profile_no_online_elo'), style: line()),
         Text(

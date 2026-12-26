@@ -11,6 +11,7 @@ import 'package:chessverse/features/board/chess_position.dart';
 import 'package:chessverse/features/coach/coach_analyst.dart';
 import 'package:chessverse/features/library/openings_page.dart';
 import 'package:chessverse/features/profile/game_labels.dart';
+import 'package:chessverse/features/home/home_page.dart';
 import 'package:chessverse/features/settings/app_settings.dart';
 import 'package:chessverse/features/settings/settings_page.dart';
 import 'package:chessverse/features/settings/settings_service.dart';
@@ -106,6 +107,10 @@ void main() {
     expect(dateText(DateTime(2026, 12, 4)), '2026-12-04');
     await _use(AppLanguage.hi);
     expect(dateText(DateTime(2026, 12, 4)), '04/12/2026');
+    await _use(AppLanguage.ru);
+    expect([san('Sf3'), san('Dxd8#'), san('0-0')], ['Nf3', 'Qxd8#', 'O-O']);
+    expect(formatEval(120), '+1,2');
+    expect(dateText(DateTime(2026, 12, 4)), '04.12.2026');
     AppStrings.current = const StringsDe();
     expect(dateText(DateTime(2026, 12, 4)), '04.12.2026');
   });
@@ -120,6 +125,23 @@ void main() {
     expect(_plain(t), 'فوز Anna');
     await _use(AppLanguage.es);
     expect(formatEval(120), '+1,2');
+  });
+
+  test('Erster Start: Sprache des Geräts, gespeicherte Wahl bleibt', () async {
+    expect(AppLanguage.forDevice(['ru']), AppLanguage.ru);
+    expect(AppLanguage.forDevice(['in']), AppLanguage.id);
+    expect(AppLanguage.forDevice(['tr', 'de', 'en']), AppLanguage.de);
+    expect(AppLanguage.forDevice(['tr']), AppLanguage.en);
+    expect(AppLanguage.forDevice([]), AppLanguage.en);
+    final store = MemoryStore();
+    final first = SettingsService(store);
+    await first.load();
+    await first.useDeviceLanguage(['es']);
+    expect(first.value.language, AppLanguage.es);
+    final second = SettingsService(store);
+    await second.load();
+    await second.useDeviceLanguage(['fr']);
+    expect(second.value.language, AppLanguage.es);
   });
 
   group('Oberfläche', () {
@@ -154,6 +176,25 @@ void main() {
       for (final l in [...AppLanguage.values, AppLanguage.de]) {
         await pick(l);
       }
+    });
+
+    testWidgets('Sprachknopf auf der Startseite', (tester) async {
+      tester.view.physicalSize = const Size(320, 700);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ChessVerseApp(home: HomePage(onPlayNow: () {})));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('DE'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('home_language')));
+      await tester.pumpAndSettle();
+      final english = find.byKey(const Key('pick_lang_en'));
+      await tester.tap(english);
+      await tester.pumpAndSettle();
+      expect(english, findsNothing);
+      expect(SettingsService.instance.value.language, AppLanguage.en);
+      expect(find.text('EN'), findsOneWidget);
+      expect(find.text('Play now'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
 
     test('Sprache bleibt nach Neustart erhalten', () async {

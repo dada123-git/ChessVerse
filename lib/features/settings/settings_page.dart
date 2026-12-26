@@ -45,6 +45,20 @@ class SettingsPage extends StatelessWidget {
               ),
               const SizedBox(height: 22),
               SettingsSection(
+                title: tr.language,
+                icon: Icons.translate,
+                children: [
+                  ChoiceRow<AppLanguage>(
+                    title: tr.language,
+                    keyPrefix: 'lang',
+                    values: AppLanguage.values,
+                    selected: s.language,
+                    label: (l) => l.nativeName,
+                    onSelected: (l) => set((x) => x.copyWith(language: l)),
+                  ),
+                ],
+              ),
+              SettingsSection(
                 title: tr.game,
                 icon: Icons.sports_esports_outlined,
                 children: [
@@ -213,20 +227,6 @@ class SettingsPage extends StatelessWidget {
                             : null,
                       ),
                     ]),
-                  ),
-                ],
-              ),
-              SettingsSection(
-                title: tr.language,
-                icon: Icons.translate,
-                children: [
-                  ChoiceRow<AppLanguage>(
-                    title: tr.language,
-                    keyPrefix: 'lang',
-                    values: AppLanguage.values,
-                    selected: s.language,
-                    label: (l) => l.nativeName,
-                    onSelected: (l) => set((x) => x.copyWith(language: l)),
                   ),
                 ],
               ),

@@ -17,13 +17,17 @@ class StringsTable extends AppStrings {
         AppLanguage.es ||
         AppLanguage.fr ||
         AppLanguage.pt ||
-        AppLanguage.id =>
+        AppLanguage.id ||
+        AppLanguage.ru =>
           true,
         _ => false,
       };
   @override
-  DateOrder get dateOrder =>
-      lang == AppLanguage.zh ? DateOrder.iso : DateOrder.slashes;
+  DateOrder get dateOrder => switch (lang) {
+        AppLanguage.zh => DateOrder.iso,
+        AppLanguage.ru => DateOrder.dots,
+        _ => DateOrder.slashes,
+      };
   @override
   String get localeTag => lang.localeTag;
 

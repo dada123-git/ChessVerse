@@ -16,6 +16,7 @@ import '../board/chess_board.dart';
 import '../board/chess_position.dart';
 import '../board/game_show.dart';
 import '../board/move_strip.dart';
+import '../rating/rating_widgets.dart' show signed;
 import '../settings/app_settings.dart';
 import '../settings/settings_service.dart';
 import 'online_alerts.dart';
@@ -28,6 +29,7 @@ import 'chat_page.dart';
 import '../engine/engine_runner.dart';
 import 'online_api.dart';
 import 'online_service.dart';
+import 'player_ratings.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -539,8 +541,10 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          Text(
-                            '${g.timeLabel} · ${tx('Wertung', 'Rating')} ${_names[g.createdBy]?.rating ?? '–'}',
+                          PlayerRatingText(
+                            playerId: g.createdBy,
+                            only: g.category,
+                            before: '${g.timeLabel} · ',
                             style: TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 12,
@@ -1598,12 +1602,20 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             const Duration(milliseconds: 1000))
         : null;
     await _saveToHistory();
-    final before = OnlineService.instance.me?.rating;
     await OnlineService.instance.refreshMe();
-    final after = OnlineService.instance.me?.rating;
+    PlayerRatings.instance.forget([?_g.whiteId, ?_g.blackId]);
+    // Die Partie-Meldung kann vor der Wertung ankommen: einmal nachladen.
+    if (_g.status == OnlineGameStatus.finished && _g.ratingAfterFor(_me) == null) {
+      try {
+        final fresh = await _api.game(_g.id);
+        if (mounted) setState(() => _g = fresh);
+      } catch (_) {}
+    }
     await showLast;
     if (!mounted) return;
-    final diff = (before != null && after != null) ? after - before : 0;
+    final after = _g.ratingAfterFor(_me);
+    final diff = _g.ratingChangeFor(_me) ?? 0;
+    final cat = _g.category.label;
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1623,15 +1635,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         actionsAlignment: MainAxisAlignment.center,
         content: Text(
           textAlign: TextAlign.center,
-          diff == 0
+          after == null
               ? tx(
-                  'Online-Wertung: ${after ?? '–'}',
-                  'Online rating: ${after ?? '–'}',
+                  'Diese Partie zählt nicht für die Elo.',
+                  'This game does not count towards your Elo.',
                 )
-              : tx(
-                  'Online-Wertung: $after (${diff > 0 ? '+' : ''}$diff)',
-                  'Online rating: $after (${diff > 0 ? '+' : ''}$diff)',
-                ),
+              : tx('$cat-Elo $after', '$cat Elo $after') +
+                    (diff == 0 ? '' : ' (${signed(diff)})'),
         ),
         actions: [
           TextButton(
@@ -1696,9 +1706,11 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 if (p != null)
-                  Text(
-                    '${p.country == null ? '' : '${countryFlag(p.country!)} '}${p.rating}',
-                    maxLines: 1,
+                  PlayerRatingText(
+                    key: Key(white ? 'online_elo_white' : 'online_elo_black'),
+                    playerId: p.id,
+                    only: _g.category,
+                    before: p.country == null ? '' : '${countryFlag(p.country!)} ',
                     style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                   ),
               ],

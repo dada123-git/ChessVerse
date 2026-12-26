@@ -10,9 +10,11 @@ import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../board/time_chips.dart';
+import '../rating/rating_book.dart';
 import 'online_api.dart';
 import 'online_game_page.dart';
 import 'online_service.dart';
+import 'player_ratings.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -601,6 +603,7 @@ class _ArenaPageState extends State<ArenaPage> {
             for (final (i, s) in table.indexed) ...[
               _StandingRow(
                 rank: i + 1,
+                category: RatingCategory.forTime(a.initialMs ~/ 1000, a.incrementMs ~/ 1000),
                 s: s,
                 me: s.player.id == _me,
                 podium: over && i < 3,
@@ -675,12 +678,16 @@ class _DuelScore extends StatelessWidget {
 class _StandingRow extends StatelessWidget {
   const _StandingRow({
     required this.rank,
+    required this.category,
     required this.s,
     required this.me,
     required this.podium,
     this.tag,
   });
   final int rank;
+
+  /// Bedenkzeit der Arena: nur diese Wertung wird gezeigt.
+  final RatingCategory category;
   final ArenaStanding s;
   final bool me;
   final bool podium;
@@ -710,10 +717,12 @@ class _StandingRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              Text(
-                tx(
-                  '${s.player.rating} · ${s.games} Partien · ${s.wins} Siege',
-                  '${s.player.rating} · ${s.games} games · ${s.wins} wins',
+              PlayerRatingText(
+                playerId: s.player.id,
+                only: category,
+                after: tx(
+                  ' · ${s.games} Partien · ${s.wins} Siege',
+                  ' · ${s.games} games · ${s.wins} wins',
                 ),
                 style: TextStyle(color: AppColors.textMuted, fontSize: 12),
               ),

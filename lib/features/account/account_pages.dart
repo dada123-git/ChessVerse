@@ -15,6 +15,7 @@ import '../../core/widgets/royal_scaffold.dart';
 import '../online/online_api.dart';
 import '../online/online_profile_widgets.dart';
 import '../online/online_service.dart';
+import '../settings/language_button.dart';
 import '../storage/models.dart' show kAvatarColors;
 import '../legal/legal_page.dart';
 import 'account_service.dart';
@@ -83,6 +84,8 @@ class WelcomePage extends StatelessWidget {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
           children: [
+            const Center(child: LanguageButton(key: Key('welcome_language'))),
+            const SizedBox(height: 26),
             const Center(child: BrandMark(size: 96)),
             const SizedBox(height: 18),
             Text(AppInfo.name, textAlign: TextAlign.center, style: AppText.display(34)),

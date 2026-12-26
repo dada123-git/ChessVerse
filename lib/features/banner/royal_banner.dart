@@ -83,10 +83,14 @@ class BannerInfo {
       );
     }
     // Gegen den Computer gibt es keine Elo: ohne Online-Wertung kein Rang.
+    final cat = d.ratings.headlineOnline();
     return BannerInfo(
       profile: d.profile,
       rank: null,
-      eloLabel: tx('Noch keine Online-Elo', 'No online Elo yet'),
+      eloLabel: cat == null
+          ? tx('Noch keine Online-Elo', 'No online Elo yet')
+          : tx('${cat.label}-Elo ${d.ratings[cat].rating}',
+              '${cat.label} Elo ${d.ratings[cat].rating}'),
       provisional: true,
     );
   }

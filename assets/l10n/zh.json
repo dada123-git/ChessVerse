@@ -3170,5 +3170,10 @@
 "Under 13? You can still send ready-made quick messages such as “Good luck!” during a game.": "未满 13 岁？对局中仍可发送“祝你好运！”等现成的快捷消息。",
 "Free text chat": "自由聊天",
 "Write your own messages to friends and in your clan. Ages 13 and up.": "给好友和在俱乐部中发送自己写的消息。需年满 13 岁。",
-"1 day": "1天"
+"1 day": "1天",
+"No rating yet": "暂无等级分",
+"{0} Elo": "{0} Elo",
+"This game does not count towards your Elo.": "本局不计入你的 Elo。",
+" · {0} games · {1} wins": " · {0} 局 · {1} 胜",
+"{0} member": "{0} 名成员"
 }

@@ -84,7 +84,7 @@ class _EloStatsSectionState extends State<EloStatsSection> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final c in kEloCategories)
+            for (final c in visibleEloCategories(book))
               ChoiceChip(
                 key: Key('elo_tab_${c.name}'),
                 avatar: Icon(categoryIcon(c), size: 16),
@@ -114,7 +114,9 @@ class _EloStatsSectionState extends State<EloStatsSection> {
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 5),
                       child: Text(
-                        state.provisional()
+                        state.games == 0
+                            ? '${tx('${_cat.label}-Elo', '${_cat.label} Elo')} · ${tx('Noch keine Wertung', 'No rating yet')}'
+                            : state.provisional()
                             ? tx('${_cat.label}-Elo · vorläufig',
                                 '${_cat.label} Elo · provisional')
                             : tx('${_cat.label}-Elo · ± ${state.current().rd.round()}',

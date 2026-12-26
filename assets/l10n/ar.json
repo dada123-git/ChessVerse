@@ -3170,5 +3170,10 @@
 "Under 13? You can still send ready-made quick messages such as “Good luck!” during a game.": "أقل من 13 عامًا؟ يمكنك مع ذلك إرسال رسائل سريعة جاهزة أثناء المباراة مثل «حظًا سعيدًا!».",
 "Free text chat": "دردشة حرة",
 "Write your own messages to friends and in your clan. Ages 13 and up.": "اكتب رسائلك الخاصة للأصدقاء وفي عشيرتك. من عمر 13 عامًا فأكثر.",
-"1 day": "يوم واحد"
+"1 day": "يوم واحد",
+"No rating yet": "لا تصنيف بعد",
+"{0} Elo": "إيلو {0}",
+"This game does not count towards your Elo.": "لا تُحتسب هذه المباراة في إيلو الخاص بك.",
+" · {0} games · {1} wins": " · {0} مباريات · {1} انتصارات",
+"{0} member": "{0} عضو"
 }

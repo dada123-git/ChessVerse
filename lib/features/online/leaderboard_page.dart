@@ -9,7 +9,9 @@ import '../../features/home/showcase_widgets.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../rating/rating_book.dart';
 import '../rating/royal_rank.dart';
+import '../storage/app_data.dart';
 import '../storage/key_value_store.dart';
 import 'online_api.dart';
 import 'online_profile_widgets.dart';
@@ -277,7 +279,14 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
     runSpacing: 8,
     children: [
       for (final b in switch (_tab) {
-        _Tab.elo => const [LeaderBoard.bullet, LeaderBoard.blitz, LeaderBoard.rapid],
+        // Bullet nur, wenn man es selbst schon gespielt hat (Arena, Clan-Duell).
+        _Tab.elo => [
+          if (_board == LeaderBoard.bullet ||
+              AppData.instance.ratings[RatingCategory.bullet].games > 0)
+            LeaderBoard.bullet,
+          LeaderBoard.blitz,
+          LeaderBoard.rapid,
+        ],
         _Tab.puzzles => const [LeaderBoard.puzzle, LeaderBoard.rush],
         _ => const [LeaderBoard.week, LeaderBoard.month],
       })
@@ -638,8 +647,8 @@ class _LeaderboardPageState extends State<LeaderboardPage> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        tx('${c.members} ${c.members == 1 ? 'Mitglied' : 'Mitglieder'} · Ø Elo ${c.avgRating}',
-                            '${c.members} ${c.members == 1 ? 'member' : 'members'} · avg rating ${c.avgRating}'),
+                        tx('${c.members} ${c.members == 1 ? 'Mitglied' : 'Mitglieder'}',
+                            '${c.members} ${c.members == 1 ? 'member' : 'members'}'),
                         style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                       ),
                     ],

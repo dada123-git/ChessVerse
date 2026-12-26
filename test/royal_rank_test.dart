@@ -87,7 +87,11 @@ void main() {
       expect(find.byKey(Key('rank_${r.name}')), findsOneWidget);
       expect(find.byKey(Key('rank_locked_${r.name}')), findsOneWidget);
     }
-    expect(find.byKey(const Key('cat_rank_computer')), findsOneWidget);
+    expect(find.byKey(const Key('cat_rank_blitz')), findsOneWidget);
+    expect(find.byKey(const Key('cat_rank_rapid')), findsOneWidget);
+    expect(find.byKey(const Key('cat_rank_bullet')), findsNothing);
+    expect(find.byKey(const Key('cat_rank_computer')), findsNothing);
+    expect(find.text('1200'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

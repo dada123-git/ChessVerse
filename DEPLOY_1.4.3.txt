@@ -1,0 +1,5 @@
+ChessRegent Beta 1.4.3 (Build 114) - 26.12.2026
+Basis 1.4.2+113. Neu: Russisch, Sprachknopf, Sprache des Geraets beim ersten Start (siehe CHANGELOG.md).
+1) Keine neue SQL. Voraussetzung: 1.4.2 ist online und SQL 026 ausgefuehrt.
+2) HOCHLADEN: chessregent-web-1.4.3.zip bei Cloudflare (Worker chessregent).
+3) PC: update_1.4.3.zip in C:\dev\ChessVerse entpacken (nur auf Stand 1.4.2).

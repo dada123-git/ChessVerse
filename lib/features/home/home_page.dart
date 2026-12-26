@@ -14,9 +14,11 @@ import '../../core/widgets/royal_scaffold.dart';
 import '../board/game_page.dart';
 import '../profile/game_labels.dart';
 import '../profile/player_avatar.dart';
+import '../settings/language_button.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
 import '../../core/l10n/strings.dart';
+import '../rating/rating_book.dart';
 import '../puzzles/puzzle_page.dart';
 import '../puzzles/puzzle_service.dart';
 import '../academy/academy_page.dart';
@@ -103,7 +105,10 @@ class HomePage extends StatelessWidget {
                   greeting: _greeting(DateTime.now()),
                   name: data.profile.displayName,
                   // Elo gibt es nur online (seit 0.86 keine Computer-Elo).
-                  rating: data.ratings.bestConfirmedOnline()?.$2,
+                  elo: switch (data.ratings.headlineOnline()) {
+                    null => null,
+                    final c => (c, data.ratings[c].rating),
+                  },
                   level: data.level,
                   streak: data.streakDays(),
                   newcomer: data.history.isEmpty,
@@ -267,7 +272,7 @@ class _TopBar extends StatelessWidget {
       children: [
         const BrandMark(size: 36),
         const SizedBox(width: 12),
-        const Flexible(
+        const Expanded(
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerStart,
@@ -275,7 +280,8 @@ class _TopBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        const Spacer(),
+        const LanguageButton(key: Key('home_language'), short: true),
+        const SizedBox(width: 10),
         Tooltip(
           message: tx('Profil', 'Profile'),
           child: InkWell(
@@ -294,7 +300,7 @@ class _Hero extends StatelessWidget {
   const _Hero({
     required this.greeting,
     required this.name,
-    required this.rating,
+    required this.elo,
     required this.level,
     required this.streak,
     this.newcomer = false,
@@ -304,7 +310,9 @@ class _Hero extends StatelessWidget {
   final bool newcomer;
   final String greeting;
   final String name;
-  final int? rating;
+
+  /// Bedenkzeit und Elo, null = noch keine Online-Partie.
+  final (RatingCategory, int)? elo;
   final int level;
   final int streak;
 
@@ -362,7 +370,13 @@ class _Hero extends StatelessWidget {
                     child: IntrinsicHeight(
                       child: Row(
                         children: [
-                          _Stat(rating == null ? '–' : '$rating', tx('Online-Elo', 'Online Elo'), Icons.trending_up),
+                          _Stat(
+                            elo == null ? '–' : '${elo!.$2}',
+                            elo == null
+                                ? tx('Online-Elo', 'Online Elo')
+                                : tx('${elo!.$1.label}-Elo', '${elo!.$1.label} Elo'),
+                            Icons.trending_up,
+                          ),
                           const _StatDivider(),
                           _Stat('$level', tx('Level', 'Level'), Icons.star_outline),
                           const _StatDivider(),

@@ -307,6 +307,20 @@ class RatingBook {
     return best;
   }
 
+  /// Eine Zahl für Startseite und Banner: die höchste bestätigte
+  /// Online-Wertung, sonst die der meistgespielten Bedenkzeit.
+  /// null = noch keine gewertete Online-Partie.
+  RatingCategory? headlineOnline([DateTime? now]) {
+    final best = bestConfirmedOnline(now);
+    if (best != null) return best.$1;
+    RatingCategory? most;
+    for (final c in RatingCategory.online) {
+      final n = _states[c]!.games;
+      if (n > 0 && (most == null || n > _states[most]!.games)) most = c;
+    }
+    return most;
+  }
+
   Map<String, Object?> toJson() => {
     'v': 1,
     'states': {for (final e in _states.entries) e.key.name: e.value.toJson()},

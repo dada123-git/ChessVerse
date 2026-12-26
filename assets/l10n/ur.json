@@ -3170,5 +3170,10 @@
 "Under 13? You can still send ready-made quick messages such as “Good luck!” during a game.": "13 سال سے کم؟ کھیل کے دوران آپ پھر بھی ”گڈ لک!“ جیسے تیار فوری پیغامات بھیج سکتے ہیں۔",
 "Free text chat": "آزاد چیٹ",
 "Write your own messages to friends and in your clan. Ages 13 and up.": "دوستوں کو اور کلین میں اپنے پیغامات لکھیں۔ 13 سال یا اس سے زیادہ۔",
-"1 day": "1 دن"
+"1 day": "1 دن",
+"No rating yet": "ابھی کوئی ریٹنگ نہیں",
+"{0} Elo": "{0} ⁦Elo⁩",
+"This game does not count towards your Elo.": "یہ بازی آپ کی ⁦Elo⁩ میں شمار نہیں ہوتی۔",
+" · {0} games · {1} wins": " · {0} بازیاں · {1} جیت",
+"{0} member": "{0} رکن"
 }

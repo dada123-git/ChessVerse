@@ -3170,5 +3170,10 @@
 "Under 13? You can still send ready-made quick messages such as “Good luck!” during a game.": "Moins de 13 ans ? Tu peux quand même envoyer des messages rapides tout prêts, comme « Bonne chance ! », pendant la partie.",
 "Free text chat": "Chat libre",
 "Write your own messages to friends and in your clan. Ages 13 and up.": "Écris tes propres messages à tes amis et dans ton clan. À partir de 13 ans.",
-"1 day": "1 jour"
+"1 day": "1 jour",
+"No rating yet": "Pas encore de classement",
+"{0} Elo": "Elo {0}",
+"This game does not count towards your Elo.": "Cette partie ne compte pas pour ton Elo.",
+" · {0} games · {1} wins": " · {0} parties · {1} victoires",
+"{0} member": "{0} membre"
 }

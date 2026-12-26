@@ -8,9 +8,12 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/analysis_widgets.dart';
 import '../profile/profile_page.dart' show BalanceRow, StatCard;
+import '../rating/rating_book.dart';
+import '../rating/rating_widgets.dart' show gamesText;
 import 'online_api.dart';
 import 'online_service.dart';
 import 'online_social_page.dart';
+import 'player_ratings.dart';
 
 /// Bilanz: Siege, Remis, Niederlagen.
 class OnlineScore {
@@ -39,7 +42,7 @@ class OnlineScore {
 enum OnlineSpeed {
   bullet('Bullet', 'Bullet'),
   blitz('Blitz', 'Blitz'),
-  rapid('Schnellschach', 'Rapid'),
+  rapid('Rapid', 'Rapid'),
   daily('Fernschach', 'Daily');
 
   const OnlineSpeed(this._de, this._en);
@@ -51,7 +54,7 @@ enum OnlineSpeed {
     if (g.isDaily) return daily;
     final s = g.initialMs ~/ 1000 + 40 * (g.incrementMs ~/ 1000);
     if (s < 180) return bullet;
-    if (s < 480) return blitz;
+    if (s < 600) return blitz; // wie RatingCategory.forTime
     return rapid;
   }
 }
@@ -68,8 +71,8 @@ class OnlineStats {
   /// Gegner-ID -> Bilanz, nach Zahl der Partien sortiert.
   final vs = <String, OnlineScore>{};
 
-  /// Wertung nach jeder gewerteten Partie, älteste zuerst.
-  final ratings = <int>[];
+  /// Je Bedenkzeit: Wertung nach jeder gewerteten Partie, älteste zuerst.
+  final ratings = <RatingCategory, List<int>>{};
 
   /// Längste Siegesserie und aktuelle Serie (Siege in Folge bis heute).
   int bestStreak = 0;
@@ -102,7 +105,7 @@ class OnlineStats {
       final opp = g.opponentOf(me);
       if (opp != null) st.vs.putIfAbsent(opp, OnlineScore.new).add(s);
       final r = g.ratingAfterFor(me);
-      if (r != null) st.ratings.add(r);
+      if (r != null) st.ratings.putIfAbsent(g.category, () => []).add(r);
       run = s == 1 ? run + 1 : 0;
       if (run > st.bestStreak) st.bestStreak = run;
       if (s == 1 && opp != null) {
@@ -188,8 +191,12 @@ class _OnlineStatsPageState extends State<OnlineStatsPage> {
                 PageHeader(
                   overline: tx('Online', 'Online'),
                   title: me.name,
-                  subtitle: tx('Online-Wertung ${me.rating} · ${me.gamesPlayed} gewertete Partien',
-                      'Online rating ${me.rating} · ${me.gamesPlayed} rated games'),
+                  subtitle: [
+                    for (final c in RatingCategory.online)
+                      if (st.ratings[c] case final r?)
+                        tx('${c.label}-Elo ${r.last}', '${c.label} Elo ${r.last}'),
+                    gamesText(me.gamesPlayed),
+                  ].join(' · '),
                 ),
                 const SizedBox(height: 18),
                 if (st.total.games == 0)
@@ -207,33 +214,40 @@ class _OnlineStatsPageState extends State<OnlineStatsPage> {
                   const SizedBox(height: 24),
                   SectionHeader(tx('Wertungsverlauf', 'Rating history')),
                   const SizedBox(height: 12),
-                  if (st.ratings.length < 2)
+                  if (!st.ratings.values.any((r) => r.length >= 2))
                     Text(
                       tx('Der Verlauf erscheint ab zwei gewerteten Partien.',
                           'The history appears after two rated games.'),
                       style: TextStyle(color: AppColors.textMuted),
                     )
                   else
+                    for (final MapEntry(key: cat, value: ratings) in st.ratings.entries)
+                      if (ratings.length >= 2) ...[
                     LuxuryCard(
-                      key: const Key('ostats_chart'),
+                      key: Key('ostats_chart_${cat.name}'),
                       padding: const EdgeInsets.all(12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          LineChart(values: st.ratings),
+                          Text(tx('${cat.label}-Elo', '${cat.label} Elo'),
+                              style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 8),
+                          LineChart(values: ratings),
                           const SizedBox(height: 8),
                           Text(
                             tx(
-                              'Tiefster Wert ${_min(st.ratings)} · höchster Wert ${_max(st.ratings)} · '
-                                  '${st.ratings.length} Partien',
-                              'Lowest ${_min(st.ratings)} · highest ${_max(st.ratings)} · '
-                                  '${st.ratings.length} games',
+                              'Tiefster Wert ${_min(ratings)} · höchster Wert ${_max(ratings)} · '
+                                  '${ratings.length} Partien',
+                              'Lowest ${_min(ratings)} · highest ${_max(ratings)} · '
+                                  '${ratings.length} games',
                             ),
                             style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(height: 10),
+                  ],
                   const SizedBox(height: 24),
                   SectionHeader(tx('Nach Farbe', 'By colour')),
                   const SizedBox(height: 12),
@@ -260,7 +274,7 @@ class _OnlineStatsPageState extends State<OnlineStatsPage> {
                       Key('ostats_vs_${names[id]?.name ?? id}'),
                       names[id]?.name ?? '?',
                       st.vs[id]!,
-                      sub: names[id] == null ? null : tx('Wertung ${names[id]!.rating}', 'Rating ${names[id]!.rating}'),
+                      ratingsOf: names[id] == null ? null : id,
                       onTap: names[id] == null
                           ? null
                           : () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -355,7 +369,7 @@ class _OnlineStatsPageState extends State<OnlineStatsPage> {
     ],
   );
 
-  Widget _row(Key key, String title, OnlineScore s, {String? sub, VoidCallback? onTap}) => LuxuryCard(
+  Widget _row(Key key, String title, OnlineScore s, {String? ratingsOf, VoidCallback? onTap}) => LuxuryCard(
     key: key,
     onTap: onTap,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -367,9 +381,17 @@ class _OnlineStatsPageState extends State<OnlineStatsPage> {
             children: [
               Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text(sub == null ? tx('${s.games} Partien', '${s.games} games') : '$sub · ${tx('${s.games} Partien', '${s.games} games')}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              if (ratingsOf == null)
+                Text(gamesText(s.games),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12))
+              else
+                PlayerRatingText(
+                  playerId: ratingsOf,
+                  after: ' · ${gamesText(s.games)}',
+                  maxLines: 2,
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
             ],
           ),
         ),

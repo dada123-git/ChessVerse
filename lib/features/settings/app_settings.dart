@@ -44,9 +44,22 @@ enum AppLanguage {
   bn('বাংলা', 'bn-BD', 'KQRBN'),
   pt('Português', 'pt-BR', 'RDTBC'),
   id('Bahasa Indonesia', 'id-ID', 'RMBGK'),
-  ur('اردو', 'ur-PK', 'KQRBN');
+  ur('اردو', 'ur-PK', 'KQRBN'),
+  ru('Русский', 'ru-RU', 'KQRBN');
 
   const AppLanguage(this.nativeName, this.localeTag, this.pieceLetters);
+
+  /// Passend zu den Sprachen des Geräts, die liebste zuerst; sonst Englisch.
+  static AppLanguage forDevice(Iterable<String> languageCodes) {
+    for (final code in languageCodes) {
+      // Ältere Android-Geräte melden Indonesisch als „in“.
+      final name = code == 'in' ? 'id' : code;
+      for (final l in values) {
+        if (l.name == name) return l;
+      }
+    }
+    return en;
+  }
 
   /// Name in der eigenen Sprache, damit ihn jeder wiederfindet.
   final String nativeName;

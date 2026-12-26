@@ -1187,6 +1187,9 @@ abstract class OnlineApi {
   /// Leer, solange er noch keine gewertete Partie hatte.
   Future<List<SpeedRating>> playerRatings(String playerId);
 
+  /// Dasselbe für mehrere Spieler mit einer Abfrage.
+  Future<List<SpeedRating>> playerRatingsOf(Iterable<String> playerIds);
+
   /// Eigenes Online-Konto endgültig löschen (018) und abmelden.
   Future<void> deleteAccount();
 
@@ -2227,6 +2230,12 @@ class FakeOnlineApi implements OnlineApi {
   Future<List<SpeedRating>> playerRatings(String playerId) async => [
     for (final r in server.ratings.values)
       if (r.playerId == playerId) r,
+  ];
+
+  @override
+  Future<List<SpeedRating>> playerRatingsOf(Iterable<String> playerIds) async => [
+    for (final r in server.ratings.values)
+      if (playerIds.contains(r.playerId)) r,
   ];
 
   @override

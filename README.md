@@ -259,9 +259,9 @@ dart run tool/make_puzzles.dart merge assets/puzzles/puzzles.json assets/puzzles
 - Alles wird sofort gespeichert (`chessverse.settings.v1`, gleicher Speicher wie das Profil). Unbekannte/alte Werte fallen auf den Standard zurück.
 - **Farben**: `AppColors` liest jetzt aus dem aktuellen Farbsatz (`AppPalette`: dunkel, hell, je mit hohem Kontrast). Neue Farben bitte immer über `AppColors` holen, nicht fest eintragen.
 - **Sprache**: `lib/core/l10n/strings.dart` (`tr.navPlay` usw.). Seit 0.11.0 vollständig übersetzt.
-- **Weitere Sprachen** (Chinesisch, Hindi, Spanisch, Arabisch, Französisch, Bengalisch, Portugiesisch, Indonesisch, Urdu):
+- **Weitere Sprachen** (Chinesisch, Hindi, Spanisch, Arabisch, Französisch, Bengalisch, Portugiesisch, Indonesisch, Urdu, Russisch):
   Im Code bleibt alles bei `tx('Deutsch', 'English')`. Die Übersetzungen stehen in `tool/l10n/texts.txt`
-  (eine Zeile je Text: Englisch|zh|hi|es|ar|fr|bn|pt|id|ur). Nach neuen oder geänderten Texten:
+  (eine Zeile je Text: Englisch|zh|hi|es|ar|fr|bn|pt|id|ur|ru). Nach neuen oder geänderten Texten:
   1. Fehlende Texte anzeigen: `cd tool/l10n/check`, `dart pub get`, `dart run bin/missing.dart`
   2. Zeilen in `tool/l10n/texts.txt` ergänzen
   3. Im Projektordner `dart run tool/l10n/build.dart` (schreibt `assets/l10n/*.json`)

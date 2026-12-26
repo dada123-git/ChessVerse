@@ -3170,5 +3170,10 @@
 "Under 13? You can still send ready-made quick messages such as “Good luck!” during a game.": "Di bawah 13 tahun? Kamu tetap bisa mengirim pesan cepat siap pakai seperti “Semoga beruntung!” selama partai.",
 "Free text chat": "Obrolan bebas",
 "Write your own messages to friends and in your clan. Ages 13 and up.": "Tulis pesanmu sendiri ke teman dan di klan. Mulai usia 13 tahun.",
-"1 day": "1 hari"
+"1 day": "1 hari",
+"No rating yet": "Belum ada rating",
+"{0} Elo": "Elo {0}",
+"This game does not count towards your Elo.": "Partai ini tidak dihitung untuk Elo Anda.",
+" · {0} games · {1} wins": " · {0} partai · {1} menang",
+"{0} member": "{0} anggota"
 }

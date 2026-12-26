@@ -71,6 +71,11 @@ Future<void> main() async {
   // Konto: Startbildschirm erledigt? Spielstand automatisch ins Konto.
   AccountService.instance = AccountService(DeviceStore());
   await AccountService.instance.load();
+  if (!AccountService.instance.welcomeDone && AppData.instance.history.isEmpty) {
+    await SettingsService.instance.useDeviceLanguage(WidgetsBinding
+        .instance.platformDispatcher.locales
+        .map((l) => l.languageCode));
+  }
   AccountService.instance.startAutoSave();
   // Kommt die App über den Link aus der „Passwort vergessen“-Mail?
   AccountService.instance.openMailLink(takeMailLink());

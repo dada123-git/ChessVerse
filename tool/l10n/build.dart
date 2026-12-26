@@ -7,7 +7,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-const languages = ['zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur'];
+const languages = ['zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'id', 'ur', 'ru'];
 
 /// Figurenbuchstaben (König, Dame, Turm, Läufer, Springer), wo die Sprache
 /// eigene hat; sonst bleiben die englischen.

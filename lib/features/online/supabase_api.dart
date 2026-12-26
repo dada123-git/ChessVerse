@@ -736,6 +736,18 @@ class SupabaseOnlineApi implements OnlineApi {
   );
 
   @override
+  Future<List<SpeedRating>> playerRatingsOf(Iterable<String> playerIds) => _guard(
+    () async => [
+      for (final r
+          in await _client
+              .from('player_ratings')
+              .select()
+              .inFilter('player_id', playerIds.toList()))
+        SpeedRating.fromJson(r),
+    ],
+  );
+
+  @override
   Future<List<OnlineGame>> playerGames(String playerId, {int limit = 20}) =>
       _guard(
         () async => [

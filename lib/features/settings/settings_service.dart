@@ -28,6 +28,17 @@ class SettingsService extends ChangeNotifier {
 
   AppSettings get value => _settings;
 
+  /// Wurde auf diesem Gerät schon etwas eingestellt?
+  bool _saved = false;
+
+  /// Beim allerersten Start die Sprache des Geräts übernehmen. Eine schon
+  /// gespeicherte Auswahl bleibt unangetastet.
+  Future<void> useDeviceLanguage(Iterable<String> languageCodes) async {
+    if (_saved) return;
+    await update(
+        (s) => s.copyWith(language: AppLanguage.forDevice(languageCodes)));
+  }
+
   /// Brett-Farben inkl. hohem Kontrast.
   BoardTheme get board {
     var t = _settings.boardTheme == BoardTheme.customId
@@ -64,6 +75,7 @@ class SettingsService extends ChangeNotifier {
   Future<void> load() async {
     try {
       final raw = await _store.read(key);
+      _saved = raw != null;
       if (raw != null) {
         _settings = AppSettings.fromJson(
             (jsonDecode(raw) as Map).cast<String, Object?>());
@@ -88,6 +100,7 @@ class SettingsService extends ChangeNotifier {
       next = change(_settings);
     }
     _settings = next;
+    _saved = true;
     _apply();
     notifyListeners();
     try {

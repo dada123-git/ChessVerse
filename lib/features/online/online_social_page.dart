@@ -8,11 +8,13 @@ import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/game_analysis_page.dart';
 import '../board/chess_position.dart';
+import '../rating/rating_widgets.dart' show gamesText;
 import '../storage/models.dart';
 import 'online_api.dart';
 import 'online_game_page.dart';
 import 'online_profile_widgets.dart';
 import 'online_service.dart';
+import 'player_ratings.dart';
 
 String _date(DateTime? t) {
   if (t == null) return '';
@@ -222,9 +224,11 @@ class _OnlinePlayerPageState extends State<OnlinePlayerPage> {
                     children: [
                       Text('${p.name}${p.country == null ? '' : ' ${countryFlag(p.country)}'}',
                           style: AppText.display(22), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      Text(
-                        tx('Online-Wertung ${p.rating} · ${p.gamesPlayed} Partien',
-                            'Online rating ${p.rating} · ${p.gamesPlayed} games'),
+                      PlayerRatingText(
+                        key: const Key('player_ratings'),
+                        playerId: p.id,
+                        after: ' · ${gamesText(p.gamesPlayed)}',
+                        maxLines: 2,
                         style: TextStyle(color: AppColors.textMuted),
                       ),
                       if (p.bio.isNotEmpty) ...[
