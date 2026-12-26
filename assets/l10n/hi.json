@@ -3147,5 +3147,16 @@
 "Elo": "Elo",
 "Standard": "मानक",
 "Second Chance": "दूसरा मौक़ा",
-"What If?": "अगर ऐसा होता?"
+"What If?": "अगर ऐसा होता?",
+"Feedback inbox": "प्रतिक्रियाएँ",
+"That did not work. Are you connected to the internet?": "यह नहीं हो पाया। क्या आप इंटरनेट से जुड़े हैं?",
+"Delete this feedback?": "यह प्रतिक्रिया हटाएँ?",
+"It will be gone for good.": "यह हमेशा के लिए हट जाएगी।",
+"New": "नई",
+"Nothing done yet.": "अभी तक कुछ पूरा नहीं हुआ।",
+"No new feedback.": "कोई नई प्रतिक्रिया नहीं।",
+"Guest": "मेहमान",
+"Reopen": "फिर से खोलें",
+"Tips and bugs from your players": "आपके खिलाड़ियों के सुझाव और बग",
+"Open: {0}": "बाकी: {0}"
 }

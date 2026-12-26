@@ -4,6 +4,14 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.4.1 – 25.12.2026
+
+Rückmeldungen direkt in der App (nur Besitzer-Konto)
+- Neuer Posteingang „Rückmeldungen“: Tipps, Fehler und Lob der Spieler mit Name, Uhrzeit, Sternen, Version und Gerät. Abhaken und Löschen möglich.
+- Zu finden auf der Startseite (statt „Rückmeldung geben“) und unter Profil → Konto. Eine rote Zahl zeigt, wie viele noch offen sind.
+- Alle anderen Spieler sehen weiterhin nur „Rückmeldung geben“.
+- Neue SQL-Datei: 025_feedback_inbox.sql (vor dem Online-Stellen ausführen).
+
 ## Beta 1.4.0 – 25.12.2026
 
 Enthält auch alle Korrekturen aus Beta 1.3.1.

@@ -3147,5 +3147,16 @@
 "Elo": "Elo",
 "Standard": "স্ট্যান্ডার্ড",
 "Second Chance": "দ্বিতীয় সুযোগ",
-"What If?": "যদি এমন হতো?"
+"What If?": "যদি এমন হতো?",
+"Feedback inbox": "প্রাপ্ত মতামত",
+"That did not work. Are you connected to the internet?": "কাজ হয়নি। আপনি কি ইন্টারনেটে সংযুক্ত?",
+"Delete this feedback?": "এই মতামত মুছবেন?",
+"It will be gone for good.": "এটি চিরতরে মুছে যাবে।",
+"New": "নতুন",
+"Nothing done yet.": "এখনও কিছু সম্পন্ন হয়নি।",
+"No new feedback.": "নতুন কোনো মতামত নেই।",
+"Guest": "অতিথি",
+"Reopen": "আবার খুলুন",
+"Tips and bugs from your players": "আপনার খেলোয়াড়দের পরামর্শ ও ত্রুটি",
+"Open: {0}": "বাকি: {0}"
 }

@@ -93,6 +93,9 @@ class OnlineService extends ChangeNotifier {
   /// Angemeldet mit E-Mail (nicht nur als Gast).
   bool get hasAccount => ready && !api.isGuest;
 
+  /// Mit dem Besitzer-Konto angemeldet.
+  bool get isOwner => hasAccount && (me?.isAdmin ?? false);
+
   /// E-Mail des Kontos (null bei Gästen oder offline).
   String? get email => ready ? api.email : null;
 

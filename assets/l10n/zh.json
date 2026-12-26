@@ -3147,5 +3147,16 @@
 "Elo": "Elo",
 "Standard": "标准",
 "Second Chance": "第二次机会",
-"What If?": "如果……？"
+"What If?": "如果……？",
+"Feedback inbox": "反馈收件箱",
+"That did not work. Are you connected to the internet?": "操作失败。你连上网络了吗？",
+"Delete this feedback?": "删除这条反馈？",
+"It will be gone for good.": "删除后无法恢复。",
+"New": "新",
+"Nothing done yet.": "还没有已处理的反馈。",
+"No new feedback.": "没有新反馈。",
+"Guest": "游客",
+"Reopen": "重新打开",
+"Tips and bugs from your players": "玩家的建议和错误报告",
+"Open: {0}": "未处理：{0}"
 }

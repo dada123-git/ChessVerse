@@ -1259,7 +1259,60 @@ abstract class OnlineApi {
   Future<bool> rankingBots();
   Future<void> setRankingBots(bool show);
 
+  /// Nur Besitzer: Rückmeldungen der Spieler (SQL 025), offene zuerst.
+  Future<List<FeedbackItem>> feedbackList();
+  Future<int> openFeedback();
+  Future<void> setFeedbackDone(int id, bool done);
+  Future<void> deleteFeedback(int id);
+
   Future<void> dispose();
+}
+
+/// Eine Rückmeldung aus „Rückmeldung geben“ (Tabelle feedback).
+class FeedbackItem {
+  const FeedbackItem({
+    required this.id,
+    required this.createdAt,
+    required this.kind,
+    required this.message,
+    this.username,
+    this.name,
+    this.stars,
+    this.appVersion,
+    this.device,
+    this.done = false,
+  });
+
+  final int id;
+  final DateTime createdAt;
+  final String kind;
+  final String message;
+
+  /// Login-Name des Kontos. null = Gast, dann ist [name] frei gewählt.
+  final String? username;
+  final String? name;
+  final int? stars;
+  final String? appVersion;
+  final String? device;
+  final bool done;
+
+  factory FeedbackItem.fromJson(Map<String, dynamic> j) => FeedbackItem(
+    id: (j['id'] as num).toInt(),
+    createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+    kind: j['kind'] as String,
+    message: j['message'] as String,
+    username: j['username'] as String?,
+    name: j['name'] as String?,
+    stars: (j['stars'] as num?)?.toInt(),
+    appVersion: j['app_version'] as String?,
+    device: j['device'] as String?,
+    done: j['done'] == true,
+  );
+
+  FeedbackItem withDone(bool v) => FeedbackItem(
+    id: id, createdAt: createdAt, kind: kind, message: message, username: username,
+    name: name, stars: stars, appVersion: appVersion, device: device, done: v,
+  );
 }
 
 // ---------------------------------------------------------------- Test-Server
@@ -1309,6 +1362,9 @@ class FakeOnlineServer {
   final bots = <String, BotInfo>{};
   BotSettings botSettings = const BotSettings();
   bool rankingBots = false;
+
+  /// Rückmeldungen (wie Tabelle feedback).
+  final feedback = <FeedbackItem>[];
 
   /// Bot anlegen (für Tests): Profil + Eintrag in [bots].
   String addBot(String name, {int rating = 1200, double tempo = 1, String opening = ''}) {
@@ -2859,6 +2915,36 @@ class FakeOnlineApi implements OnlineApi {
   Future<void> setRankingBots(bool show) async {
     if (server.profiles[_uid]?.isAdmin != true) throw const OnlineException('Nur der Besitzer.');
     server.rankingBots = show;
+  }
+
+  void _ownerOnly() {
+    if (server.profiles[_uid]?.isAdmin != true) throw const OnlineException('Nur der Besitzer.');
+  }
+
+  @override
+  Future<List<FeedbackItem>> feedbackList() async {
+    _ownerOnly();
+    return [...server.feedback]..sort((a, b) =>
+        a.done != b.done ? (a.done ? 1 : -1) : b.createdAt.compareTo(a.createdAt));
+  }
+
+  @override
+  Future<int> openFeedback() async {
+    _ownerOnly();
+    return server.feedback.where((f) => !f.done).length;
+  }
+
+  @override
+  Future<void> setFeedbackDone(int id, bool done) async {
+    _ownerOnly();
+    final i = server.feedback.indexWhere((f) => f.id == id);
+    if (i >= 0) server.feedback[i] = server.feedback[i].withDone(done);
+  }
+
+  @override
+  Future<void> deleteFeedback(int id) async {
+    _ownerOnly();
+    server.feedback.removeWhere((f) => f.id == id);
   }
 
   @override

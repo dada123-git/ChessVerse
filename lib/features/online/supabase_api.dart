@@ -1147,6 +1147,24 @@ class SupabaseOnlineApi implements OnlineApi {
       _guard(() => _client.rpc('admin_set_ranking_bots', params: {'p_show': show}));
 
   @override
+  Future<List<FeedbackItem>> feedbackList() => _guard(() async {
+    final rows = await _client.rpc('admin_feedback_list') as List;
+    return [for (final r in rows) FeedbackItem.fromJson(_map(r))];
+  });
+
+  @override
+  Future<int> openFeedback() =>
+      _guard(() async => (await _client.rpc('admin_feedback_open') as num).toInt());
+
+  @override
+  Future<void> setFeedbackDone(int id, bool done) =>
+      _guard(() => _client.rpc('admin_feedback_done', params: {'p_id': id, 'p_done': done}));
+
+  @override
+  Future<void> deleteFeedback(int id) =>
+      _guard(() => _client.rpc('admin_feedback_delete', params: {'p_id': id}));
+
+  @override
   Future<OnlineGame> claimTimeout(String id) => _guard(
     () async => OnlineGame.fromJson(
       _map(await _client.rpc('claim_timeout', params: {'p_game': id})),

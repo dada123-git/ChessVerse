@@ -33,6 +33,10 @@ class OnlineAlerts extends ChangeNotifier {
   /// Clan-Duell-Herausforderungen an deinen Clan (für Anführer und Offiziere).
   int duelRequests = 0;
 
+  /// Nur Besitzer: offene Rückmeldungen der Spieler. Zählt nicht zu [total],
+  /// weil der Punkt dort zu „Spielen“ gehört.
+  int feedback = 0;
+
   int get games => myTurn + invites;
   int get total => games + friendRequests + duelRequests;
 
@@ -88,11 +92,13 @@ class OnlineAlerts extends ChangeNotifier {
       if (s.state == OnlineState.idle) {
         _active = null;
         set();
+        setFeedback(0);
       }
       return;
     }
     try {
       final api = s.api;
+      await _refreshFeedback(s);
       final me = api.userId;
       final mine = await api.myGames();
       final active = {
@@ -136,6 +142,26 @@ class OnlineAlerts extends ChangeNotifier {
     }
   }
 
+  /// Eigene Abfrage: Fehlt SQL 025, laufen die übrigen Hinweise weiter.
+  Future<void> _refreshFeedback(OnlineService s) async {
+    var n = 0;
+    if (s.isOwner) {
+      try {
+        n = await s.api.openFeedback();
+      } catch (e) {
+        debugPrint('Rückmeldungen nicht gezählt: $e');
+        return;
+      }
+    }
+    setFeedback(n);
+  }
+
+  void setFeedback(int n) {
+    if (n == feedback) return;
+    feedback = n;
+    notifyListeners();
+  }
+
   /// Zahlen setzen (auch für Tests); meldet nur bei Änderung.
   void set({int myTurn = 0, int invites = 0, int friendRequests = 0, int duelRequests = 0}) {
     if (myTurn == this.myTurn &&
@@ -167,7 +193,7 @@ class OnlineAlerts extends ChangeNotifier {
 }
 
 /// Welche Zahl ein [AlertBadge] zeigt.
-enum AlertKind { total, games, friends, duels }
+enum AlertKind { total, games, friends, duels, feedback }
 
 int _count(AlertKind k) {
   final a = OnlineAlerts.instance;
@@ -176,6 +202,7 @@ int _count(AlertKind k) {
     AlertKind.games => a.games,
     AlertKind.friends => a.friendRequests,
     AlertKind.duels => a.duelRequests,
+    AlertKind.feedback => a.feedback,
   };
 }
 

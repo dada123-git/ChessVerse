@@ -3147,5 +3147,16 @@
 "Elo": "إيلو",
 "Standard": "قياسي",
 "Second Chance": "فرصة ثانية",
-"What If?": "ماذا لو؟"
+"What If?": "ماذا لو؟",
+"Feedback inbox": "الملاحظات الواردة",
+"That did not work. Are you connected to the internet?": "لم ينجح ذلك. هل أنت متصل بالإنترنت؟",
+"Delete this feedback?": "هل تريد حذف هذه الملاحظة؟",
+"It will be gone for good.": "ستُحذف نهائيًا.",
+"New": "جديدة",
+"Nothing done yet.": "لم يُنجز شيء بعد.",
+"No new feedback.": "لا توجد ملاحظات جديدة.",
+"Guest": "ضيف",
+"Reopen": "إعادة الفتح",
+"Tips and bugs from your players": "اقتراحات وأخطاء من لاعبيك",
+"Open: {0}": "مفتوحة: {0}"
 }

@@ -102,8 +102,8 @@ class _MainShellState extends State<MainShell> {
                 ),
                 NavigationDestination(
                   key: const Key('nav_profile'),
-                  icon: const Icon(Icons.person_outline),
-                  selectedIcon: const Icon(Icons.person),
+                  icon: const AlertDot(kind: AlertKind.feedback, child: Icon(Icons.person_outline)),
+                  selectedIcon: const AlertDot(kind: AlertKind.feedback, child: Icon(Icons.person)),
                   label: tr.navProfile,
                 ),
                 NavigationDestination(

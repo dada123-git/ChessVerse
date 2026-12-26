@@ -16,10 +16,12 @@ import '../../core/widgets/gold_button.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/ornaments.dart';
 import '../../core/widgets/royal_scaffold.dart';
+import '../online/online_alerts.dart';
 import '../online/online_api.dart';
 import '../online/online_service.dart';
 import '../online/supabase_api.dart';
 import '../storage/app_data.dart';
+import 'feedback_inbox_page.dart';
 
 /// Art der Rückmeldung (Wert für die Datenbank, Beschriftung).
 enum FeedbackKind {
@@ -233,38 +235,64 @@ class _FeedbackPageState extends State<FeedbackPage> {
       ];
 }
 
-/// Kleine Karte auf der Startseite: führt zur Rückmeldung.
+/// Kleine Karte auf der Startseite: führt zur Rückmeldung. Mit dem
+/// Besitzer-Konto führt sie stattdessen zum Posteingang.
 class FeedbackCard extends StatelessWidget {
   const FeedbackCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return LuxuryCard(
-      key: const Key('home_feedback'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const FeedbackPage())),
-      child: Row(
-        children: [
-          const GoldIconBadge(Icons.rate_review_outlined),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(tx('Testversion – Rückmeldung geben', 'Test version – give feedback'),
-                    style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 3),
-                Text(
-                  tx('Fehler gefunden oder eine Idee? Schreib mir!', 'Found a bug or have an idea? Tell me!'),
-                  style: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-                ),
-              ],
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Listenable.merge([OnlineService.instance, OnlineAlerts.instance]),
+        builder: (context, _) => OnlineService.instance.isOwner
+            ? _card(
+                context,
+                key: const Key('home_feedback_inbox'),
+                icon: Icons.inbox_outlined,
+                title: tx('Rückmeldungen', 'Feedback inbox'),
+                subtitle: OnlineAlerts.instance.feedback == 0
+                    ? tx('Tipps und Fehler deiner Spieler', 'Tips and bugs from your players')
+                    : tx('Offen: ${OnlineAlerts.instance.feedback}', 'Open: ${OnlineAlerts.instance.feedback}'),
+                page: const FeedbackInboxPage(),
+              )
+            : _card(
+                context,
+                key: const Key('home_feedback'),
+                icon: Icons.rate_review_outlined,
+                title: tx('Testversion – Rückmeldung geben', 'Test version – give feedback'),
+                subtitle:
+                    tx('Fehler gefunden oder eine Idee? Schreib mir!', 'Found a bug or have an idea? Tell me!'),
+                page: const FeedbackPage(),
+              ),
+      );
+
+  Widget _card(
+    BuildContext context, {
+    required Key key,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Widget page,
+  }) =>
+      LuxuryCard(
+        key: key,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
+        child: Row(
+          children: [
+            GoldIconBadge(icon),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 3),
+                  Text(subtitle, style: TextStyle(fontSize: 12.5, color: AppColors.textMuted)),
+                ],
+              ),
             ),
-          ),
-          Icon(Icons.chevron_right, color: AppColors.gold),
-        ],
-      ),
-    );
-  }
+            AlertBadge(AlertKind.feedback, fallback: Icon(Icons.chevron_right, color: AppColors.gold)),
+          ],
+        ),
+      );
 }

@@ -3154,3 +3154,14 @@ Elo|Elo|Elo|Elo|إيلو|Elo|Elo|Elo|Elo|Elo
 Standard|标准|मानक|Estándar|قياسي|Standard|স্ট্যান্ডার্ড|Padrão|Standar|معیاری
 Second Chance|第二次机会|दूसरा मौक़ा|Segunda oportunidad|فرصة ثانية|Seconde chance|দ্বিতীয় সুযোগ|Segunda chance|Kesempatan kedua|دوسرا موقع
 What If?|如果……？|अगर ऐसा होता?|¿Y si…?|ماذا لو؟|Et si… ?|যদি এমন হতো?|E se…?|Bagaimana jika?|اگر ایسا ہوتا؟
+Feedback inbox|反馈收件箱|प्रतिक्रियाएँ|Comentarios recibidos|الملاحظات الواردة|Avis reçus|প্রাপ্ত মতামত|Comentários recebidos|Masukan masuk|موصولہ آراء
+That did not work. Are you connected to the internet?|操作失败。你连上网络了吗？|यह नहीं हो पाया। क्या आप इंटरनेट से जुड़े हैं?|No ha funcionado. ¿Tienes conexión a internet?|لم ينجح ذلك. هل أنت متصل بالإنترنت؟|Ça n'a pas marché. Es-tu connecté à Internet ?|কাজ হয়নি। আপনি কি ইন্টারনেটে সংযুক্ত?|Não deu certo. Você está conectado à internet?|Tidak berhasil. Apakah kamu terhubung ke internet?|یہ نہیں ہو سکا۔ کیا آپ انٹرنیٹ سے جڑے ہیں؟
+Delete this feedback?|删除这条反馈？|यह प्रतिक्रिया हटाएँ?|¿Eliminar este comentario?|هل تريد حذف هذه الملاحظة؟|Supprimer cet avis ?|এই মতামত মুছবেন?|Excluir este comentário?|Hapus masukan ini?|یہ رائے حذف کریں؟
+It will be gone for good.|删除后无法恢复。|यह हमेशा के लिए हट जाएगी।|Se borrará para siempre.|ستُحذف نهائيًا.|Il sera supprimé définitivement.|এটি চিরতরে মুছে যাবে।|Ele será apagado para sempre.|Masukan ini akan hilang selamanya.|یہ ہمیشہ کے لیے مٹ جائے گی۔
+New|新|नई|Nuevos|جديدة|Nouveaux|নতুন|Novos|Baru|نئی
+Nothing done yet.|还没有已处理的反馈。|अभी तक कुछ पूरा नहीं हुआ।|Todavía no hay nada resuelto.|لم يُنجز شيء بعد.|Rien de traité pour l'instant.|এখনও কিছু সম্পন্ন হয়নি।|Nada resolvido ainda.|Belum ada yang selesai.|ابھی کچھ مکمل نہیں ہوا۔
+No new feedback.|没有新反馈。|कोई नई प्रतिक्रिया नहीं।|No hay comentarios nuevos.|لا توجد ملاحظات جديدة.|Aucun nouvel avis.|নতুন কোনো মতামত নেই।|Nenhum comentário novo.|Tidak ada masukan baru.|کوئی نئی رائے نہیں۔
+Guest|游客|मेहमान|Invitado|ضيف|Invité|অতিথি|Convidado|Tamu|مہمان
+Reopen|重新打开|फिर से खोलें|Reabrir|إعادة الفتح|Rouvrir|আবার খুলুন|Reabrir|Buka lagi|دوبارہ کھولیں
+Tips and bugs from your players|玩家的建议和错误报告|आपके खिलाड़ियों के सुझाव और बग|Sugerencias y errores de tus jugadores|اقتراحات وأخطاء من لاعبيك|Idées et bugs de tes joueurs|আপনার খেলোয়াড়দের পরামর্শ ও ত্রুটি|Dicas e erros dos seus jogadores|Saran dan bug dari pemainmu|آپ کے کھلاڑیوں کی تجاویز اور خرابیاں
+Open: {0}|未处理：{0}|बाकी: {0}|Pendientes: {0}|مفتوحة: {0}|En attente : {0}|বাকি: {0}|Pendentes: {0}|Belum ditangani: {0}|باقی: {0}

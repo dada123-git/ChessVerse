@@ -1,0 +1,7 @@
+ChessRegent Beta 1.4.1 (Build 112) - 25.12.2026
+Basis 1.4.0+111. Neu: Posteingang fuer Rueckmeldungen im Besitzer-Konto (siehe CHANGELOG.md).
+1) SQL ZUERST: supabase/025_feedback_inbox.sql im Supabase-SQL-Editor ausfuehren (nach 024). Kontrolle: Tabelle mit rueckmeldungen/offen.
+   Ohne 025 laeuft die App normal, nur der Posteingang zeigt eine Fehlermeldung.
+2) BAUEN: flutter build web --release --no-web-resources-cdn, dart-defines (online.json, impressum.json) wie bei 1.4. Dann bei Cloudflare hochladen.
+3) PC: update_1.4.1.zip in C:\dev\ChessVerse entpacken (nur auf Stand 1.4.0).
+Cloud: analyze ok, 542 Tests gruen, SQL 025 in lokalem Postgres geprueft (Gast/Spieler gesperrt, Besitzer ok). Nicht live, nicht auf echtem Handy getestet.

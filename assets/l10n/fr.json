@@ -3147,5 +3147,16 @@
 "Elo": "Elo",
 "Standard": "Standard",
 "Second Chance": "Seconde chance",
-"What If?": "Et si… ?"
+"What If?": "Et si… ?",
+"Feedback inbox": "Avis reçus",
+"That did not work. Are you connected to the internet?": "Ça n'a pas marché. Es-tu connecté à Internet ?",
+"Delete this feedback?": "Supprimer cet avis ?",
+"It will be gone for good.": "Il sera supprimé définitivement.",
+"New": "Nouveaux",
+"Nothing done yet.": "Rien de traité pour l'instant.",
+"No new feedback.": "Aucun nouvel avis.",
+"Guest": "Invité",
+"Reopen": "Rouvrir",
+"Tips and bugs from your players": "Idées et bugs de tes joueurs",
+"Open: {0}": "En attente : {0}"
 }

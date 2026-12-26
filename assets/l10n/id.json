@@ -3147,5 +3147,16 @@
 "Elo": "Elo",
 "Standard": "Standar",
 "Second Chance": "Kesempatan kedua",
-"What If?": "Bagaimana jika?"
+"What If?": "Bagaimana jika?",
+"Feedback inbox": "Masukan masuk",
+"That did not work. Are you connected to the internet?": "Tidak berhasil. Apakah kamu terhubung ke internet?",
+"Delete this feedback?": "Hapus masukan ini?",
+"It will be gone for good.": "Masukan ini akan hilang selamanya.",
+"New": "Baru",
+"Nothing done yet.": "Belum ada yang selesai.",
+"No new feedback.": "Tidak ada masukan baru.",
+"Guest": "Tamu",
+"Reopen": "Buka lagi",
+"Tips and bugs from your players": "Saran dan bug dari pemainmu",
+"Open: {0}": "Belum ditangani: {0}"
 }

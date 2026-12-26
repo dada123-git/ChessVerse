@@ -5,7 +5,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_alert.dart';
+import '../feedback/feedback_inbox_page.dart';
 import '../online/bot_brain.dart';
+import '../online/online_alerts.dart';
 import '../online/online_api.dart';
 import '../online/online_service.dart';
 import 'account_pages.dart';
@@ -31,7 +33,7 @@ class AccountCard extends StatelessWidget {
     final account = AccountService.instance;
     if (!online.configured) return const SizedBox.shrink();
     return ListenableBuilder(
-      listenable: Listenable.merge([online, account]),
+      listenable: Listenable.merge([online, account, OnlineAlerts.instance]),
       builder: (context, _) {
         final me = online.me;
         if (!online.hasAccount) {
@@ -136,6 +138,16 @@ class AccountCard extends StatelessWidget {
                     label: Text(tx('Jetzt speichern', 'Save now')),
                     onPressed: account.saving ? null : () => account.saveNow(),
                   ),
+                  if (me?.isAdmin ?? false)
+                    FilledButton.icon(
+                      key: const Key('account_feedback'),
+                      icon: const Icon(Icons.inbox_outlined),
+                      label: Text(OnlineAlerts.instance.feedback > 0
+                          ? '${tx('Rückmeldungen', 'Feedback inbox')} (${OnlineAlerts.instance.feedback})'
+                          : tx('Rückmeldungen', 'Feedback inbox')),
+                      onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(builder: (_) => const FeedbackInboxPage())),
+                    ),
                   if (me?.isAdmin ?? false)
                     FilledButton.icon(
                       key: const Key('account_gift'),
