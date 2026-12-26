@@ -206,11 +206,11 @@ class _ProfileCard extends StatelessWidget {
                     _EloSummary(data: data),
                     const SizedBox(height: 4),
                     Text(
-                      isEnglish
-                          ? 'Level ${data.level} · Streak ${data.streakDays()} '
-                                '${data.streakDays() == 1 ? 'day' : 'days'}'
-                          : 'Level ${data.level} · Serie ${data.streakDays()} '
-                                '${data.streakDays() == 1 ? 'Tag' : 'Tage'}',
+                      tx(
+                          'Level ${data.level} · Serie ${data.streakDays()} '
+                              '${data.streakDays() == 1 ? 'Tag' : 'Tage'}',
+                          'Level ${data.level} · Streak ${data.streakDays()} '
+                              '${data.streakDays() == 1 ? 'day' : 'days'}'),
                       style: TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 13,
@@ -238,7 +238,7 @@ class _ProfileCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: [
-              Text('LEVEL ${data.level}', style: AppText.overline()),
+              Text(tx('LEVEL ${data.level}', 'LEVEL ${data.level}'), style: AppText.overline()),
               const Spacer(),
               Text(
                 '$have / $need XP',

@@ -224,7 +224,7 @@ class _ClanDuelsPageState extends State<ClanDuelsPage> {
           ),
           if (incoming && widget.canLead)
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: Wrap(
                 spacing: 8,
                 children: [

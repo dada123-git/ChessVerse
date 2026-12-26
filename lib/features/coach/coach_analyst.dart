@@ -11,6 +11,7 @@ import '../board/chess_position.dart';
 import '../engine/chess_engine.dart';
 import '../analysis/pgn_import.dart';
 import '../library/library_content.dart';
+import 'coach_insight.dart';
 
 /// Güte eines Zuges (Verlust gegenüber dem besten Zug).
 enum MoveQuality { best, good, inaccuracy, mistake, blunder }
@@ -52,6 +53,8 @@ class CoachFeedback {
     this.offerCorrection = false,
     this.better,
     this.hiddenBetter,
+    this.kind,
+    this.dangerSquare,
     this.threat,
     this.evalAfter,
   });
@@ -66,6 +69,13 @@ class CoachFeedback {
   /// Erklärung des besseren Zuges – erst auf Wunsch sichtbar, damit der
   /// Spieler zuerst selbst nachdenkt.
   final CoachPoint? hiddenBetter;
+
+  /// Art des Fehlers (null bei guten Zügen) – sagt WAS schiefging, nicht
+  /// welcher Zug besser ist.
+  final ErrorKind? kind;
+
+  /// Feld, das auf dem Brett rot markiert wird (z. B. die verlorene Figur).
+  final int? dangerSquare;
 
   /// Gefährlichste Antwort des Coaches nach einem Fehler (roter Pfeil).
   final ChessMove? threat;
@@ -102,26 +112,28 @@ int pieceValue(PieceType t) => switch (t) {
 
 bool _fem(PieceType t) => t == PieceType.queen;
 
-String _noun(PieceType t) => switch (t) {
-      PieceType.pawn => tx('Bauer', 'pawn'),
-      PieceType.knight => tx('Springer', 'knight'),
-      PieceType.bishop => tx('Läufer', 'bishop'),
-      PieceType.rook => tx('Turm', 'rook'),
-      PieceType.queen => tx('Dame', 'queen'),
-      PieceType.king => tx('König', 'king'),
+String _nounDe(PieceType t) => switch (t) {
+      PieceType.pawn => 'Bauer',
+      PieceType.knight => 'Springer',
+      PieceType.bishop => 'Läufer',
+      PieceType.rook => 'Turm',
+      PieceType.queen => 'Dame',
+      PieceType.king => 'König',
     };
+
+String _nounEn(PieceType t) => t.name;
+
+String _noun(PieceType t) => tx(_nounDe(t), _nounEn(t));
 
 /// „dein Springer“ / „deinen Springer“ / „deine Dame“.
 String yourP(PieceType t, {bool acc = false}) {
-  if (isEnglish) return 'your ${_noun(t)}';
-  final n = t == PieceType.pawn && acc ? 'Bauern' : _noun(t);
-  return '${_fem(t) ? 'deine' : acc ? 'deinen' : 'dein'} $n';
+  final n = t == PieceType.pawn && acc ? 'Bauern' : _nounDe(t);
+  return tx('${_fem(t) ? 'deine' : acc ? 'deinen' : 'dein'} $n', 'your ${_nounEn(t)}');
 }
 
 String myP(PieceType t, {bool acc = false}) {
-  if (isEnglish) return 'my ${_noun(t)}';
-  final n = t == PieceType.pawn && acc ? 'Bauern' : _noun(t);
-  return '${_fem(t) ? 'meine' : acc ? 'meinen' : 'mein'} $n';
+  final n = t == PieceType.pawn && acc ? 'Bauern' : _nounDe(t);
+  return tx('${_fem(t) ? 'meine' : acc ? 'meinen' : 'mein'} $n', 'my ${_nounEn(t)}');
 }
 
 String _cap(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
@@ -294,14 +306,15 @@ int _mateIn(int s) => (ChessEngine.mateScore - s.abs() + 1) ~/ 2;
 
 String evalText(int cp) {
   if (_isMate(cp)) return cp > 0 ? tx('Matt in ${_mateIn(cp)}', 'mate in ${_mateIn(cp)}') : tx('Matt gegen dich', 'mate against you');
-  final v = (cp / 100).toStringAsFixed(1).replaceAll('.', isEnglish ? '.' : ',');
-  return cp >= 0 ? '+$v' : v;
+  final v = decimalText((cp / 100).toStringAsFixed(1));
+  return ltr(cp >= 0 ? '+$v' : v);
 }
 
 String _pawns(int cp) {
   final v = (cp.abs() / 100);
-  final t = v >= 1.95 ? v.round().toString() : v.toStringAsFixed(1).replaceAll('.', isEnglish ? '.' : ',');
-  return tx(t == '1' || t == '1,0' ? 'einen Bauern' : '$t Bauern', t == '1' || t == '1.0' ? 'one pawn' : '$t pawns');
+  final t = v >= 1.95 ? v.round().toString() : decimalText(v.toStringAsFixed(1));
+  final one = t == '1' || t == decimalText('1.0');
+  return tx(one ? 'einen Bauern' : '$t Bauern', one ? 'one pawn' : '$t pawns');
 }
 
 /// Bewertung in Worten (Sicht des Spielers). Die Zahl der Engine misst den
@@ -403,7 +416,7 @@ List<String> moveFeatures(ChessPosition before, ChessMove m, {required bool me})
   }
   if (others.length + (kingHit ? 1 : 0) >= 2) {
     final names = others.map((t) => '${their(after.pieceAt(t)!.type, acc: true)} (${sq(t)})').toList();
-    if (kingHit) names.insert(0, isEnglish ? (me ? 'your king' : 'my king') : (me ? 'deinen König' : 'meinen König'));
+    if (kingHit) names.insert(0, me ? tx('deinen König', 'your king') : tx('meinen König', 'my king'));
     out.add(me
         ? tx('${_cap(own(piece.type))} greift jetzt ${names.join(' und ')} gleichzeitig an – eine Gabel!',
             '${_cap(own(piece.type))} now attacks ${names.join(' and ')} at once – a fork!')
@@ -631,6 +644,11 @@ CoachFeedback reviewMove({
   } else if (feats.isNotEmpty && quality.index >= MoveQuality.mistake.index) {
     points.add(CoachPoint(CoachTone.info, tx('Dein Zug', 'Your move'), feats.first));
   }
+  final err = classifyError(before: before, played: played, best: best, reply: reply, quality: quality);
+  if (err != null && err.kind != ErrorKind.positional || err != null && quality.index >= MoveQuality.mistake.index) {
+    points.insert(0, CoachPoint(quality.index >= MoveQuality.mistake.index ? CoachTone.bad : CoachTone.warn,
+        tx('Fehlerart: ${err.kind.label}', 'Error type: ${err.kind.label}'), err.kind.explain));
+  }
   points.addAll(dangers.take(2));
   if (teaser != null) points.add(teaser);
   points.addAll(strategy.take(1));
@@ -703,6 +721,8 @@ CoachFeedback reviewMove({
     better: best?.move,
     threat: showThreat ? reply.move : null,
     evalAfter: evalAfter,
+    kind: err?.kind,
+    dangerSquare: err?.square,
   );
 }
 
@@ -1172,3 +1192,9 @@ class CoachSession {
         'Your summary: ${good == 1 ? '1 good move' : '$good good moves'}, ${inacc == 1 ? '1 inaccuracy' : '$inacc inaccuracies'}, ${bad == 1 ? '1 mistake' : '$bad mistakes'}. $praise I look forward to our next game.$lessonText');
   }
 }
+
+/// Öffentliche Helfer für [coach_insight.dart].
+bool isMateScore(int s) => _isMate(s);
+int mateInOf(int s) => _mateIn(s);
+int clampScore(int s) => _clampScore(s);
+int materialOf(ChessPosition p) => _material(p);

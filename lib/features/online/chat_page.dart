@@ -78,7 +78,8 @@ class _ChatPageState extends State<ChatPage> {
           : await _api.friendMessages(widget.friend!.id);
       await _loadNames([for (final m in list) m.fromId]);
       if (!mounted) return;
-      final grew = list.length != _messages.length;
+      // Nicht die Anzahl vergleichen: geladen werden nur die neuesten.
+      final grew = list.lastOrNull?.id != _messages.lastOrNull?.id;
       setState(() {
         _messages = list;
         _loaded = true;
@@ -121,6 +122,7 @@ class _ChatPageState extends State<ChatPage> {
         clanId: widget.clan?.id,
         text: t,
       );
+      if (!mounted) return;
       _text.clear();
       _incoming(m);
     } catch (e) {
@@ -183,7 +185,7 @@ class _ChatPageState extends State<ChatPage> {
     final mine = m.fromId == _me;
     final name = _names[m.fromId]?.name ?? '…';
     return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: mine ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
       child: GestureDetector(
         onLongPress: mine ? null : () => _report(m),
         child: Container(

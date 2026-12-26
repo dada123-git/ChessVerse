@@ -407,6 +407,16 @@ class ClassicGame {
   String get story => tx(_storyDe, _storyEn);
   String get favoriteId => 'classic:$id';
 
+  /// Ort und Gegner für die Anzeige (die Partie selbst speichert deutsch).
+  String get eventLabel => switch (event) {
+        'Paris (Oper)' => tx('Paris (Oper)', 'Paris (Opera)'),
+        'Wien' => tx('Wien', 'Vienna'),
+        _ => event,
+      };
+  String get blackLabel => id == 'opera'
+      ? tx('Herzog Karl & Graf Isouard', 'Duke Karl & Count Isouard')
+      : black;
+
   String get pgn => '[Event "$event"]\n[Date "$year.??.??"]\n'
       '[White "$white"]\n[Black "$black"]\n[Result "$result"]\n\n$moves $result';
 }

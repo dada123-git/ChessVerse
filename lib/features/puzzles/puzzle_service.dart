@@ -291,12 +291,13 @@ class PuzzleService extends ChangeNotifier {
   int dailyStreak([DateTime? now]) {
     var d = now ?? DateTime.now();
     if (_stats.daily[dateKey(d)] == null) {
-      d = d.subtract(const Duration(days: 1));
+      d = DateTime(d.year, d.month, d.day - 1);
     }
     var n = 0;
     while (_stats.daily[dateKey(d)] != null) {
       n++;
-      d = d.subtract(const Duration(days: 1));
+      // Kalendertage statt 24 Stunden (Zeitumstellung).
+      d = DateTime(d.year, d.month, d.day - 1);
     }
     return n;
   }

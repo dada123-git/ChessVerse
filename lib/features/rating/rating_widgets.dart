@@ -18,7 +18,8 @@ IconData categoryIcon(RatingCategory c) => switch (c) {
 };
 
 /// „+12“ / „−8“ / „±0“.
-String signed(int v) => v > 0 ? '+$v' : (v < 0 ? '−${-v}' : '±0');
+String signed(int v) =>
+    ltr(v > 0 ? '+$v' : (v < 0 ? '−${-v}' : '±0'));
 
 /// Grüne/rote Pille: „Computer-Elo 1200 → 1236 (+36)“.
 /// Kategorien mit Elo, die angezeigt werden. Gegen den Computer gibt es
@@ -42,7 +43,7 @@ class EloChangePill extends StatelessWidget {
         border: Border.all(color: c.withValues(alpha: 0.5)),
       ),
       child: Text(
-        '${entry.category.label}-Elo ${entry.before} → ${entry.after}'
+        '${entry.category.label}-Elo ${ltr('${entry.before} → ${entry.after}')}'
         ' (${signed(entry.change)})${entry.provisional ? tx(' · vorläufig', ' · provisional') : ''}',
         style: TextStyle(
           color: AppColors.text,
@@ -132,7 +133,7 @@ class RatingTile extends StatelessWidget {
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
+                alignment: AlignmentDirectional.centerStart,
                 child: Text(
                   eloText(rating),
                   key: Key('elo_${category.name}'),

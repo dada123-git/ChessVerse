@@ -270,7 +270,7 @@ class _TopBar extends StatelessWidget {
         const Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: BrandWordmark(key: Key('home_wordmark'), size: 19),
           ),
         ),
@@ -364,12 +364,12 @@ class _Hero extends StatelessWidget {
                         children: [
                           _Stat(rating == null ? '–' : '$rating', tx('Online-Elo', 'Online Elo'), Icons.trending_up),
                           const _StatDivider(),
-                          _Stat('$level', 'Level', Icons.star_outline),
+                          _Stat('$level', tx('Level', 'Level'), Icons.star_outline),
                           const _StatDivider(),
                           _Stat(
-                            isEnglish
-                                ? '$streak ${streak == 1 ? 'day' : 'days'}'
-                                : '$streak ${streak == 1 ? 'Tag' : 'Tage'}',
+                            streak == 1
+                                ? tx('1 Tag', '1 day')
+                                : tx('$streak Tage', '$streak days'),
                             tx('Serie', 'Streak'),
                             Icons.local_fire_department_outlined,
                           ),
@@ -419,7 +419,7 @@ class _Stat extends StatelessWidget {
               label.toUpperCase(),
               maxLines: 1,
               style: AppText.overline(color: AppColors.textMuted)
-                  .copyWith(fontSize: 10, letterSpacing: 1.6),
+                  .copyWith(fontSize: 10, letterSpacing: AppText.tracking(1.6)),
             ),
           ),
         ],

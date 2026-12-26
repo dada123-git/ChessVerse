@@ -15,8 +15,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../core/app_info.dart';
+import '../academy/academy_service.dart';
 import '../online/online_api.dart';
 import '../online/online_service.dart';
+import '../puzzles/puzzle_service.dart';
 import '../storage/app_data.dart';
 import '../storage/backup.dart';
 import '../storage/key_value_store.dart';
@@ -42,6 +44,10 @@ class AccountService extends ChangeNotifier {
   /// Konto-ID, für die der Spielstand auf diesem Gerät gilt (nach der Wahl).
   String? _syncUser;
   String? _lastHash;
+
+  /// Server-Zeit des Konto-Spielstands, den dieses Gerät zuletzt gespeichert
+  /// oder geladen hat. Ist der im Konto neuer, war ein anderes Gerät dran.
+  DateTime? _cloudStamp;
   DateTime? lastSaved;
   bool saving = false;
 
@@ -111,6 +117,7 @@ class AccountService extends ChangeNotifier {
         _syncUser = j['syncUser'] as String?;
         _lastHash = j['lastHash'] as String?;
         lastSaved = DateTime.tryParse(j['lastSaved'] as String? ?? '');
+        _cloudStamp = DateTime.tryParse(j['cloudStamp'] as String? ?? '');
       }
     } catch (e) {
       debugPrint('Konto-Daten unlesbar: $e');
@@ -125,6 +132,7 @@ class AccountService extends ChangeNotifier {
           'syncUser': ?_syncUser,
           'lastHash': ?_lastHash,
           'lastSaved': ?lastSaved?.toIso8601String(),
+          'cloudStamp': ?_cloudStamp?.toIso8601String(),
         }),
       );
 
@@ -137,12 +145,56 @@ class AccountService extends ChangeNotifier {
 
   /// Automatisches Speichern starten (mehrfacher Aufruf ist harmlos).
   void startAutoSave({Duration every = const Duration(minutes: 2)}) {
-    _timer ??= Timer.periodic(every, (_) => saveNow(onlyIfChanged: true));
+    _timer ??= Timer.periodic(every, (_) => _autoSave());
   }
 
   void stopAutoSave() {
     _timer?.cancel();
     _timer = null;
+  }
+
+  Future<void> _autoSave() async {
+    // App ohne Internet gestartet: Verbindung nachholen, sonst bliebe das
+    // Speichern im Konto bis zum nächsten Start aus.
+    if (_syncUser != null && online.configured && !online.ready) {
+      await online.connect();
+    }
+    await saveNow(onlyIfChanged: true);
+  }
+
+  /// Hat ein anderes Gerät inzwischen einen neueren Spielstand gespeichert?
+  Future<bool> _cloudIsNewer() async {
+    final t = await online.api.cloudSaveTime();
+    if (t == null) return false;
+    final stamp = _cloudStamp;
+    if (stamp != null) return t.difference(stamp).inSeconds > 0;
+    // Daten aus älteren Versionen ohne Server-Zeit: grob vergleichen.
+    final last = lastSaved;
+    return last == null || t.difference(last) > const Duration(minutes: 1);
+  }
+
+  /// Beim Start, sobald die Verbindung steht: Hat ein anderes Gerät weiter-
+  /// gespielt und dieses hier nichts Neues, wird dessen Spielstand geladen.
+  Future<void> checkCloudOnStart() async {
+    if (!syncing || saving) return;
+    try {
+      if (!await _cloudIsNewer()) return;
+      if (await _hash() == _lastHash) {
+        final cloud = await fetchCloud();
+        if (cloud != null && !await useCloud(cloud)) restartNeeded = true;
+      } else {
+        await _askAgain();
+      }
+    } catch (e) {
+      debugPrint('Konto-Spielstand nicht geprüft: $e');
+    }
+  }
+
+  /// Beide Seiten haben Neues: der Nutzer entscheidet (CloudChoicePage).
+  Future<void> _askAgain() async {
+    _syncUser = null;
+    await _save();
+    notifyListeners();
   }
 
   /// Spielstand vom Gerät als Text (wie Datensicherung).
@@ -155,7 +207,9 @@ class AccountService extends ChangeNotifier {
   }
 
   /// Spielstand jetzt ins Konto speichern. Liefert true bei Erfolg.
-  Future<bool> saveNow({bool onlyIfChanged = false}) async {
+  /// Ist der Spielstand im Konto neuer (anderes Gerät), wird nichts
+  /// überschrieben, sondern gefragt; [force] = Nutzer hat schon entschieden.
+  Future<bool> saveNow({bool onlyIfChanged = false, bool force = false}) async {
     if (!syncing || saving) return false;
     try {
       final hash = await _hash();
@@ -163,9 +217,17 @@ class AccountService extends ChangeNotifier {
       saving = true;
       saveError = null;
       notifyListeners();
+      if (!force && await _cloudIsNewer()) {
+        await _askAgain();
+        return false;
+      }
       await online.api.storeCloudSave(await _export(), appVersion: AppInfo.version);
       _lastHash = hash;
       lastSaved = DateTime.now();
+      _cloudStamp = null;
+      try {
+        _cloudStamp = await online.api.cloudSaveTime();
+      } catch (_) {}
       await _save();
       return true;
     } catch (e) {
@@ -178,8 +240,11 @@ class AccountService extends ChangeNotifier {
     }
   }
 
-  /// Hat dieses Gerät einen eigenen Spielstand (mindestens eine Partie)?
-  bool get deviceHasProgress => AppData.instance.history.isNotEmpty;
+  /// Hat dieses Gerät einen eigenen Spielstand (Partie, Rätsel oder Lektion)?
+  bool get deviceHasProgress =>
+      AppData.instance.history.isNotEmpty ||
+      PuzzleService.instance.stats.days.isNotEmpty ||
+      AcademyService.instance.lessonDates.isNotEmpty;
 
   /// Spielstand im Konto (null = keiner).
   Future<CloudSave?> fetchCloud() => online.api.loadCloudSave();
@@ -190,7 +255,7 @@ class AccountService extends ChangeNotifier {
     _lastHash = null;
     await _save();
     notifyListeners();
-    await saveNow();
+    await saveNow(force: true);
   }
 
   /// Nach dem Anmelden: Spielstand aus dem Konto übernehmen. Danach lädt die
@@ -201,6 +266,7 @@ class AccountService extends ChangeNotifier {
     _syncUser = online.api.userId;
     _lastHash = await _hash();
     lastSaved = save.updatedAt;
+    _cloudStamp = save.updatedAt;
     _welcomeDone = true;
     await _save();
     notifyListeners();
@@ -233,6 +299,7 @@ class AccountService extends ChangeNotifier {
     _syncUser = null;
     _lastHash = null;
     lastSaved = null;
+    _cloudStamp = null;
     _welcomeDone = false;
     await _save();
     notifyListeners();

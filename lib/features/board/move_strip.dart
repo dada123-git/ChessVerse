@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
 import 'chess_position.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Zugliste in Notation, z. B. „1. e4 e5 2. Sf3“, als waagrechter Streifen.
 ///
@@ -64,7 +65,9 @@ class _MoveStripState extends State<MoveStrip> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: AppColors.gold.withValues(alpha: 0.25)),
       ),
-      alignment: Alignment.centerLeft,
+      alignment: moves.isEmpty
+          ? AlignmentDirectional.centerStart
+          : Alignment.centerLeft,
       child: moves.isEmpty
           ? Text(
               widget.emptyText ??
@@ -76,7 +79,7 @@ class _MoveStripState extends State<MoveStrip> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: AppColors.textMuted, fontSize: 14),
             )
-          : SingleChildScrollView(
+          : LeftToRight(child: SingleChildScrollView(
               controller: _controller,
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -111,7 +114,7 @@ class _MoveStripState extends State<MoveStrip> {
                   ],
                 ],
               ),
-            ),
+            )),
     );
   }
 }
@@ -160,7 +163,7 @@ class _MoveTableState extends State<MoveTable> {
       fontWeight: i == moves.length - 1 ? FontWeight.w700 : FontWeight.w500,
       fontSize: 14,
     );
-    return Container(
+    return LeftToRight(child: Container(
       height: widget.height,
       decoration: BoxDecoration(
         color: AppColors.surface,
@@ -216,6 +219,6 @@ class _MoveTableState extends State<MoveTable> {
                 ),
               ),
             ),
-    );
+    ));
   }
 }

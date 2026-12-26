@@ -1,5 +1,4 @@
-/// Texte der Oberfläche in Deutsch und Englisch (Grundlage für die
-/// Mehrsprachigkeit).
+/// Texte der Oberfläche in allen Sprachen.
 ///
 /// So funktioniert es: Jeder Text hat hier einen Namen (z. B. `navPlay`).
 /// [StringsDe] und [StringsEn] liefern die Übersetzung. Weil beide Klassen
@@ -7,42 +6,71 @@
 /// Im Code steht dann `tr.navPlay` statt 'Spielen'.
 ///
 /// Für die vielen kleinen Texte direkt im Code gibt es [tx]:
-/// `tx('Neue Partie', 'New game')`. Der deutsche Text ist dabei der
-/// Schlüssel (wie bei „gettext“): Für eine dritte Sprache kann später eine
-/// Tabelle Deutsch -> neue Sprache ergänzt werden, ohne alle Stellen zu ändern.
+/// `tx('Neue Partie', 'New game')`. Alle weiteren Sprachen schlagen den
+/// englischen Text in einer Tabelle nach (siehe `translations.dart`); fehlt
+/// dort etwas, erscheint er auf Englisch. Neue Texte findet
+/// `dart run bin/missing.dart` in tool/l10n/check.
 library;
 
 import '../../features/settings/app_settings.dart';
+import 'strings_table.dart';
+import 'translations.dart';
 
 /// Die Texte der aktuell gewählten Sprache.
 AppStrings get tr => AppStrings.current;
 
-/// Ist gerade Englisch eingestellt?
-bool get isEnglish => AppStrings.current is StringsEn;
+/// Ist gerade eine andere Sprache als Deutsch eingestellt? Nur für Dinge, die
+/// keine Texte sind. Für Texte immer [tx] nehmen, sonst bleiben sie in den
+/// übrigen Sprachen englisch.
+bool get isEnglish => AppStrings.current is! StringsDe;
 
-/// Text in der aktuellen Sprache: [de] auf Deutsch, [en] auf Englisch.
-String tx(String de, String en) => isEnglish ? en : de;
+/// Text in der aktuellen Sprache: [de] auf Deutsch, [en] auf Englisch, sonst
+/// aus der Tabelle der gewählten Sprache.
+String tx(String de, String en) => switch (AppStrings.current) {
+      StringsDe() => de,
+      StringsEn() => en,
+      _ => Translations.current?.text(de, en) ?? en,
+    };
 
-const _sanGermanToEnglish = {
-  'D': 'Q',
-  'T': 'R',
-  'L': 'B',
-  'S': 'N',
-};
+/// Vorzeichen, Ergebnisse und Zugfolgen („+12“, „1–0“, „1. e4 e5“) als Ganzes
+/// von links nach rechts, auch mitten in arabischem Text.
+String ltr(String s) =>
+    (Translations.current?.rtl ?? false) ? '\u2066$s\u2069' : s;
+
+/// Zahl mit dem Komma oder Punkt der Sprache: „1.5“ wird zu „1,5“.
+String decimalText(String number) =>
+    AppStrings.current.decimalComma ? number.replaceAll('.', ',') : number;
+
+/// Datum mit zwei Stellen für Tag und Monat, z. B. „24.12.2026“.
+String dateText(DateTime d) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return switch (AppStrings.current.dateOrder) {
+    DateOrder.dots => '${two(d.day)}.${two(d.month)}.${d.year}',
+    DateOrder.iso => '${d.year}-${two(d.month)}-${two(d.day)}',
+    DateOrder.slashes => '${two(d.day)}/${two(d.month)}/${d.year}',
+  };
+}
+
+enum DateOrder { dots, iso, slashes }
 
 /// Zugnotation für die Anzeige: intern deutsch („Sf3“, „e8=D“, „0-0“),
-/// auf Englisch als „Nf3“, „e8=Q“, „O-O“.
+/// auf Englisch als „Nf3“, „e8=Q“, „O-O“, auf Spanisch „Cf3“ usw.
 String san(String german) {
-  if (!isEnglish) return german;
+  final letters = AppStrings.current.pieceLetters;
+  if (letters == germanPieceLetters) return german;
   if (german.startsWith('0-0')) return german.replaceAll('0', 'O');
   final b = StringBuffer();
   for (var i = 0; i < german.length; i++) {
     final c = german[i];
     final isPieceLetter = i == 0 || german[i - 1] == '=';
-    b.write(isPieceLetter ? (_sanGermanToEnglish[c] ?? c) : c);
+    final at = isPieceLetter ? germanPieceLetters.indexOf(c) : -1;
+    b.write(at < 0 ? c : letters[at]);
   }
   return b.toString();
 }
+
+/// Buchstaben für König, Dame, Turm, Läufer, Springer.
+const germanPieceLetters = 'KDTLS';
 
 abstract class AppStrings {
   const AppStrings();
@@ -52,7 +80,16 @@ abstract class AppStrings {
   static AppStrings of(AppLanguage l) => switch (l) {
         AppLanguage.de => const StringsDe(),
         AppLanguage.en => const StringsEn(),
+        _ => StringsTable(l),
       };
+
+  /// Buchstaben für König, Dame, Turm, Läufer, Springer in der Notation.
+  String get pieceLetters => germanPieceLetters;
+  bool get decimalComma => true;
+  DateOrder get dateOrder => DateOrder.dots;
+
+  /// Kennung für Sprachausgabe und Schriftauswahl.
+  String get localeTag => 'de-DE';
 
   // Navigation
   String get navHome;
@@ -268,6 +305,15 @@ class StringsDe extends AppStrings {
 
 class StringsEn extends AppStrings {
   const StringsEn();
+
+  @override
+  String get pieceLetters => 'KQRBN';
+  @override
+  bool get decimalComma => false;
+  @override
+  DateOrder get dateOrder => DateOrder.iso;
+  @override
+  String get localeTag => 'en-US';
 
   @override
   String get navHome => 'Home';

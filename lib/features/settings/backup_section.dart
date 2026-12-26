@@ -10,6 +10,7 @@ import '../storage/backup.dart';
 import '../storage/key_value_store.dart';
 import 'settings_service.dart';
 import 'settings_widgets.dart';
+import '../../core/errors/error_texts.dart';
 
 KeyValueStore get _store => backupStore ??= DeviceStore();
 
@@ -88,7 +89,7 @@ class BackupSection extends StatelessWidget {
     try {
       entries = parseBackup(text);
     } on FormatException catch (e) {
-      await _info(context, tx('Nicht eingespielt', 'Not restored'), e.message);
+      await _info(context, tx('Nicht eingespielt', 'Not restored'), errorText(e.message));
       return;
     }
     if (!context.mounted) return;

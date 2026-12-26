@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_colors.dart';
 import '../premium/collections_page.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/left_to_right.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../../core/widgets/royal_scaffold.dart';
 import '../analysis/open_analysis.dart';
@@ -148,7 +149,8 @@ class _GameReviewPageState extends State<GameReviewPage> {
                   width: boardSize,
                   child: LuxuryCard(
                     padding: const EdgeInsets.all(12),
-                    child: Wrap(
+                    child: LeftToRight(
+                        child: Wrap(
                       spacing: 4,
                       runSpacing: 4,
                       children: [
@@ -179,7 +181,7 @@ class _GameReviewPageState extends State<GameReviewPage> {
                             ),
                           ),
                       ],
-                    ),
+                    )),
                   ),
                 ),
                 const SizedBox(height: 14),

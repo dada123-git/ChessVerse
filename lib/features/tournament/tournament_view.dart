@@ -10,7 +10,7 @@ import '../engine/chess_engine.dart';
 import 'tournament_core.dart';
 
 String formatPoints(double p) =>
-    p == p.roundToDouble() ? p.toInt().toString() : p.toStringAsFixed(1).replaceAll('.', isEnglish ? '.' : ',');
+    p == p.roundToDouble() ? p.toInt().toString() : decimalText(p.toStringAsFixed(1));
 
 /// Öffnet deine nächste Turnierpartie am Brett.
 Future<void> playTournamentGame(
@@ -55,9 +55,9 @@ class StandingsTable extends StatelessWidget {
         Row(children: [
           const SizedBox(width: 28, child: Text('#')),
           Expanded(child: Text(tx('Name', 'Name'))),
-          SizedBox(width: 52, child: Text(tx('Wertung', 'Rating'), textAlign: TextAlign.right,
+          SizedBox(width: 52, child: Text(tx('Wertung', 'Rating'), textAlign: TextAlign.end,
               style: TextStyle(color: AppColors.textMuted, fontSize: 11.5))),
-          SizedBox(width: 52, child: Text(tx('Punkte', 'Points'), textAlign: TextAlign.right,
+          SizedBox(width: 52, child: Text(tx('Punkte', 'Points'), textAlign: TextAlign.end,
               style: TextStyle(color: AppColors.textMuted, fontSize: 11.5))),
         ]),
         const Divider(height: 12),
@@ -87,11 +87,11 @@ class StandingsTable extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        SizedBox(width: 52, child: Text('${s.entrant.rating}', textAlign: TextAlign.right, style: style)),
+        SizedBox(width: 52, child: Text('${s.entrant.rating}', textAlign: TextAlign.end, style: style)),
         SizedBox(
           width: 52,
           child: Text(formatPoints(s.points),
-              key: me ? const Key('my_points') : null, textAlign: TextAlign.right, style: style),
+              key: me ? const Key('my_points') : null, textAlign: TextAlign.end, style: style),
         ),
       ]),
     );

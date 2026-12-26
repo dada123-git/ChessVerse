@@ -120,7 +120,7 @@ class _PieceMotionSection extends StatelessWidget {
       icon: Icons.directions_walk,
       children: [
         Align(
-          alignment: Alignment.centerLeft,
+          alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             key: const Key('motion_demo'),
             style: TextButton.styleFrom(foregroundColor: AppColors.gold),

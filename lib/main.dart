@@ -78,7 +78,10 @@ Future<void> main() async {
   // gleich beim Start, ohne erst den Online-Bereich zu öffnen.
   if (onlineConfigured &&
       await DeviceStore().read(SupabaseOnlineApi.keySession) != null) {
-    OnlineService.instance.connect().then((_) => OnlineAlerts.instance.start());
+    OnlineService.instance.connect().then((_) {
+      OnlineAlerts.instance.start();
+      AccountService.instance.checkCloudOnStart();
+    });
   }
   SmoothnessGuard().start();
   runApp(const ChessVerseApp());
@@ -98,6 +101,8 @@ void _registerLicenses() {
     'Sounds (ChessRegent, CC0)': 'assets/sounds/LICENSE.txt',
     'Ersatz-Schriften „Noto“ (Google, SIL Open Font License)':
         'assets/fonts/OFL-NotoSansSymbols2.txt',
+    'Schriften „Noto Sans“ für Chinesisch, Hindi, Bengalisch, Arabisch und Urdu (SIL Open Font License)':
+        'assets/fonts/OFL-NotoSans-Sprachen.txt',
   };
   LicenseRegistry.addLicense(() async* {
     for (final MapEntry(key: name, value: path) in files.entries) {

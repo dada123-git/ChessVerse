@@ -226,11 +226,11 @@ class _ErrorStats extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  isEnglish
-                      ? 'average accuracy in $analysed analysed '
-                          '${analysed == 1 ? 'game' : 'games'}'
-                      : 'durchschnittliche Genauigkeit in $analysed '
+                  tx(
+                      'durchschnittliche Genauigkeit in $analysed '
                           '${analysed == 1 ? 'analysierten Partie' : 'analysierten Partien'}',
+                      'average accuracy in $analysed analysed '
+                          '${analysed == 1 ? 'game' : 'games'}'),
                   style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 13,

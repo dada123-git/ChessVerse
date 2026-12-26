@@ -183,11 +183,12 @@ bool _allDone(DateTime d) => dailyGoals(d).every((g) => g.done);
 int dailyGoalStreak([DateTime? now]) {
   final today = now ?? DateTime.now();
   var d = DateTime(today.year, today.month, today.day);
-  if (!_allDone(d)) d = d.subtract(const Duration(days: 1));
+  // Kalendertage statt 24 Stunden (Zeitumstellung).
+  if (!_allDone(d)) d = DateTime(d.year, d.month, d.day - 1);
   var n = 0;
   while (n < 3650 && _allDone(d)) {
     n++;
-    d = d.subtract(const Duration(days: 1));
+    d = DateTime(d.year, d.month, d.day - 1);
   }
   return n;
 }

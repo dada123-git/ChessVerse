@@ -93,6 +93,11 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   bool _loaded = false;
   bool _left = false;
 
+  /// Eine Partie liegt gerade über der Lobby: nicht weiter nachfragen,
+  /// sonst öffnet sich eine zweite Partie darüber.
+  bool _inGame = false;
+  bool _refreshing = false;
+
   OnlineApi get _api => OnlineService.instance.api;
   String get _me => OnlineService.instance.api.userId ?? '';
 
@@ -121,6 +126,8 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   }
 
   Future<void> _refresh() async {
+    if (_inGame || _refreshing || _left) return;
+    _refreshing = true;
     try {
       // Kein Mensch gefunden? Nach der Wartezeit springt ggf. ein anderer
       // Spieler ein (Server entscheidet, siehe 023).
@@ -129,7 +136,7 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
         try {
           final f = await _api.botFill(w0.id);
           if (f.status == OnlineGameStatus.active) {
-            if (!mounted || _left) return;
+            if (!mounted || _left || _inGame || _waiting?.id != w0.id) return;
             _waiting = null;
             _openGame(f);
             return;
@@ -151,7 +158,7 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
           _names[p.id] = p;
         }
       }
-      if (!mounted || _left) return;
+      if (!mounted || _left || _inGame) return;
       // Meine Herausforderung wurde angenommen -> direkt zur Partie.
       final w = _waiting;
       if (w != null) {
@@ -184,15 +191,29 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
       });
     } catch (e) {
       if (mounted) setState(() => _loaded = true);
+    } finally {
+      _refreshing = false;
     }
   }
 
   void _openGame(OnlineGame g) {
+    if (_inGame) return;
+    _inGame = true;
+    // Wartet noch eine eigene (schnelle) Herausforderung? Zurückziehen, sonst
+    // nimmt sie jemand an, während man hier schon spielt.
+    final w = _waiting;
+    if (w != null && w.id != g.id && !w.isDaily && !g.isDaily) {
+      _waiting = null;
+      _api.cancelGame(w.id).then((_) {}, onError: (_) {});
+    }
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(builder: (_) => OnlineGamePage(initial: g)),
         )
-        .then((_) => _refresh());
+        .then((_) {
+          _inGame = false;
+          if (mounted) _refresh();
+        });
   }
 
   Future<void> _create() async {
@@ -205,7 +226,7 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
         initialMs: ms,
         incrementMs: inc,
       );
-      setState(() => _waiting = g);
+      if (mounted) setState(() => _waiting = g);
     } catch (e) {
       if (mounted) _snack(context, e.toString());
     } finally {
@@ -244,12 +265,16 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
   }
 
   Future<void> _join(OnlineGame g) async {
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
       final joined = await _api.joinGame(g.id);
       if (mounted) _openGame(joined);
     } catch (e) {
       if (mounted) _snack(context, e.toString());
       _refresh();
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -381,7 +406,7 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
                       ),
                     const SizedBox(height: 10),
                     Align(
-                      alignment: Alignment.centerRight,
+                      alignment: AlignmentDirectional.centerEnd,
                       child: TextButton(
                         key: const Key('lobby_cancel'),
                         onPressed: _cancel,
@@ -571,8 +596,23 @@ class OnlineGamePage extends StatefulWidget {
 class _OnlineGamePageState extends State<OnlineGamePage> {
   late OnlineGame _g = widget.initial;
   late ChessGame _game = gameFromUci(_g.moves);
-  DateTime _syncedAt = DateTime.now();
+  late DateTime _syncedAt = _moveTime(widget.initial);
   int? _selected;
+
+  /// Um so viel geht die Uhr dieses Geräts gegenüber dem Server vor
+  /// (gelernt aus der Antwort auf eigene Züge).
+  static Duration _skew = Duration.zero;
+
+  /// Seit wann die Uhr des Spielers am Zug läuft (Zeit dieses Geräts).
+  /// Rechnet ab dem letzten Zug laut Server, damit nach Wiederöffnen oder
+  /// Aufwachen des Handys nicht zu viel Zeit angezeigt wird.
+  static DateTime _moveTime(OnlineGame g) {
+    final now = DateTime.now();
+    final last = g.lastMoveAt;
+    if (last == null) return now;
+    final t = last.toLocal().add(_skew);
+    return t.isAfter(now) ? now : t;
+  }
 
   /// Vormerken: gewählte eigene Figur und vorgemerkter Zug (von, nach).
   int? _preSel;
@@ -854,13 +894,23 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         g.whiteMs != _g.whiteMs ||
         g.blackMs != _g.blackMs ||
         g.drawOffer != _g.drawOffer;
-    // Ältere Stände ignorieren.
+    // Ältere Stände ignorieren (auch „läuft noch“ nach dem Ende).
     if (g.moves.length < _g.moves.length) return;
+    if (g.status == OnlineGameStatus.active &&
+        (_g.status == OnlineGameStatus.finished ||
+            _g.status == OnlineGameStatus.aborted)) {
+      return;
+    }
     if (!changed) return;
+    // Nur ein Remis-Angebot: die Uhr läuft einfach weiter.
+    final clockChanged = g.moves.length != _g.moves.length ||
+        g.status != _g.status ||
+        g.whiteMs != _g.whiteMs ||
+        g.blackMs != _g.blackMs;
     setState(() {
       _g = g;
       _game = gameFromUci(g.moves);
-      _syncedAt = DateTime.now();
+      if (clockChanged) _syncedAt = _moveTime(g);
       _selected = null;
       _pending = null;
       if (!_active) {
@@ -976,7 +1026,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             if (mounted && _active && _g.moves.length == ply) {
               try {
                 _update(await _api.botResign(_g.id));
-              } catch (_) {}
+              } catch (_) {
+                _botRetry();
+              }
             }
             return;
           }
@@ -998,17 +1050,30 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         endResult: out == null
             ? null
             : (out.winner == null ? '1/2-1/2' : (out.winner == PieceColor.white ? '1-0' : '0-1')),
-        endReason: out?.reason.name,
+        endReason: _serverReason(out?.reason),
       );
       _update(g);
     } catch (_) {
-      // Später erneut versuchen (z. B. kurz keine Verbindung).
-      _botPly = -1;
-      Future.delayed(const Duration(seconds: 2), () {
-        if (mounted) _fetch().then((_) => _botAct());
-      });
+      _botRetry();
     }
   }
+
+  /// Bot später erneut versuchen lassen (z. B. kurz keine Verbindung).
+  void _botRetry() {
+    _botPly = -1;
+    Future.delayed(const Duration(seconds: 2), () {
+      if (mounted) _fetch().then((_) => _botAct());
+    });
+  }
+
+  /// Der Server kennt nur „repetition“ und „fiftyMoves“, nicht die
+  /// automatischen Formen (fünffach, 75 Züge).
+  static String? _serverReason(GameEndReason? r) => switch (r) {
+    null => null,
+    GameEndReason.fivefold => GameEndReason.repetition.name,
+    GameEndReason.seventyFiveMoves => GameEndReason.fiftyMoves.name,
+    _ => r.name,
+  };
 
   /// Vorgemerkten Zug spielen, sobald man am Zug ist (wenn er erlaubt ist).
   void _playPremove() {
@@ -1060,9 +1125,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     return base - DateTime.now().difference(_syncedAt).inMilliseconds;
   }
 
+  String _shownClocks = '';
+
   void _tick() {
     if (!mounted || !_active) return;
-    setState(() {});
+    // Nur neu zeichnen, wenn sich die Anzeige ändert (spart Akku am Handy).
+    final shown = '${_clock(_left(true))}|${_clock(_left(false))}|$_hurry';
+    if (shown != _shownClocks) setState(() => _shownClocks = shown);
     // Gegner hat keine Zeit mehr (oder fängt nicht an) -> beim Server melden.
     if (_spectator) return;
     final oppToMove = _g.whiteToMove != _iAmWhite;
@@ -1124,8 +1193,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       promotion = premove || SettingsService.instance.value.autoQueen
           ? PieceType.queen
           : await _askPromotion(pos.sideToMove);
-      if (promotion == null) return setState(() => _selected = null);
-      if (!mounted || !_myTurn) return;
+      if (!mounted) return;
+      if (promotion == null || !_myTurn) return setState(() => _selected = null);
     }
     final played = _game.play(from, to, promotion: promotion);
     if (played == null) return;
@@ -1140,7 +1209,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       uci: played.move.uci,
       ply: _g.moves.length + 1,
       result: result,
-      reason: outcome?.reason.name,
+      reason: _serverReason(outcome?.reason),
       san: san(played.notation),
     );
     if (!premove && _needsConfirm) {
@@ -1183,18 +1252,32 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         endReason: p.reason,
       );
       _sending = false;
+      final at = g.lastMoveAt;
+      if (at != null && g.moves.length == p.ply) {
+        _skew = DateTime.now().difference(at.toLocal());
+      }
       _update(g);
+      // Kam die Antwort des Gegners schon während des Sendens?
+      if (mounted) {
+        _playPremove();
+        _botAct();
+      }
     } catch (e) {
       _sending = false;
-      if (mounted) _snack(context, e.toString());
+      if (!mounted) return;
+      _snack(context, e.toString());
+      // Zug zurücknehmen, sonst hängt das Brett (z. B. kein Internet).
+      setState(() => _game = gameFromUci(_g.moves));
       try {
         final g = await _api.game(_g.id);
         if (mounted) {
           setState(() {
             _g = g;
             _game = gameFromUci(g.moves);
-            _syncedAt = DateTime.now();
+            _syncedAt = _moveTime(g);
           });
+          _maybeAnnounce();
+          _botAct();
         }
       } catch (_) {}
     }
@@ -1282,10 +1365,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   String get _opponentName =>
       _players[_opponentId]?.name ?? tx('Gegner', 'Opponent');
 
+  bool _rematchBusy = false;
+
   /// Revanche: neue Herausforderung an denselben Gegner, Farben getauscht.
   Future<void> _rematch() async {
     final opp = _opponentId;
-    if (opp == null) return;
+    if (opp == null || _rematchBusy) return;
+    _rematchBusy = true;
     try {
       final g = await _api.createGame(
         color: _iAmWhite ? 'black' : 'white',
@@ -1302,6 +1388,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       );
     } catch (e) {
       if (mounted) _snack(context, e.toString());
+    } finally {
+      _rematchBusy = false;
     }
   }
 
@@ -1390,7 +1478,12 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         'ungenügendes Material',
         'insufficient material',
       ),
-      _ => _g.reason ?? '',
+      final r => GameEndReason.values
+              .where((e) => e.name == r)
+              .firstOrNull
+              ?.label ??
+          r ??
+          '',
     };
     if (_spectator) {
       final who = draw
@@ -1488,8 +1581,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                     radius: 17,
                     backgroundColor: AppColors.surfaceHigh,
                   ),
-                Positioned(
-                  right: -2,
+                PositionedDirectional(
+                  end: -2,
                   bottom: -2,
                   child: Container(
                     width: 14,
@@ -1595,7 +1688,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         builder: (context, c) {
           final wide = c.maxWidth >= 900;
           final size = wide
-              ? (c.maxHeight - 150).clamp(320.0, 600.0).toDouble()
+              ? (c.maxHeight - 156).clamp(320.0, 600.0).toDouble()
               : narrowBoardSize(c, reserve: 170);
           final board = Center(
             child: SizedBox(
@@ -1855,14 +1948,17 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               children: [
                 SizedBox(
                   width: size,
-                  child: Column(
-                    children: [
-                      _playerBar(flipped),
-                      const SizedBox(height: 8),
-                      board,
-                      const SizedBox(height: 8),
-                      _playerBar(!flipped),
-                    ],
+                  // Scrollbar: Handy quer oder große Schrift.
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        _playerBar(flipped),
+                        const SizedBox(height: 8),
+                        board,
+                        const SizedBox(height: 8),
+                        _playerBar(!flipped),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(width: 20),

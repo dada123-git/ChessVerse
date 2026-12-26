@@ -77,10 +77,12 @@ class LegalPage extends StatelessWidget {
         key: const Key('legal_page'),
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
         children: [
-          if (isEnglish) _p(
-              'This imprint and privacy policy are written in German, the language of the provider. '
-              'In short: no ads, no tracking, data is only used to run the app. '
-              'Questions: use "Give feedback" in the app.'),
+          if (isEnglish)
+            _p(tx(
+                'Impressum und Datenschutz gibt es nur auf Deutsch.',
+                'This imprint and privacy policy are written in German, the language of the provider. '
+                    'In short: no ads, no tracking, data is only used to run the app. '
+                    'Questions: use "Give feedback" in the app.')),
           ...(privacyFirst ? [...privacy, ...imprint] : [...imprint, ...privacy]),
         ],
       ),

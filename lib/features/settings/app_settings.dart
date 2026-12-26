@@ -34,11 +34,37 @@ enum WalkSound { off, auto, wood, hooves, stone, armor, snow, magic }
 
 /// Sprache der Oberfläche.
 enum AppLanguage {
-  de('Deutsch'),
-  en('English');
+  de('Deutsch', 'de-DE', 'KDTLS'),
+  en('English', 'en-US', 'KQRBN'),
+  zh('中文', 'zh-CN', 'KQRBN'),
+  hi('हिन्दी', 'hi-IN', 'KQRBN'),
+  es('Español', 'es-ES', 'RDTAC'),
+  ar('العربية', 'ar-SA', 'KQRBN'),
+  fr('Français', 'fr-FR', 'RDTFC'),
+  bn('বাংলা', 'bn-BD', 'KQRBN'),
+  pt('Português', 'pt-BR', 'RDTBC'),
+  id('Bahasa Indonesia', 'id-ID', 'RMBGK'),
+  ur('اردو', 'ur-PK', 'KQRBN');
 
-  const AppLanguage(this.nativeName);
+  const AppLanguage(this.nativeName, this.localeTag, this.pieceLetters);
+
+  /// Name in der eigenen Sprache, damit ihn jeder wiederfindet.
   final String nativeName;
+
+  /// Kennung für Sprachausgabe und Schriftauswahl.
+  final String localeTag;
+
+  /// Notation: König, Dame, Turm, Läufer, Springer.
+  final String pieceLetters;
+
+  /// Schreibrichtung von rechts nach links.
+  bool get rtl => this == ar || this == ur;
+
+  /// Schrift mit verbundenen Buchstaben (kein Sperrsatz).
+  bool get joinedLetters => rtl || this == hi || this == bn;
+
+  /// Texte kommen aus einer Tabelle (alles außer Deutsch und Englisch).
+  bool get usesTable => this != de && this != en;
 }
 
 /// Schriftgröße (Barrierefreiheit).

@@ -16,6 +16,7 @@ import '../coach/practice_page.dart';
 import '../puzzles/puzzle.dart';
 import '../puzzles/puzzle_hub_page.dart';
 import '../puzzles/puzzle_page.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Analyse einer Partie: Genauigkeit, Bewertungsgraph, Einstufung und
 /// Erklärung je Zug, bester Alternativzug auf dem Brett.
@@ -363,7 +364,7 @@ class _GameAnalysisPageState extends State<GameAnalysisPage> {
               MaterialPageRoute<void>(
                 builder: (_) => PracticePage(
                   start: _game.positions[_ply],
-                  title: 'What If?',
+                  title: tx('What If?', 'What If?'),
                   intro: tx(
                     'Probiere hier andere Züge aus. Der Computer bewertet jede Stellung '
                         'und zieht auf Wunsch für die andere Seite.',
@@ -684,7 +685,7 @@ class _MoveCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: move != null
                       ? Container(
                           padding: const EdgeInsets.symmetric(
@@ -868,7 +869,7 @@ class _EvalBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = (winPercent(scoreWhite) / 100).clamp(0.02, 0.98).toDouble();
-    return Row(
+    return LeftToRight(child: Row(
       key: const Key('eval_bar'),
       children: [
         Text(formatEval(scoreWhite), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
@@ -886,7 +887,7 @@ class _EvalBar extends StatelessWidget {
           ),
         ),
       ],
-    );
+    ));
   }
 }
 
@@ -928,10 +929,12 @@ class _PlayerReport extends StatelessWidget {
     final oppErrors = analysis.summary(color.opposite).errors;
     final key = analysis.keyMoments();
     final train = mistakePuzzles();
-    Widget stat(String label, int n, String k) => Column(children: [
-          Text('$n', key: Key(k), style: AppText.display(20, color: n == 0 ? AppColors.textMuted : AppColors.gold)),
-          Text(label, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-        ]);
+    Widget stat(String label, int n, String k) => Expanded(
+          child: Column(children: [
+            Text('$n', key: Key(k), style: AppText.display(20, color: n == 0 ? AppColors.textMuted : AppColors.gold)),
+            Text(label, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+          ]),
+        );
     Widget moveRow(MoveAnalysis m, String prefix) => InkWell(
           key: Key('${prefix}_${m.ply}'),
           onTap: () => onJump(m.ply + 1),
@@ -976,12 +979,15 @@ class _PlayerReport extends StatelessWidget {
         Text(name == null ? tx('Dein Bericht', 'Your report') : tx('Bericht für $name', 'Report for $name'),
             style: AppText.display(19, weight: 700)),
         const SizedBox(height: 10),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-          Column(children: [
-            Text('${s.accuracy.round()} %', key: const Key('report_accuracy'),
-                style: AppText.display(24, color: AppColors.gold)),
-            Text(tx('Genauigkeit', 'Accuracy'), style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
-          ]),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: Column(children: [
+              Text('${s.accuracy.round()} %', key: const Key('report_accuracy'),
+                  style: AppText.display(24, color: AppColors.gold)),
+              Text(tx('Genauigkeit', 'Accuracy'), textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
+            ]),
+          ),
           stat(tx('Fehler', 'Errors'), errors.length, 'report_errors'),
           stat(tx('Matt\nübersehen', 'Missed\nmates'), s.missedMates, 'report_missed_mates'),
           stat(tx('Material\nverpasst', 'Missed\nmaterial'), s.missedMaterial, 'report_missed_material'),

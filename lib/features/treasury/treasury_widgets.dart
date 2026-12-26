@@ -24,6 +24,7 @@ import '../profile/game_labels.dart';
 import '../storage/app_data.dart';
 import 'share_image.dart';
 import 'treasury.dart';
+import '../../core/widgets/left_to_right.dart';
 
 // Feste Kartenfarben (Royal Luxury), unabhängig von Hell/Dunkel, damit
 // geteilte Bilder immer gleich aussehen.
@@ -93,7 +94,7 @@ class GemBoard extends StatelessWidget {
         ));
       }
     }
-    return SizedBox(
+    return LeftToRight(child: SizedBox(
       width: size,
       height: size,
       child: Stack(children: [
@@ -106,7 +107,7 @@ class GemBoard extends StatelessWidget {
           ),
         ),
       ]),
-    );
+    ));
   }
 }
 
@@ -189,18 +190,18 @@ class GemCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     AppInfo.name.toUpperCase(),
-                    style: const TextStyle(color: _gold, fontSize: 11, letterSpacing: 2.6, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: _gold, fontSize: 11, letterSpacing: AppText.tracking(2.6), fontWeight: FontWeight.w700),
                   ),
                 ),
                 Icon(gemIcon(gem.kind), color: c, size: 18),
                 const SizedBox(width: 4),
                 Text(gem.kind.gem.toUpperCase(),
-                    style: TextStyle(color: c, fontSize: 11, letterSpacing: 1.6, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: c, fontSize: 11, letterSpacing: AppText.tracking(1.6), fontWeight: FontWeight.w700)),
               ]),
               const SizedBox(height: 10),
               Text(gem.kind.label.toUpperCase(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: _muted, fontSize: 11, letterSpacing: 2.4, fontWeight: FontWeight.w600)),
+                  style: TextStyle(color: _muted, fontSize: 11, letterSpacing: AppText.tracking(2.4), fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
               Text(
                 gem.notation,

@@ -310,6 +310,8 @@ class AnalysisService extends ChangeNotifier {
   void onGameFinished(GameRecord record) {
     // Räuberschach hat andere Ziele; die Analyse kennt nur normales Schach.
     if (!autoAnalyze || record.settings.antichess) return;
+    // Partie nach „Zurück“ neu beendet (gleiche ID): alte Analyse verwerfen.
+    forget(record.id);
     request(
       record.id,
       replayGame(
@@ -352,6 +354,15 @@ class AnalysisService extends ChangeNotifier {
     _pump();
   }
 
+  /// Vorhandene Analyse verwerfen (die Züge haben sich geändert).
+  void forget(String id) {
+    cancel(id);
+    _evals.remove(id);
+    _partial.remove(id);
+    _deep.remove(id);
+    _order.remove(id);
+  }
+
   /// Wartende/laufende Analyse abbrechen.
   void cancel(String id) {
     _queue.removeWhere((j) => j.id == id);
@@ -365,7 +376,9 @@ class AnalysisService extends ChangeNotifier {
     while (_queue.isNotEmpty) {
       final job = _queue.removeFirst();
       _running = job.id;
-      _progress[job.id]?.waiting = false;
+      final mine = _progress[job.id]?..waiting = false;
+      // Abgebrochen oder inzwischen neu angefordert?
+      bool cancelled() => mine == null || !identical(_progress[job.id], mine);
       final runner = _runner ??= EngineRunner();
       List<PositionEval>? evals;
       try {
@@ -373,17 +386,16 @@ class AnalysisService extends ChangeNotifier {
           job.game,
           runner,
           msPerPosition: job.ms,
-          isCancelled: () => !_progress.containsKey(job.id),
+          isCancelled: cancelled,
           cached: (p) => _lookup(p, job.ms),
           onEval: (p, e) => _remember(p, e, job.ms),
           onPartial: (sofar) {
             // Schnell-Durchgang: Ergebnisse schon während der Rechnung zeigen.
-            if (!_evals.containsKey(job.id)) _partial[job.id] = List.of(sofar);
+            if (!cancelled() && !_evals.containsKey(job.id)) _partial[job.id] = List.of(sofar);
           },
           onProgress: (done, total) {
-            final pr = _progress[job.id];
-            if (pr != null) {
-              pr.done = done;
+            if (!cancelled()) {
+              mine!.done = done;
               notifyListeners();
             }
           },
@@ -392,8 +404,12 @@ class AnalysisService extends ChangeNotifier {
         debugPrint('Analyse fehlgeschlagen: $e');
       }
       _running = null;
-      _progress.remove(job.id);
-      _partial.remove(job.id);
+      if (cancelled()) {
+        evals = null;
+      } else {
+        _progress.remove(job.id);
+        _partial.remove(job.id);
+      }
       if (evals != null) {
         _evals[job.id] = evals;
         if (job.deep) _deep.add(job.id);

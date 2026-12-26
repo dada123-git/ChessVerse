@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../shop/shop_service.dart';
 import '../storage/app_data.dart';
+import 'online_alerts.dart';
 import 'online_api.dart';
 
 enum OnlineState { notConfigured, idle, connecting, ready, error }
@@ -165,6 +166,7 @@ class OnlineService extends ChangeNotifier {
     ShopService.instance.setServerGrants(const {});
     await AppData.instance.setOwner(false);
     notifyListeners();
+    await OnlineAlerts.instance.refresh();
   }
 
   Future<void> refreshMe() async {

@@ -30,7 +30,7 @@ class CoachVoice {
     lastSpoken = text;
     final prof = p.profile;
     impl.speak(text,
-        lang: AppStrings.current is StringsDe ? 'de-DE' : 'en-US',
+        lang: AppStrings.current.localeTag,
         pitch: prof.pitch,
         rate: prof.rate,
         volume: s.coachVolume,

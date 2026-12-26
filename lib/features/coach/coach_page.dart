@@ -18,6 +18,7 @@ import 'chess_dna.dart';
 import 'coach_service.dart';
 import 'coaches.dart';
 import 'coach_elo.dart';
+import 'coach_insight.dart';
 import 'dna_page.dart';
 import 'practice_page.dart';
 
@@ -30,7 +31,7 @@ Future<void> openSecondChance(BuildContext context, SecondChance c) {
       human: c.record.settings.humanColor,
       level: EngineLevel.all[(level - 1).clamp(0, 8)],
       bestHint: c.best,
-      title: 'Second Chance',
+      title: tx('Second Chance', 'Second Chance'),
       intro: tx(
         'In deiner Partie gegen Stufe $level hast du hier ${san(c.played)} gespielt '
             'und danach verloren. Spiel die Stellung nochmal – besser!',
@@ -117,6 +118,12 @@ class CoachPage extends StatelessWidget {
                   ),
                 ]),
               ),
+              if (coach.reports.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                SectionHeader(tx('Dein Lernverlauf', 'Your progress')),
+                const SizedBox(height: 10),
+                _ProgressCard(service: coach),
+              ],
               const SizedBox(height: 20),
               SectionHeader(tx('Diese Woche', 'This week')),
               const SizedBox(height: 10),
@@ -203,7 +210,7 @@ class CoachPage extends StatelessWidget {
               _LinkTile(
                 key: const Key('open_chances'),
                 icon: Icons.replay_circle_filled_outlined,
-                title: 'Second Chance',
+                title: tx('Second Chance', 'Second Chance'),
                 subtitle: chances.isEmpty
                     ? tx('Noch keine verlorenen, analysierten Partien',
                         'No lost, analysed games yet')
@@ -316,7 +323,7 @@ class SecondChanceListPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RoyalScaffold(
-      appBar: AppBar(title: Text('Second Chance', style: AppText.display(20)), centerTitle: true),
+      appBar: AppBar(title: Text(tx('Second Chance', 'Second Chance'), style: AppText.display(20)), centerTitle: true),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         children: [
@@ -422,6 +429,80 @@ class _CoachProfileCard extends StatelessWidget {
             label: Text(tx('Training: ${p.specialty.label}', 'Training: ${p.specialty.label}')),
           ),
         ]),
+      ]),
+    );
+  }
+}
+
+
+/// Genauigkeit der letzten Trainingspartien und häufigste Fehlerarten.
+class _ProgressCard extends StatelessWidget {
+  const _ProgressCard({required this.service});
+  final CoachService service;
+  @override
+  Widget build(BuildContext context) {
+    final last = service.reports.reversed.take(10).toList().reversed.toList();
+    final now = service.avgAccuracy(n: 5);
+    final before = service.reports.length >= 6 ? service.avgAccuracy(n: 5, skipLast: 5) : null;
+    final kinds = service.errorKindTotals().take(3).toList();
+    String kindLabel(String name) =>
+        ErrorKind.values.where((k) => k.name == name).map((k) => k.label).firstOrNull ?? name;
+    final games = service.reports.length;
+    final blunders = service.reports.fold<int>(0, (a, r) => a + ((r['b'] as num?)?.toInt() ?? 0));
+    return LuxuryCard(
+      key: const Key('coach_progress'),
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          tx('$games Trainingspartien ausgewertet · Ø Genauigkeit (letzte 5): ${now ?? '–'} %',
+              '$games training games analysed · avg. accuracy (last 5): ${now ?? '–'}%'),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        if (before != null && now != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              now > before
+                  ? tx('Du wirst besser: vorher $before %, jetzt $now %.', 'You are improving: before $before%, now $now%.')
+                  : now < before
+                      ? tx('Zuletzt etwas schwächer (vorher $before %). Kein Problem – bleib dran!',
+                          'A bit weaker lately (before $before%). No problem – keep going!')
+                      : tx('Gleichbleibend bei $now %.', 'Steady at $now%.'),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+            ),
+          ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 48,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            for (final r in last)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Tooltip(
+                    message: '${r['d']}: ${r['a']} %',
+                    child: Container(
+                      height: 6 + 42 * (((r['a'] as num?)?.toDouble() ?? 0) / 100),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 8),
+        Text(tx('Grobe Fehler insgesamt: $blunders', 'Blunders in total: $blunders'),
+            style: TextStyle(color: AppColors.textMuted, fontSize: 12.5)),
+        if (kinds.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(tx('Häufigste Fehlerarten:', 'Most common error types:'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          for (final k in kinds)
+            Text('• ${kindLabel(k.key)}: ${k.value}×', style: const TextStyle(fontSize: 13)),
+        ],
       ]),
     );
   }

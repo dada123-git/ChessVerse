@@ -106,11 +106,11 @@ class _MainShellState extends State<MainShell> {
                   selectedIcon: const Icon(Icons.person),
                   label: tr.navProfile,
                 ),
-                const NavigationDestination(
-                  key: Key('nav_shop'),
-                  icon: Icon(Icons.storefront_outlined),
-                  selectedIcon: Icon(Icons.storefront),
-                  label: 'Shop',
+                NavigationDestination(
+                  key: const Key('nav_shop'),
+                  icon: const Icon(Icons.storefront_outlined),
+                  selectedIcon: const Icon(Icons.storefront),
+                  label: tx('Shop', 'Shop'),
                 ),
               ],
             ),

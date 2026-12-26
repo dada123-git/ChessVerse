@@ -313,7 +313,7 @@ class ClassicGamesPage extends StatelessWidget {
                       children: [
                         Text(g.title, style: AppText.display(17, weight: 700)),
                         Text(
-                          '${g.white} – ${g.black} · ${g.event} · ${g.result}',
+                          '${g.white} – ${g.blackLabel} · ${g.eventLabel} · ${g.result}',
                           style: TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 12.5,
@@ -352,7 +352,7 @@ class ClassicGamePage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
         children: [
           PageHeader(
-            overline: '${game.white} – ${game.black}',
+            overline: '${game.white} – ${game.blackLabel}',
             title: game.title,
             subtitle: game.story,
           ),

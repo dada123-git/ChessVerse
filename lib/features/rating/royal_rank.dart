@@ -31,7 +31,7 @@ enum RoyalRank {
   imperial(2400, 'IX', 'Royal Imperial', Color(0xFFC8494A), 'königliches Wappen mit Ornamenten', 'royal crest and ornaments'),
   legend(2600, 'X', 'ChessRegent Legend', Color(0xFFF2D48A), 'Kronen-Design', 'crown design');
 
-  const RoyalRank(this.minElo, this.numeral, this.title, this.color, this._rewardDe, this._rewardEn);
+  const RoyalRank(this.minElo, this.numeral, this._title, this.color, this._rewardDe, this._rewardEn);
 
   /// Untergrenze (einschließlich).
   final int minElo;
@@ -39,8 +39,9 @@ enum RoyalRank {
   /// Römische Stufe I–X.
   final String numeral;
 
-  /// Name (Eigenname, in beiden Sprachen gleich).
-  final String title;
+  /// Name (Eigenname, auf Deutsch und Englisch gleich).
+  final String _title;
+  String get title => tx(_title, _title);
 
   /// Leitfarbe des Rangs.
   final Color color;

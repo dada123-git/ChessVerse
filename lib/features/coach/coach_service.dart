@@ -205,6 +205,40 @@ class CoachService extends ChangeNotifier {
   /// Tipps und hält nicht mehr an, damit du selbst denkst.
   bool fewHints = false;
 
+  /// Kurzberichte der letzten Trainingspartien (neueste zuletzt, max. 30):
+  /// d = Datum, a = Genauigkeit, n = Züge, b/m/i = grobe Fehler/Fehler/
+  /// Ungenauigkeiten, k = Fehlerarten.
+  final List<Map<String, dynamic>> reports = [];
+
+  Future<void> recordReport(Map<String, dynamic> r, {bool replaceLast = false}) async {
+    if (replaceLast && reports.isNotEmpty) reports.removeLast();
+    reports.add(r);
+    while (reports.length > 30) {
+      reports.removeAt(0);
+    }
+    await _save();
+    notifyListeners();
+  }
+
+  /// Durchschnittliche Genauigkeit der letzten [n] Partien (oder null).
+  int? avgAccuracy({int n = 5, int skipLast = 0}) {
+    final l = reports.reversed.skip(skipLast).take(n).map((r) => (r['a'] as num?)?.toInt()).whereType<int>().toList();
+    if (l.isEmpty) return null;
+    return (l.reduce((a, b) => a + b) / l.length).round();
+  }
+
+  /// Fehlerarten über alle gespeicherten Partien, häufigste zuerst.
+  List<MapEntry<String, int>> errorKindTotals() {
+    final c = <String, int>{};
+    for (final r in reports) {
+      final k = r['k'];
+      if (k is Map) {
+        k.forEach((key, v) => c['$key'] = (c['$key'] ?? 0) + ((v as num?)?.toInt() ?? 0));
+      }
+    }
+    return c.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+  }
+
   Future<void> setFewHints(bool v) async {
     fewHints = v;
     notifyListeners();
@@ -255,6 +289,12 @@ class CoachService extends ChangeNotifier {
             .map((k, v) => MapEntry(k as String, (v as num).toInt())));
         lastElo.addAll((j['elo'] as Map? ?? const {})
             .map((k, v) => MapEntry(k as String, (v as num).toInt())));
+        reports
+          ..clear()
+          ..addAll([
+            for (final r in (j['reports'] as List? ?? const []))
+              if (r is Map) Map<String, dynamic>.from(r),
+          ]);
         fewHints = j['fewHints'] == true;
       }
     } catch (e) {
@@ -273,6 +313,7 @@ class CoachService extends ChangeNotifier {
         'weak': weakCounts,
         'elo': lastElo,
         'fewHints': fewHints,
+        'reports': reports,
       }));
     } catch (e) {
       debugPrint('Trainer-Daten nicht gespeichert: $e');
@@ -426,11 +467,12 @@ class CoachService extends ChangeNotifier {
   /// Wochenziele (Montag bis Sonntag).
   List<WeekGoal> weekGoals({DateTime? now}) {
     final today = now ?? DateTime.now();
-    final monday = DateTime(today.year, today.month, today.day)
-        .subtract(Duration(days: today.weekday - 1));
+    // Kalendertage statt 24 Stunden (Zeitumstellung).
+    final monday =
+        DateTime(today.year, today.month, today.day - (today.weekday - 1));
     final days = {
       for (var i = 0; i < 7; i++)
-        PuzzleService.dateKey(monday.add(Duration(days: i))),
+        PuzzleService.dateKey(DateTime(monday.year, monday.month, monday.day + i)),
     };
     final games = AppData.instance.history
         .where((r) => days.contains(PuzzleService.dateKey(r.endedAt.toLocal())))

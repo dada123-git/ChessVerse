@@ -12,6 +12,7 @@ import '../sound/sound_packs.dart';
 import '../storage/key_value_store.dart';
 import 'app_settings.dart';
 import 'board_themes.dart';
+import '../../core/l10n/language_pack.dart';
 
 class SettingsService extends ChangeNotifier {
   SettingsService(this._store);
@@ -70,6 +71,7 @@ class SettingsService extends ChangeNotifier {
     } catch (e) {
       debugPrint('Einstellungen nicht lesbar: $e');
     }
+    await LanguagePack.prepare(_settings.language);
     _apply();
     notifyListeners();
   }
@@ -77,8 +79,14 @@ class SettingsService extends ChangeNotifier {
   /// Ändert Einstellungen und speichert sofort, z. B.
   /// `update((s) => s.copyWith(sound: false))`.
   Future<void> update(AppSettings Function(AppSettings s) change) async {
-    final next = change(_settings);
+    var next = change(_settings);
     if (next == _settings) return;
+    if (next.language != _settings.language) {
+      // Erst die Texte laden, dann umschalten. Danach neu anwenden, falls
+      // inzwischen etwas anderes geändert wurde.
+      await LanguagePack.prepare(next.language);
+      next = change(_settings);
+    }
     _settings = next;
     _apply();
     notifyListeners();
@@ -104,6 +112,7 @@ class SettingsService extends ChangeNotifier {
   void _apply() {
     AppColors.palette =
         AppPalette.pick(dark: isDark, highContrast: _settings.highContrast);
+    LanguagePack.activate(_settings.language);
     AppStrings.current = AppStrings.of(_settings.language);
   }
 }

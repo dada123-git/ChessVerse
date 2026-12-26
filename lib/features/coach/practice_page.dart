@@ -145,7 +145,7 @@ class _PracticePageState extends State<PracticePage> {
         _game.play(r.move.from, r.move.to, promotion: r.move.promotion);
       }
     });
-    _afterMove();
+    if (r != null) _afterMove();
   }
 
   void _onTap(int sq) {

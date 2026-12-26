@@ -75,7 +75,7 @@ String premiumStatusText(ShopService shop) {
   final e = shop.activeSubscription?.expires;
   if (e == null) return tx('Premium ist aktiv.', 'Premium is active.');
   final l = e.toLocal();
-  final d = '${l.day.toString().padLeft(2, '0')}.${l.month.toString().padLeft(2, '0')}.${l.year}';
+  final d = dateText(l);
   return shop.onTrial
       ? tx('Gratis-Test läuft bis $d und endet von selbst.', 'Free trial until $d, it ends by itself.')
       : tx('Premium ist aktiv bis $d.', 'Premium is active until $d.');

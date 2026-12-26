@@ -11,6 +11,7 @@ import '../settings/board_themes.dart';
 import '../settings/settings_service.dart';
 import 'premium_features.dart';
 import 'premium_widgets.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Sind helle und dunkle Felder gut zu unterscheiden?
 /// Kontrast nach WCAG; ab 1,6 sind Felder klar getrennt.
@@ -204,7 +205,7 @@ class _MiniBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sq = size / 8;
-    return SizedBox(
+    return LeftToRight(child: SizedBox(
       width: size,
       height: size,
       child: Stack(children: [
@@ -229,6 +230,6 @@ class _MiniBoard extends StatelessWidget {
                 ),
               ),
       ]),
-    );
+    ));
   }
 }

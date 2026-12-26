@@ -95,7 +95,12 @@ class _ChessVerseAppState extends State<ChessVerseApp>
                 ? mq.textScaler
                 : TextScaler.linear(mq.textScaler.scale(1) * scale),
           ),
-          child: child!,
+          child: Directionality(
+            textDirection: _settings.value.language.rtl
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: child!,
+          ),
         );
       },
       home: widget.home ?? const StartGate(),

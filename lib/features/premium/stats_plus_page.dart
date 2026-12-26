@@ -104,9 +104,15 @@ class _StatsPlusState extends State<_StatsPlus> {
   @override
   Widget build(BuildContext context) {
     final d = _data;
-    final days = isEnglish
-        ? const ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-        : const ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+    final days = [
+      tx('Montag', 'Monday'),
+      tx('Dienstag', 'Tuesday'),
+      tx('Mittwoch', 'Wednesday'),
+      tx('Donnerstag', 'Thursday'),
+      tx('Freitag', 'Friday'),
+      tx('Samstag', 'Saturday'),
+      tx('Sonntag', 'Sunday'),
+    ];
     return RoyalScaffold(
       appBar: AppBar(title: Text(PremiumFeature.stats.title), centerTitle: true),
       child: ListView(

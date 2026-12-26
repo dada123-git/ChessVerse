@@ -93,11 +93,12 @@ class SupabaseOnlineApi implements OnlineApi {
           'Gast-Anmeldung ist in Supabase ausgeschaltet (Authentication → Sign In / Providers).',
         );
       }
-      throw OnlineException('Anmeldung: ${e.message}');
+      throw authError(e);
     } on OnlineException {
       rethrow;
     } catch (e) {
-      throw OnlineException('Keine Verbindung zum Server ($e)');
+      debugPrint('Server nicht erreichbar: $e');
+      throw _offline;
     }
   }
 
@@ -124,6 +125,12 @@ class SupabaseOnlineApi implements OnlineApi {
         final r = await _client.auth.recoverSession(saved);
         if (r.user != null) return r.user!.id;
       } catch (e) {
+        // Nur wegwerfen, wenn der Server die Anmeldung wirklich ablehnt oder
+        // sie unlesbar ist. Ohne Internet NICHT: sonst wäre das Gast-Konto
+        // (Wertung, Freunde) weg bzw. man ungefragt abgemeldet.
+        if (!sessionIsDead(e)) {
+          throw _offline;
+        }
         debugPrint('Gespeicherte Anmeldung ungültig: $e');
         await _store.remove(keySession);
       }
@@ -133,8 +140,24 @@ class SupabaseOnlineApi implements OnlineApi {
         (throw const OnlineException('Anmeldung fehlgeschlagen'));
   });
 
+  static const _offline =
+      OnlineException('Keine Verbindung zum Server. Bist du mit dem Internet verbunden?');
+
+  /// Gespeicherte Anmeldung endgültig ungültig (nicht nur kein Netz)?
+  static bool sessionIsDead(Object e) {
+    if (e is AuthRetryableFetchException) return false;
+    // Unlesbare Antwort, z. B. die Anmelde-Seite eines Hotel-WLANs.
+    if (e is AuthUnknownException) return false;
+    if (e is FormatException || e is TypeError) return true;
+    if (e is! AuthException) return false;
+    final status = int.tryParse(e.statusCode ?? '');
+    // 429 = zu viele Anfragen, 5xx = Störung am Server: später nochmal.
+    return status == null || (status >= 400 && status < 500 && status != 429 && status != 408);
+  }
+
   /// Anmelde-Fehler von Supabase in verständlichen Text übersetzen.
   static OnlineException authError(AuthException e) {
+    if (e is AuthRetryableFetchException || e is AuthUnknownException) return _offline;
     final code = e.code ?? '';
     final m = e.message.toLowerCase();
     if (code == 'email_exists' || code == 'user_already_exists' || m.contains('already been registered')) {
@@ -299,6 +322,12 @@ class SupabaseOnlineApi implements OnlineApi {
   });
 
   @override
+  Future<DateTime?> cloudSaveTime() => _guard(() async {
+    final r = await _client.from('cloud_saves').select('updated_at').eq('user_id', _uid).maybeSingle();
+    return r == null ? null : DateTime.tryParse(r['updated_at'] as String? ?? '')?.toLocal();
+  });
+
+  @override
   Future<void> storeCloudSave(String data, {required String appVersion}) => _guard(() async {
     await _client.from('cloud_saves').upsert(
       {'user_id': _uid, 'data': data, 'app_version': appVersion},
@@ -360,20 +389,6 @@ class SupabaseOnlineApi implements OnlineApi {
     if (values.isEmpty) return;
     await _client.from('profiles').update(values).eq('id', _uid);
   });
-
-  @override
-  Future<List<OnlineProfile>> ranking({int limit = 100}) => _guard(
-    () async => [
-      for (final r
-          in await _client
-              .from('profiles')
-              .select()
-              .order('rating', ascending: false)
-              .order('games_played', ascending: false)
-              .limit(limit))
-        OnlineProfile.fromJson(r),
-    ],
-  );
 
   @override
   Future<OnlineProfile?> findByFriendCode(String code) => _guard(() async {
@@ -839,25 +854,6 @@ class SupabaseOnlineApi implements OnlineApi {
   );
 
   @override
-  Future<List<WeeklyEntry>> weeklyRanking({int limit = 50}) => _guard(() async {
-    final rows = await _client.rpc('weekly_ranking', params: {'p_limit': limit});
-    return [
-      for (final r in (rows as List).cast<Map>())
-        WeeklyEntry(
-          player: OnlineProfile(
-            id: r['player_id'] as String,
-            name: r['name'] as String? ?? 'Spieler',
-            rating: (r['rating'] as num?)?.toInt() ?? 1200,
-          ),
-          games: (r['games'] as num).toInt(),
-          wins: (r['wins'] as num).toInt(),
-          draws: (r['draws'] as num).toInt(),
-          points: (r['points'] as num).toInt(),
-        ),
-    ];
-  });
-
-  @override
   Future<void> submitPuzzleScore({
     required int rating,
     required int bestRating,
@@ -873,30 +869,23 @@ class SupabaseOnlineApi implements OnlineApi {
   });
 
   @override
-  Future<List<PuzzleScore>> puzzleRanking({
-    PuzzleRankBy by = PuzzleRankBy.rating,
-    bool friendsOnly = false,
-    int limit = 50,
+  Future<List<LeaderEntry>> leaderboard(
+    LeaderBoard board, {
+    LeaderScope scope = LeaderScope.world,
+    int top = 50,
   }) => _guard(() async {
-    final rows = await _client.rpc('puzzle_ranking', params: {
-      'p_by': by.name,
-      'p_friends': friendsOnly,
-      'p_limit': limit,
+    final rows = await _client.rpc('leaderboard', params: {
+      'p_board': board.sql,
+      'p_scope': scope.name,
+      'p_top': top,
     });
-    return [
-      for (final r in (rows as List).cast<Map>())
-        PuzzleScore(
-          player: OnlineProfile(
-            id: r['player_id'] as String,
-            name: r['name'] as String? ?? 'Spieler',
-            rating: 0,
-          ),
-          rating: (r['rating'] as num).toInt(),
-          bestRating: (r['best_rating'] as num).toInt(),
-          solved: (r['solved'] as num).toInt(),
-          rushBest: (r['rush_best'] as num).toInt(),
-        ),
-    ];
+    return [for (final r in rows as List) LeaderEntry.fromJson(_map(r))];
+  });
+
+  @override
+  Future<List<ClanRankEntry>> clanLeaderboard({int top = 50}) => _guard(() async {
+    final rows = await _client.rpc('clan_leaderboard', params: {'p_top': top});
+    return [for (final r in rows as List) ClanRankEntry.fromJson(_map(r))];
   });
 
   // ---------------------------------------------- Turnier unter Freunden (015)
@@ -1148,6 +1137,14 @@ class SupabaseOnlineApi implements OnlineApi {
       params: {'p_enabled': enabled, 'p_wait': waitSeconds, 'p_rated': rated},
     ),
   );
+
+  @override
+  Future<bool> rankingBots() =>
+      _guard(() async => await _client.rpc('admin_ranking_bots') == true);
+
+  @override
+  Future<void> setRankingBots(bool show) =>
+      _guard(() => _client.rpc('admin_set_ranking_bots', params: {'p_show': show}));
 
   @override
   Future<OnlineGame> claimTimeout(String id) => _guard(

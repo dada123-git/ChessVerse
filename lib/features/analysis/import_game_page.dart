@@ -29,7 +29,7 @@ class _ImportGamePageState extends State<ImportGamePage> {
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (data?.text != null) setState(() => _controller.text = data!.text!);
+    if (mounted && data?.text != null) setState(() => _controller.text = data!.text!);
   }
 
   void _analyse() {
@@ -100,7 +100,7 @@ class _ImportGamePageState extends State<ImportGamePage> {
           ),
           const SizedBox(height: 8),
           Align(
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               onPressed: _paste,
               icon: const Icon(Icons.content_paste, size: 18),

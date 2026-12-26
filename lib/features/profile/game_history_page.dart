@@ -66,11 +66,11 @@ class _GameHistoryPageState extends State<GameHistoryPage> {
                             'dann erscheint sie hier.',
                         'No finished games yet. Finish a game and it will '
                             'appear here.')
-                    : isEnglish
-                    ? '${all.length} finished '
-                          '${all.length == 1 ? 'game' : 'games'} on this device.'
-                    : '${all.length} beendete '
-                          '${all.length == 1 ? 'Partie' : 'Partien'} auf diesem Gerät.',
+                    : tx(
+                        '${all.length} beendete '
+                            '${all.length == 1 ? 'Partie' : 'Partien'} auf diesem Gerät.',
+                        '${all.length} finished '
+                            '${all.length == 1 ? 'game' : 'games'} on this device.'),
               ),
               if (modes.length > 1) ...[
                 const SizedBox(height: 16),
@@ -187,7 +187,7 @@ class _GameTile extends StatelessWidget {
           if (delta != null) ...[
             const SizedBox(width: 8),
             Text(
-              '${delta >= 0 ? '+' : ''}$delta',
+              ltr('${delta >= 0 ? '+' : ''}$delta'),
               style: TextStyle(
                 color: delta >= 0
                     ? const Color(0xFF6FBF73)

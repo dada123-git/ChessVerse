@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/strings.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/left_to_right.dart';
 import '../../core/widgets/luxury_card.dart';
 import '../board/chess_board.dart';
 import '../board/chess_position.dart';
@@ -38,7 +39,8 @@ class _MovesViewerState extends State<MovesViewer> {
   Widget build(BuildContext context) {
     final pos = widget.game.positions[_ply];
     final last = _ply == 0 ? null : widget.game.moves[_ply - 1].move;
-    return Column(
+    return LeftToRight(
+        child: Column(
       children: [
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
@@ -105,7 +107,7 @@ class _MovesViewerState extends State<MovesViewer> {
           ],
         ),
       ],
-    );
+    ));
   }
 }
 

@@ -547,7 +547,7 @@ class _GameSetupPageState extends State<GameSetupPage> {
       _SmallLabel(tx('Eigene Zeit', 'Custom time')),
       const SizedBox(height: 6),
       Align(
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: _Chip(
           key: const Key('tc_custom'),
           label: tx('Eigene Zeit einstellen', 'Set custom time'),

@@ -109,7 +109,7 @@ class _BannerEditorPageState extends State<BannerEditorPage> {
                     for (final e in Rarity.values)
                       _LockChip(
                         key: Key('edition_${e.name}'),
-                        label: editionName(e).replaceAll(' Edition', ''),
+                        label: editionShortName(e),
                         color: e.color,
                         unlocked: e.index <= p.edition.index,
                         lockText: tx('ab ${editionThreshold(e)} Erfolgen',

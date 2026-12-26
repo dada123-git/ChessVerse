@@ -60,9 +60,7 @@ String dateLabel(DateTime t) {
   final l = t.toLocal();
   String two(int v) => v.toString().padLeft(2, '0');
   final time = '${two(l.hour)}:${two(l.minute)}';
-  return isEnglish
-      ? '${l.year}-${two(l.month)}-${two(l.day)}, $time'
-      : '${two(l.day)}.${two(l.month)}.${l.year}, $time';
+  return '${dateText(l)}, $time';
 }
 
 /// Anzahl ganzer Züge (1. e4 e5 = 1 Zug).
@@ -71,7 +69,5 @@ int fullMoves(int plies) => (plies + 1) ~/ 2;
 /// "1 Zug", "12 Züge"
 String movesLabel(int plies) {
   final n = fullMoves(plies);
-  return isEnglish
-      ? (n == 1 ? '1 move' : '$n moves')
-      : (n == 1 ? '1 Zug' : '$n Züge');
+  return n == 1 ? tx('1 Zug', '1 move') : tx('$n Züge', '$n moves');
 }

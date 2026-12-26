@@ -861,10 +861,12 @@ class GameOutcome {
 
   String get title => winner == null
       ? tx('Remis', 'Draw')
-      : tx('${winner!.label} gewinnt', '${winner!.label} wins');
+      : winner == PieceColor.white
+          ? tx('Weiß gewinnt', 'White wins')
+          : tx('Schwarz gewinnt', 'Black wins');
   String get result => winner == null
-      ? '½–½'
-      : (winner == PieceColor.white ? '1–0' : '0–1');
+      ? ltr('½–½')
+      : ltr(winner == PieceColor.white ? '1–0' : '0–1');
 }
 
 class PlayedMove {

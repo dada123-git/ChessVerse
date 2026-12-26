@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
+import '../l10n/language_pack.dart';
+import '../l10n/strings.dart';
+import '../l10n/strings_table.dart';
 
 /// Schriften: Playfair Display (Serif) für Überschriften, System-Sans für Text.
 class AppText {
@@ -8,10 +11,18 @@ class AppText {
 
   static const String serif = 'PlayfairDisplay';
 
+  /// Andere Schriftzeichen: Diese Schriften lädt [LanguagePack] nur mit der
+  /// passenden Sprache; die letzte enthält nur „中文“ für die Sprachauswahl.
+  static const List<String> fallback = [
+    ...LanguagePack.fonts,
+    'NotoSansSCName',
+  ];
+
   static TextStyle display(double size,
           {double weight = 600, Color? color}) =>
       TextStyle(
         fontFamily: serif,
+        fontFamilyFallback: fallback,
         fontSize: size,
         height: 1.15,
         color: color ?? AppColors.text,
@@ -20,9 +31,16 @@ class AppText {
         fontFeatures: [FontFeature.liningFigures()],
       );
 
+  /// Gesperrte Schrift nur dort, wo Buchstaben einzeln stehen. In Hindi,
+  /// Bengalisch, Arabisch und Urdu hängen sie zusammen und zerfallen sonst.
+  static double tracking(double spacing) => switch (AppStrings.current) {
+        StringsTable(lang: final l) when l.joinedLetters => 0,
+        _ => spacing,
+      };
+
   static TextStyle overline({Color? color}) => TextStyle(
         fontSize: 11,
-        letterSpacing: 2.4,
+        letterSpacing: tracking(2.4),
         fontWeight: FontWeight.w600,
         color: color ?? AppColors.gold,
       );
@@ -57,7 +75,11 @@ class AppTheme {
       onSurface: p.text,
     );
 
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      fontFamilyFallback: AppText.fallback,
+    );
 
     return base.copyWith(
       scaffoldBackgroundColor: p.background,

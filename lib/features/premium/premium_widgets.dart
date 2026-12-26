@@ -164,7 +164,7 @@ class PercentRow extends StatelessWidget {
                 child: Stack(fit: StackFit.expand, children: [
                   ColoredBox(color: AppColors.gold.withValues(alpha: 0.14)),
                   FractionallySizedBox(
-                    alignment: Alignment.centerLeft,
+                    alignment: AlignmentDirectional.centerStart,
                     widthFactor: ((percent ?? 0) / 100).clamp(0.0, 1.0),
                     child: DecoratedBox(
                       decoration: BoxDecoration(

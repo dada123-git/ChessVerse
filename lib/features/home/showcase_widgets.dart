@@ -17,6 +17,7 @@ import '../puzzles/puzzle_page.dart';
 import '../puzzles/puzzle_service.dart';
 import '../storage/app_data.dart';
 import '../storage/models.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Kleines, nicht bedienbares Brett (Vorschau).
 class MiniBoard extends StatelessWidget {
@@ -28,7 +29,7 @@ class MiniBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return LeftToRight(child: Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
@@ -52,7 +53,7 @@ class MiniBoard extends StatelessWidget {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -97,8 +98,8 @@ class HeroBanner extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: Stack(children: [
-          const Positioned(
-            right: -30,
+          const PositionedDirectional(
+            end: -30,
             top: -30,
             child: SizedBox(width: 220, height: 220, child: ChessboardPattern(opacity: 0.07)),
           ),
@@ -217,14 +218,14 @@ class StatCell extends StatelessWidget {
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
+            alignment: AlignmentDirectional.centerStart,
             child: Text(value, style: AppText.display(20, weight: 700)),
           ),
         ),
       ]),
       FittedBox(
         fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
+        alignment: AlignmentDirectional.centerStart,
         child: Text(label.toUpperCase(), style: AppText.overline(color: AppColors.textMuted)),
       ),
     ]);

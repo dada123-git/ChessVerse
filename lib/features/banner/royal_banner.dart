@@ -127,8 +127,8 @@ class RoyalBanner extends StatelessWidget {
                   child: CustomPaint(painter: BannerBackgroundPainter(banner.style, look)),
                 ),
                 if (piece != null)
-                  Positioned(
-                    right: -h * 0.06,
+                  PositionedDirectional(
+                    end: -h * 0.06,
                     bottom: -h * 0.12,
                     height: h * 1.12,
                     width: h * 1.12,
@@ -184,7 +184,7 @@ class RoyalBanner extends StatelessWidget {
                                     ? look.muted.withValues(alpha: 0.7)
                                     : banner.edition.color,
                                 fontSize: 9.5 * s,
-                                letterSpacing: 1.6,
+                                letterSpacing: AppText.tracking(1.6),
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -240,9 +240,9 @@ class RoyalBanner extends StatelessWidget {
                   ),
                 ),
                 if (banner.crest != BannerCrest.none)
-                  Positioned(
+                  PositionedDirectional(
                     top: 12 * s,
-                    right: 14 * s,
+                    end: 14 * s,
                     width: 34 * s,
                     height: 40 * s,
                     child: CustomPaint(

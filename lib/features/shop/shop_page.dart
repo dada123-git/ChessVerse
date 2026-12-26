@@ -17,6 +17,7 @@ import '../settings/board_themes.dart';
 import '../premium/premium_page.dart';
 import '../premium/premium_widgets.dart';
 import 'shop_service.dart';
+import '../../core/widgets/left_to_right.dart';
 
 class ShopPage extends StatelessWidget {
   const ShopPage({super.key});
@@ -25,7 +26,7 @@ class ShopPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final shop = ShopService.instance;
     return RoyalScaffold(
-      appBar: AppBar(title: const Text('Shop'), centerTitle: true),
+      appBar: AppBar(title: Text(tx('Shop', 'Shop')), centerTitle: true),
       child: ListenableBuilder(
         listenable: shop,
         builder: (context, _) {
@@ -143,7 +144,7 @@ class ShopPage extends StatelessWidget {
 }
 
 String _date(DateTime d) =>
-    '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+    dateText(d);
 
 class _Note extends StatelessWidget {
   const _Note({super.key, required this.icon, required this.text});
@@ -238,7 +239,7 @@ class _ProductCard extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: owned
                 ? Row(
                     key: Key('owned_${product.id}'),
@@ -296,7 +297,7 @@ class _MiniBoard extends StatelessWidget {
   final BoardTheme theme;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => LeftToRight(child: Column(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
@@ -310,7 +311,7 @@ class _MiniBoard extends StatelessWidget {
           Text(tx(theme.nameDe, theme.nameEn),
               style: TextStyle(color: AppColors.textMuted, fontSize: 11)),
         ],
-      );
+      ));
 }
 
 /// König, Dame und Springer eines Figurensatzes mit Namen.

@@ -23,9 +23,9 @@ import 'online_page.dart';
 import 'online_service.dart';
 import 'online_social_page.dart';
 import 'friend_tournament_page.dart';
+import 'leaderboard_page.dart';
 import 'online_profile_widgets.dart';
 import 'online_stats_page.dart';
-import 'puzzle_ranking_page.dart';
 
 void _snack(BuildContext context, String text) =>
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
@@ -42,7 +42,11 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
   @override
   void initState() {
     super.initState();
-    OnlineService.instance.connect().then((_) => OnlineAlerts.instance.start());
+    // Erst nach dem Aufbau: connect() meldet sofort „verbinde …“, und andere
+    // Seiten hören schon darauf.
+    WidgetsBinding.instance.addPostFrameCallback((_) => OnlineService.instance
+        .connect()
+        .then((_) => OnlineAlerts.instance.start()));
   }
 
   void _open(Widget page) => Navigator.of(context)
@@ -228,13 +232,13 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
                     FeatureTile(
                       key: const Key('online_ranking'),
                       tall: true,
-                      title: tx('Weltrangliste', 'World ranking'),
+                      title: tx('Ranglisten', 'Leaderboards'),
                       subtitle: tx(
-                        'Alle Spieler nach Online-Wertung',
-                        'All players by online rating',
+                        'Elo, Wochenpunkte, Rätsel und Clans: weltweit oder unter Freunden',
+                        'Rating, weekly points, puzzles and clans: worldwide or among friends',
                       ),
                       icon: Icons.leaderboard_outlined,
-                      onTap: () => _open(const OnlineRankingPage()),
+                      onTap: () => _open(const LeaderboardPage()),
                     ),
                     FeatureTile(
                       key: const Key('online_stats'),
@@ -247,21 +251,10 @@ class _OnlineHubPageState extends State<OnlineHubPage> {
                       icon: Icons.insights_outlined,
                       onTap: () => _open(const OnlineStatsPage()),
                     ),
-                    FeatureTile(
-                      key: const Key('online_puzzles'),
-                      tall: true,
-                      title: tx('Rätsel-Rangliste', 'Puzzle ranking'),
-                      subtitle: tx(
-                        'Rätsel-Wertung und Zeit-Challenge im Vergleich',
-                        'Puzzle rating and time challenge compared',
-                      ),
-                      icon: Icons.extension_outlined,
-                      onTap: () => _open(const PuzzleRankingPage()),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
+                if (s.api.isGuest) Text(
                   tx(
                     'Du spielst als Gast. Dein Online-Konto gehört zu diesem Browser. '
                         'Chat gibt es mit Freunden und im Clan.',
@@ -365,144 +358,6 @@ Widget _playerRow(
   ),
 );
 
-// ---------------------------------------------------------------- Rangliste
-
-class OnlineRankingPage extends StatefulWidget {
-  const OnlineRankingPage({super.key});
-
-  @override
-  State<OnlineRankingPage> createState() => _OnlineRankingPageState();
-}
-
-class _OnlineRankingPageState extends State<OnlineRankingPage> {
-  late Future<List<OnlineProfile>> _future = OnlineService.instance.api
-      .ranking();
-  late Future<List<WeeklyEntry>> _week = OnlineService.instance.api.weeklyRanking();
-
-  /// false = Gesamt (Wertung), true = diese Woche (Punkte).
-  bool _weekly = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final meId = OnlineService.instance.me?.id;
-    return RoyalScaffold(
-      appBar: AppBar(
-        title: Text(
-          tx('Weltrangliste', 'World ranking'),
-          style: AppText.display(20),
-        ),
-        centerTitle: true,
-      ),
-      child: RefreshIndicator(
-        onRefresh: () async {
-          final f = OnlineService.instance.api.ranking();
-          final w = OnlineService.instance.api.weeklyRanking();
-          setState(() {
-            _future = f;
-            _week = w;
-          });
-          await (_weekly ? w : f);
-        },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-          children: [
-            PageHeader(
-              overline: tx('Online', 'Online'),
-              title: tx('Die Besten', 'The best'),
-              subtitle: _weekly
-                  ? tx(
-                      'Diese Woche (ab Montag): Sieg 2 Punkte, Remis 1.',
-                      'This week (since Monday): win 2 points, draw 1.',
-                    )
-                  : tx(
-                      'Top 100 nach Online-Wertung. Start bei 1200.',
-                      'Top 100 by online rating. Start at 1200.',
-                    ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              children: [
-                ChoiceChip(
-                  key: const Key('ranking_all'),
-                  label: Text(tx('Gesamt', 'All time')),
-                  selected: !_weekly,
-                  onSelected: (_) => setState(() => _weekly = false),
-                ),
-                ChoiceChip(
-                  key: const Key('ranking_week'),
-                  label: Text(tx('Diese Woche', 'This week')),
-                  selected: _weekly,
-                  onSelected: (_) => setState(() => _weekly = true),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (_weekly)
-              _Loader<List<WeeklyEntry>>(
-                future: _week,
-                builder: (list) => list.isEmpty
-                    ? Text(
-                        tx(
-                          'Diese Woche wurde noch keine gewertete Partie beendet.',
-                          'No rated game has finished this week yet.',
-                        ),
-                        key: const Key('week_empty'),
-                        style: TextStyle(color: AppColors.textMuted),
-                      )
-                    : Column(
-                        children: [
-                          for (final (i, e) in list.indexed) ...[
-                            _playerRow(
-                              e.player,
-                              prefix: '${i + 1}.',
-                              highlight: e.player.id == meId,
-                              openFrom: context,
-                              trailing: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    '${e.points}',
-                                    key: Key('week_points_${e.player.name}'),
-                                    style: AppText.display(18, weight: 700, color: AppColors.gold),
-                                  ),
-                                  Text(
-                                    tx('${e.wins} S · ${e.draws} R · ${e.games} P',
-                                        '${e.wins} W · ${e.draws} D · ${e.games} G'),
-                                    style: TextStyle(color: AppColors.textMuted, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                        ],
-                      ),
-              )
-            else
-              _Loader<List<OnlineProfile>>(
-                future: _future,
-                builder: (list) => Column(
-                  children: [
-                    for (final (i, p) in list.indexed) ...[
-                      _playerRow(
-                        p,
-                        prefix: '${i + 1}.',
-                        highlight: p.id == meId,
-                        openFrom: context,
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- Freunde
 
 class FriendsPage extends StatefulWidget {
@@ -556,10 +411,12 @@ class _FriendsPageState extends State<FriendsPage> {
       );
     }
     await _api.sendFriendRequest(p.id);
-    _code.clear();
+    if (mounted) _code.clear();
   }, tx('Anfrage gesendet', 'Request sent'));
 
   Future<void> _challenge(OnlineProfile p) async {
+    if (_busy) return; // Doppeltipp: nur eine Einladung
+    setState(() => _busy = true);
     try {
       final g = await _api.createGame(
         color: 'random',
@@ -575,6 +432,8 @@ class _FriendsPageState extends State<FriendsPage> {
       );
     } catch (e) {
       if (mounted) _snack(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -852,7 +711,7 @@ class _ClansPageState extends State<ClansPage> {
   Future<void> _create() async {
     final created = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => const CreateClanPage()));
-    if (created == true) _reload();
+    if (created == true && mounted) _reload();
   }
 
   @override

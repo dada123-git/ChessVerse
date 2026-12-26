@@ -306,14 +306,14 @@ class _ClanDraftPageState extends State<ClanDraftPage> {
                 colorValue: _color,
                 open: _open,
               );
-              setState(() => _error = e);
+              if (mounted) setState(() => _error = e);
             },
           ),
           if (saved != null)
             TextButton(
               onPressed: () async {
                 await ClanDraftService.instance.deleteDraft();
-                setState(() {});
+                if (mounted) setState(() {});
               },
               child: Text(tx('Entwurf löschen', 'Delete draft')),
             ),

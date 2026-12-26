@@ -39,7 +39,7 @@ enum AchievementMetric { games, wins, onlineWinStreak, hours, dayStreak, onlineE
 class RoyalAchievement {
   const RoyalAchievement(
     this.id,
-    this.name,
+    this._name,
     this.icon,
     this.metric,
     this.target,
@@ -50,8 +50,9 @@ class RoyalAchievement {
 
   final String id;
 
-  /// Eigenname (bewusst Englisch, wie im Auftrag).
-  final String name;
+  /// Eigenname (auf Deutsch bewusst Englisch, wie im Auftrag).
+  final String _name;
+  String get name => tx(_name, _name);
   final IconData icon;
   final AchievementMetric metric;
   final int target;

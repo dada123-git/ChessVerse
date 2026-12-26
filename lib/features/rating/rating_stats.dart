@@ -239,7 +239,7 @@ class _EntryRow extends StatelessWidget {
             width: 44,
             child: Text(
               signed(e.change),
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.end,
               style: TextStyle(
                 color: e.change >= 0 ? kGainColor : kLossColor,
                 fontWeight: FontWeight.w700,
@@ -252,7 +252,7 @@ class _EntryRow extends StatelessWidget {
             width: 44,
             child: Text(
               '${e.after}${e.provisional ? '?' : ''}',
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.end,
               style: TextStyle(color: AppColors.textMuted, fontSize: 13),
             ),
           ),

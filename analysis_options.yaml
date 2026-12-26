@@ -4,3 +4,5 @@ analyzer:
     - build/**
     - android/**
     - web/**
+    # Eigenes kleines Werkzeug mit eigener pubspec.yaml
+    - tool/l10n/check/**

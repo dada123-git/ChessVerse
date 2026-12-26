@@ -57,11 +57,10 @@ double winPercent(int scoreWhite) {
 /// Bewertung als Text aus Sicht von Weiß, z. B. "+1,2", "−0,4", "#3", "−#2".
 String formatEval(int scoreWhite) {
   final m = mateIn(scoreWhite);
-  if (m != null) return m > 0 ? '#$m' : '−#${-m}';
-  final dec = isEnglish ? '.' : ',';
-  final v = (scoreWhite / 100).abs().toStringAsFixed(1).replaceAll('.', dec);
-  if (scoreWhite.abs() < 5) return '0${dec}0';
-  return scoreWhite > 0 ? '+$v' : '−$v';
+  if (m != null) return ltr(m > 0 ? '#$m' : '−#${-m}');
+  final v = (scoreWhite / 100).abs().toStringAsFixed(1);
+  if (scoreWhite.abs() < 5) return decimalText('0.0');
+  return ltr(decimalText(scoreWhite > 0 ? '+$v' : '−$v'));
 }
 
 enum MoveClass {

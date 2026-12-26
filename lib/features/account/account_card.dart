@@ -44,8 +44,10 @@ class AccountCard extends StatelessWidget {
                   children: [
                     Icon(Icons.person_outline, color: AppColors.gold),
                     const SizedBox(width: 10),
-                    Text(tx('Du spielst als Gast', 'You are playing as a guest'),
-                        style: AppText.display(18)),
+                    Expanded(
+                      child: Text(tx('Du spielst als Gast', 'You are playing as a guest'),
+                          style: AppText.display(18)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -290,6 +292,9 @@ class BotSettingsDialog extends StatefulWidget {
 
 class _BotSettingsDialogState extends State<BotSettingsDialog> {
   BotSettings? _s;
+
+  /// Bots in den Ranglisten (024). null = noch nicht eingerichtet.
+  bool? _inRanking;
   bool _busy = false;
   String? _msg;
   String? _error;
@@ -310,6 +315,13 @@ class _BotSettingsDialogState extends State<BotSettingsDialog> {
             ? e.message
             : tx('Noch nicht eingerichtet (SQL 023 fehlt?).', 'Not set up yet (SQL 023 missing?).'));
       }
+      return;
+    }
+    try {
+      final r = await OnlineService.instance.api.rankingBots();
+      if (mounted) setState(() => _inRanking = r);
+    } catch (_) {
+      // Ohne SQL 024 fehlt nur dieser eine Schalter.
     }
   }
 
@@ -324,6 +336,7 @@ class _BotSettingsDialogState extends State<BotSettingsDialog> {
     try {
       await OnlineService.instance.api
           .setBotSettings(enabled: s.enabled, waitSeconds: s.waitSeconds, rated: s.rated);
+      if (_inRanking case final show?) await OnlineService.instance.api.setRankingBots(show);
       if (mounted) setState(() => _msg = tx('Gespeichert.', 'Saved.'));
     } catch (e) {
       if (mounted) setState(() => _error = e is OnlineException ? e.message : '$e');
@@ -367,6 +380,14 @@ class _BotSettingsDialogState extends State<BotSettingsDialog> {
                   onChanged: (v) => setState(() => _s = BotSettings(
                       enabled: s.enabled, waitSeconds: s.waitSeconds, rated: v, bots: s.bots)),
                 ),
+                if (_inRanking case final show?)
+                  SwitchListTile(
+                    key: const Key('bots_ranking'),
+                    contentPadding: EdgeInsets.zero,
+                    value: show,
+                    title: Text(tx('In den Ranglisten zeigen', 'Show in leaderboards')),
+                    onChanged: (v) => setState(() => _inRanking = v),
+                  ),
                 const SizedBox(height: 6),
                 Text(tx('Wartezeit: ${s.waitSeconds} Sekunden', 'Waiting time: ${s.waitSeconds} seconds')),
                 Slider(

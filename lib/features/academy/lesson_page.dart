@@ -262,7 +262,7 @@ class _LessonPageState extends State<LessonPage> {
 
   Future<void> _showSolution() async {
     final r = _run;
-    if (r == null || r.done) return;
+    if (r == null || r.done || _busy) return;
     final task = _step as TaskStep;
     if (!r.failed) _score(task.topic, false);
     setState(() {

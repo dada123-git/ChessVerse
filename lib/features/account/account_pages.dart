@@ -386,7 +386,7 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 key: const Key('reg_privacy'),
                 icon: Icon(Icons.privacy_tip_outlined, size: 18, color: AppColors.gold),
@@ -496,7 +496,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
             Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerEnd,
               child: TextButton(
                 key: const Key('login_forgot'),
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -792,7 +792,7 @@ class CloudChoicePage extends StatefulWidget {
 }
 
 class _CloudChoicePageState extends State<CloudChoicePage> {
-  late final Future<CloudSave?> _cloud = AccountService.instance.fetchCloud();
+  late Future<CloudSave?> _cloud = AccountService.instance.fetchCloud();
   bool _busy = false;
   String? _error;
 
@@ -825,6 +825,34 @@ class _CloudChoicePageState extends State<CloudChoicePage> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            // Nicht so tun, als gäbe es im Konto nichts: sonst würde der
+            // Spielstand dort überschrieben.
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      tx('Dein Spielstand im Konto konnte nicht geladen werden. Bist du mit dem Internet verbunden?',
+                          'Your account progress could not be loaded. Are you connected to the internet?'),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 18),
+                    GoldButton(
+                      key: const Key('choice_retry'),
+                      label: tx('Nochmal versuchen', 'Try again'),
+                      icon: Icons.refresh,
+                      onPressed: () => setState(() {
+                        _cloud = account.fetchCloud()..ignore();
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
           final cloud = snap.data;
           final games = account.deviceHasProgress;

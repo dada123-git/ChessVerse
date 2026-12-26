@@ -74,12 +74,19 @@ int editionThreshold(Rarity r) => switch (r) {
 };
 
 String editionName(Rarity r) => switch (r) {
-  Rarity.common => 'Standard Edition',
-  Rarity.rare => 'Rare Edition',
-  Rarity.epic => 'Epic Edition',
-  Rarity.legendary => 'Legendary Edition',
-  Rarity.mythic => 'Mythic Edition',
+  Rarity.common => tx('Standard Edition', 'Standard Edition'),
+  Rarity.rare => tx('Rare Edition', 'Rare Edition'),
+  Rarity.epic => tx('Epic Edition', 'Epic Edition'),
+  Rarity.legendary => tx('Legendary Edition', 'Legendary Edition'),
+  Rarity.mythic => tx('Mythic Edition', 'Mythic Edition'),
 };
+
+/// Kurzer Name der Edition für die Auswahl.
+String editionShortName(Rarity r) => r == Rarity.common
+    ? tx('Standard', 'Standard')
+    : isEnglish
+        ? r.label
+        : editionName(r).replaceAll(' Edition', '');
 
 /// Die zehn Banner-Kollektionen.
 enum BannerStyle {
@@ -94,8 +101,9 @@ enum BannerStyle {
   imperial('Imperial'),
   legend('Legend');
 
-  const BannerStyle(this.title);
-  final String title;
+  const BannerStyle(this._title);
+  final String _title;
+  String get title => tx(_title, _title);
 
   bool unlocked(BannerProgress p) => switch (this) {
     royalLuxury || classic => true,

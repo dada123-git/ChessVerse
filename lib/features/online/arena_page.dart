@@ -446,7 +446,7 @@ class _ArenaPageState extends State<ArenaPage> {
     try {
       await _api.joinArena(_arena.id);
       await _load();
-      _start();
+      if (mounted) _start();
     } catch (e) {
       if (mounted) _snack(context, e.toString());
     }
@@ -578,7 +578,7 @@ class _ArenaPageState extends State<ArenaPage> {
                     ],
                   ),
                   Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: TextButton.icon(
                       key: const Key('arena_pause'),
                       onPressed: _stop,

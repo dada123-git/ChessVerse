@@ -259,6 +259,13 @@ dart run tool/make_puzzles.dart merge assets/puzzles/puzzles.json assets/puzzles
 - Alles wird sofort gespeichert (`chessverse.settings.v1`, gleicher Speicher wie das Profil). Unbekannte/alte Werte fallen auf den Standard zurück.
 - **Farben**: `AppColors` liest jetzt aus dem aktuellen Farbsatz (`AppPalette`: dunkel, hell, je mit hohem Kontrast). Neue Farben bitte immer über `AppColors` holen, nicht fest eintragen.
 - **Sprache**: `lib/core/l10n/strings.dart` (`tr.navPlay` usw.). Seit 0.11.0 vollständig übersetzt.
+- **Weitere Sprachen** (Chinesisch, Hindi, Spanisch, Arabisch, Französisch, Bengalisch, Portugiesisch, Indonesisch, Urdu):
+  Im Code bleibt alles bei `tx('Deutsch', 'English')`. Die Übersetzungen stehen in `tool/l10n/texts.txt`
+  (eine Zeile je Text: Englisch|zh|hi|es|ar|fr|bn|pt|id|ur). Nach neuen oder geänderten Texten:
+  1. Fehlende Texte anzeigen: `cd tool/l10n/check`, `dart pub get`, `dart run bin/missing.dart`
+  2. Zeilen in `tool/l10n/texts.txt` ergänzen
+  3. Im Projektordner `dart run tool/l10n/build.dart` (schreibt `assets/l10n/*.json`)
+  Fehlt eine Übersetzung, erscheint der Text auf Englisch. Neue chinesische Zeichen: `tool/l10n/zh_font.py`.
 - **Figuren**: Celtic (Maurizio Monge, MIT), Fantasy (Maurizio Monge, MIT), Chessnut (Alexis Luengas, Apache 2.0). Lizenzen in `assets/pieces/…/LICENSE.txt`, SVG-Quellen in `design/pieces/`.
 - **Sounds**: selbst erzeugt mit `tool/make_sounds.py` (numpy), Lizenz CC0 (`assets/sounds/LICENSE.txt`). Abspielen mit dem Paket audioplayers (MIT).
 - Neue Tests: `test/settings_test.dart`.
@@ -369,7 +376,7 @@ lib/
   core/
     app_info.dart           Name, Version, Phase
     theme/                  Farben (dunkel/hell/Kontrast), Schriften, Theme
-    l10n/                   Texte Deutsch/Englisch
+    l10n/                   Texte Deutsch/Englisch, weitere Sprachen aus assets/l10n/
     navigation/             Untere Navigationsleiste
     widgets/                Wiederverwendbare Bausteine
   features/

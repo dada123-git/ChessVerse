@@ -15,7 +15,7 @@ import '../../core/l10n/strings.dart';
   final me = AppData.instance.profile.displayName;
   final cpu = s.mode == GameMode.online
       ? (s.opponentName ?? '?')
-      : 'Computer ${s.computerLevel ?? ''}'.trim();
+      : '${tx('Computer', 'Computer')} ${s.computerLevel ?? ''}'.trim();
   return s.humanColor == PieceColor.white ? (me, cpu) : (cpu, me);
 }
 

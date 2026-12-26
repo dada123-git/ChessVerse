@@ -10,6 +10,7 @@ import '../settings/board_themes.dart';
 import '../settings/settings_service.dart';
 import 'chess_position.dart';
 import 'piece_walk.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Interaktives Schachbrett: Figuren antippen oder ziehen.
 ///
@@ -328,7 +329,7 @@ class _ChessBoardState extends State<ChessBoard>
   Widget build(BuildContext context) {
     // Eigene Zeichenebene: Uhr, Kommentare und Anzeigen daneben zeichnen
     // das Brett nicht jedes Mal mit neu.
-    return RepaintBoundary(
+    return LeftToRight(child: RepaintBoundary(
       // Antippen kürzt laufende Figuren ab und erreicht trotzdem das Feld.
       child: Listener(
         onPointerDown: (_) {
@@ -339,7 +340,7 @@ class _ChessBoardState extends State<ChessBoard>
           builder: (context, _) => _buildBoard(context),
         ),
       ),
-    );
+    ));
   }
 
   Widget _buildBoard(BuildContext context) {

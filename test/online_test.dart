@@ -15,7 +15,8 @@ import 'package:chessverse/features/online/online_social_page.dart';
 import 'package:chessverse/features/online/online_stats_page.dart';
 import 'package:chessverse/features/online/friend_tournament_page.dart';
 import 'package:chessverse/features/online/online_profile_widgets.dart';
-import 'package:chessverse/features/online/puzzle_ranking_page.dart';
+import 'package:chessverse/features/online/leaderboard_page.dart';
+import 'package:chessverse/features/online/puzzle_score_sync.dart';
 import 'package:chessverse/features/puzzles/puzzle_service.dart';
 import 'package:chessverse/features/online/clan_duel_page.dart';
 import 'package:chessverse/features/online/clan_admin.dart';
@@ -55,6 +56,7 @@ void main() {
     OnlineService.instance = OnlineService();
     OnlineAlerts.autoRefresh = false;
     OnlineAlerts.instance = OnlineAlerts();
+    RankMemory.instance = RankMemory(MemoryStore());
   });
 
   test('Ohne online.json bleibt alles offline', () async {
@@ -1110,12 +1112,12 @@ void main() {
     await play(a, b, 'white');
     await play(b, a, 'draw');
     await play(b, a, 'white');
-    final w = await a.weeklyRanking();
+    final w = await a.leaderboard(LeaderBoard.week);
     // Gleich viele Punkte und Siege: Reihenfolge nach Wertung (Glicko).
     expect(w.map((e) => e.player.name).toSet(), {'Anna', 'Ben'});
-    expect(w.first.points, 3); // Sieg 2 + Remis 1
+    expect(w.first.value, 3); // Sieg 2 + Remis 1
     expect(w.first.games, 3);
-    expect(w.last.points, 3);
+    expect(w.last.value, 3);
     expect(w.first.wins, 1);
   });
 
@@ -1135,16 +1137,16 @@ void main() {
     await ben.playMove(g.id, 'e7e5', 2);
     await ben.resign(g.id);
 
-    await tester.pumpWidget(const ChessVerseApp(home: OnlineRankingPage()));
+    await tester.pumpWidget(const ChessVerseApp(home: LeaderboardPage()));
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    await tester.tap(find.byKey(const Key('ranking_week')));
+    await tester.tap(find.byKey(const Key('lb_tab_points')));
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
-    expect(find.byKey(const Key('week_points_Anna')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('week_points_Anna'))).data, '2');
+    expect(find.byKey(const Key('lb_value_Anna')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('lb_value_Anna'))).data, '2');
   });
 
   test('Online-Abzeichen aus dem Verlauf', () async {
@@ -1539,10 +1541,10 @@ void main() {
     await c.submitPuzzleScore(rating: 9999, bestRating: 100, solved: 5, rushBest: 999);
     expect(server.puzzleScores[c.userId]!.rating, 3500);
     expect(server.puzzleScores[c.userId]!.rushBest, 300);
-    var r = await a.puzzleRanking();
+    var r = await a.leaderboard(LeaderBoard.puzzle);
     expect(r.map((e) => e.player.name), ['Cem', 'Ben', 'Anna']);
-    r = await a.puzzleRanking(by: PuzzleRankBy.rush);
-    expect(r.map((e) => e.rushBest), [300, 18, 9]);
+    r = await a.leaderboard(LeaderBoard.rush);
+    expect(r.map((e) => e.value), [300, 18, 9]);
     // Zu schnell: wird ignoriert. Später: Rekord und gelöst sinken nicht.
     await a.submitPuzzleScore(rating: 1100, bestRating: 1100, solved: 41, rushBest: 2);
     expect(server.puzzleScores[a.userId]!.solved, 40);
@@ -1551,10 +1553,10 @@ void main() {
     final mine = server.puzzleScores[a.userId]!;
     expect((mine.rating, mine.bestRating, mine.solved, mine.rushBest), (1100, 1300, 40, 18));
     // Nur Freunde (und man selbst).
-    expect((await a.puzzleRanking(friendsOnly: true)).map((e) => e.player.name), ['Anna']);
+    expect((await a.leaderboard(LeaderBoard.puzzle, scope: LeaderScope.friends)).map((e) => e.player.name), ['Anna']);
     await a.sendFriendRequest(b.userId!);
     await b.acceptFriend((await b.friends()).single.id);
-    expect((await a.puzzleRanking(friendsOnly: true)).map((e) => e.player.name), ['Ben', 'Anna']);
+    expect((await a.leaderboard(LeaderBoard.puzzle, scope: LeaderScope.friends)).map((e) => e.player.name), ['Ben', 'Anna']);
   });
 
   testWidgets('Rätsel-Rangliste: eigene Werte werden gemeldet, Umschalten', (tester) async {
@@ -1576,21 +1578,21 @@ void main() {
     st.solved = 12;
     st.rushBest = 21;
 
-    await tester.pumpWidget(const ChessVerseApp(home: PuzzleRankingPage()));
+    await tester.pumpWidget(const ChessVerseApp(home: LeaderboardPage(start: LeaderBoard.puzzle)));
     await tester.pump(const Duration(milliseconds: 200));
     expect(server.puzzleScores[me.userId]!.rating, 1320);
-    expect(tester.widget<Text>(find.byKey(const Key('pz_value_Anna'))).data, '1320');
-    expect(find.text('Du bist auf Platz 2.'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('pz_rank_rush')));
+    expect(tester.widget<Text>(find.byKey(const Key('lb_value_Anna'))).data, '1320');
+    expect(tester.widget<Text>(find.byKey(const Key('lb_me_place'))).data, '2.');
+    await tester.tap(find.byKey(const Key('lb_board_rush')));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(tester.widget<Text>(find.byKey(const Key('pz_value_Anna'))).data, '21');
-    expect(find.text('Du bist auf Platz 1.'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('pz_rank_friends')));
+    expect(tester.widget<Text>(find.byKey(const Key('lb_value_Anna'))).data, '21');
+    expect(tester.widget<Text>(find.byKey(const Key('lb_me_place'))).data, '1.');
+    await tester.tap(find.byKey(const Key('lb_scope_friends')));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const Key('pz_row_Ben')), findsNothing);
-    expect(find.byKey(const Key('pz_row_Anna')), findsOneWidget);
+    expect(find.byKey(const Key('lb_row_Ben')), findsNothing);
+    expect(find.byKey(const Key('lb_row_Anna')), findsOneWidget);
     // Gleiche Werte werden nicht erneut gemeldet.
     expect(await syncPuzzleScore(), isFalse);
     st.solved = 13;

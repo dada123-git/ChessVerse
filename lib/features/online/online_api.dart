@@ -14,6 +14,7 @@ import '../board/chess_position.dart';
 import '../rating/glicko.dart';
 import '../rating/rating_book.dart';
 import 'bot_brain.dart';
+import '../../core/errors/error_texts.dart';
 
 /// Öffentliches Online-Profil (Tabelle `profiles`).
 /// Bedenkzeit als Text: „3+2“ oder bei Fernschach „3 Tage/Zug“.
@@ -412,9 +413,6 @@ class PuzzleScore {
   final DateTime? updatedAt;
 }
 
-/// Rätsel-Rangliste sortiert nach Wertung oder Rekord der Zeit-Challenge.
-enum PuzzleRankBy { rating, rush }
-
 enum TournamentStatus { open, running, finished, cancelled }
 
 /// Turnier unter Freunden (Tabelle `tournaments`, 015): jeder gegen jeden.
@@ -570,20 +568,99 @@ List<(int, String, String)> roundRobinPairings(List<String> players) {
   return out;
 }
 
-/// Platz in der Wochen-Rangliste (010): Sieg 2, Remis 1 seit Montag.
-class WeeklyEntry {
-  const WeeklyEntry({
+/// Ranglisten (024). Der Name ist zugleich `p_board` auf dem Server.
+enum LeaderBoard {
+  bullet, blitz, rapid, week, lastWeek, month, puzzle, rush;
+
+  String get sql => this == lastWeek ? 'last_week' : name;
+
+  /// Elo einer Bedenkzeit.
+  bool get isElo => this == bullet || this == blitz || this == rapid;
+
+  /// Punkte aus einem Zeitraum (Sieg 2, Remis 1).
+  bool get isPoints => this == week || this == lastWeek || this == month;
+  bool get isPuzzle => this == puzzle || this == rush;
+}
+
+/// Mit wem man sich vergleicht.
+enum LeaderScope { world, country, friends, clan }
+
+/// Platz in einer Rangliste.
+class LeaderEntry {
+  const LeaderEntry({
+    required this.place,
+    required this.total,
     required this.player,
-    required this.games,
-    required this.wins,
-    required this.draws,
-    required this.points,
+    required this.value,
+    this.games = 0,
+    this.wins = 0,
+    this.draws = 0,
+    this.provisional = false,
   });
+
+  final int place;
+
+  /// Wie viele Spieler insgesamt in dieser Rangliste stehen.
+  final int total;
   final OnlineProfile player;
+
+  /// Elo, Punkte, Rätsel-Wertung oder Rekord – je nach Rangliste.
+  final int value;
+
+  /// Partien (bei Rätseln: gelöste Rätsel).
   final int games;
   final int wins;
   final int draws;
+
+  /// Elo noch unsicher (unter 10 Partien oder lange nicht gespielt).
+  final bool provisional;
+
+  int get losses => games - wins - draws;
+
+  static LeaderEntry fromJson(Map<String, dynamic> j) => LeaderEntry(
+    place: (j['place'] as num).toInt(),
+    total: (j['total'] as num).toInt(),
+    player: OnlineProfile.fromJson({...j, 'id': j['player_id']}),
+    value: (j['value'] as num).toInt(),
+    games: (j['games'] as num).toInt(),
+    wins: (j['wins'] as num).toInt(),
+    draws: (j['draws'] as num).toInt(),
+    provisional: j['provisional'] == true,
+  );
+}
+
+/// Platz eines Clans: Punkte aller Mitglieder in dieser Woche.
+class ClanRankEntry {
+  const ClanRankEntry({
+    required this.place,
+    required this.clan,
+    required this.members,
+    required this.avgRating,
+    required this.points,
+    this.mine = false,
+  });
+
+  final int place;
+  final OnlineClan clan;
+  final int members;
+  final int avgRating;
   final int points;
+  final bool mine;
+
+  static ClanRankEntry fromJson(Map<String, dynamic> j) => ClanRankEntry(
+    place: (j['place'] as num).toInt(),
+    clan: OnlineClan.fromJson({...j, 'id': j['clan_id']}),
+    members: (j['members'] as num).toInt(),
+    avgRating: (j['avg_rating'] as num).toInt(),
+    points: (j['points'] as num).toInt(),
+    mine: j['mine'] == true,
+  );
+}
+
+/// Beginn der laufenden Woche: Montag 00:00 UTC (wie auf dem Server).
+DateTime weekStart(DateTime now) {
+  final n = now.toUtc();
+  return DateTime.utc(n.year, n.month, n.day - (n.weekday - 1));
 }
 
 /// Platz in einer Arena (Tabelle `arena_players`).
@@ -879,8 +956,11 @@ class OnlineMessage {
 
 /// Fehler vom Server, verständlich formuliert.
 class OnlineException implements Exception {
-  const OnlineException(this.message);
-  final String message;
+  const OnlineException(this._german);
+  final String _german;
+
+  /// Meldung in der gewählten Sprache.
+  String get message => errorText(_german);
   @override
   String toString() => message;
 }
@@ -933,6 +1013,9 @@ abstract class OnlineApi {
   /// Spielstand aus dem Konto (null = noch keiner gespeichert).
   Future<CloudSave?> loadCloudSave();
 
+  /// Wann der Spielstand im Konto zuletzt gespeichert wurde (null = keiner).
+  Future<DateTime?> cloudSaveTime();
+
   /// Spielstand ins Konto schreiben (ersetzt den alten).
   Future<void> storeCloudSave(String data, {required String appVersion});
 
@@ -955,11 +1038,6 @@ abstract class OnlineApi {
     String? bio,
     String? favoriteOpening,
   });
-  Future<List<OnlineProfile>> ranking({int limit = 100});
-
-  /// Beste Spieler der laufenden Woche (ab Montag 00:00 UTC).
-  Future<List<WeeklyEntry>> weeklyRanking({int limit = 50});
-
   /// Eigene Rätsel-Werte melden (höchstens alle 5 s; gelöst/Rekord sinken nie).
   Future<void> submitPuzzleScore({
     required int rating,
@@ -968,12 +1046,16 @@ abstract class OnlineApi {
     required int rushBest,
   });
 
-  /// Rätsel-Rangliste (alle oder nur Freunde + man selbst).
-  Future<List<PuzzleScore>> puzzleRanking({
-    PuzzleRankBy by = PuzzleRankBy.rating,
-    bool friendsOnly = false,
-    int limit = 50,
+  /// Rangliste: die besten [top] Plätze und immer auch der eigene Platz mit
+  /// zwei Nachbarn davor und dahinter.
+  Future<List<LeaderEntry>> leaderboard(
+    LeaderBoard board, {
+    LeaderScope scope = LeaderScope.world,
+    int top = 50,
   });
+
+  /// Clans nach Punkten der Woche (der eigene ist immer dabei).
+  Future<List<ClanRankEntry>> clanLeaderboard({int top = 50});
 
   /// Kurznachricht senden (höchstens alle 3 Sekunden).
   Future<GameEmote> sendEmote(String gameId, int code);
@@ -1173,6 +1255,10 @@ abstract class OnlineApi {
     required bool rated,
   });
 
+  /// Nur Besitzer: Stehen Bots in den Ranglisten?
+  Future<bool> rankingBots();
+  Future<void> setRankingBots(bool show);
+
   Future<void> dispose();
 }
 
@@ -1222,6 +1308,7 @@ class FakeOnlineServer {
   /// Bots (wie Tabelle bot_players) und ihre Schalter (bot_settings).
   final bots = <String, BotInfo>{};
   BotSettings botSettings = const BotSettings();
+  bool rankingBots = false;
 
   /// Bot anlegen (für Tests): Profil + Eintrag in [bots].
   String addBot(String name, {int rating = 1200, double tempo = 1, String opening = ''}) {
@@ -1401,6 +1488,9 @@ class FakeOnlineApi implements OnlineApi {
   Future<CloudSave?> loadCloudSave() async => server.saves[_uid];
 
   @override
+  Future<DateTime?> cloudSaveTime() async => server.saves[_uid]?.updatedAt;
+
+  @override
   Future<void> storeCloudSave(String data, {required String appVersion}) async {
     if (isGuest) throw const OnlineException('Nur mit Konto möglich.');
     server.saves[_uid] = CloudSave(data: data, appVersion: appVersion, updatedAt: server.now());
@@ -1467,13 +1557,6 @@ class FakeOnlineApi implements OnlineApi {
   }
 
   @override
-  Future<List<OnlineProfile>> ranking({int limit = 100}) async {
-    final list = server.profiles.values.toList()
-      ..sort((a, b) => b.rating.compareTo(a.rating));
-    return list.take(limit).toList();
-  }
-
-  @override
   Future<GameEmote> sendEmote(String gameId, int code) async {
     if (code < 0 || code >= emoteCount) throw const OnlineException('Unbekannte Nachricht');
     final g = server.games[gameId];
@@ -1506,34 +1589,6 @@ class FakeOnlineApi implements OnlineApi {
   ];
 
   @override
-  Future<List<WeeklyEntry>> weeklyRanking({int limit = 50}) async {
-    final now = server.now().toUtc();
-    final monday = DateTime.utc(now.year, now.month, now.day).subtract(Duration(days: now.weekday - 1));
-    final rows = <String, List<int>>{}; // games, wins, draws, points
-    for (final g in server.games.values) {
-      if (g.status != OnlineGameStatus.finished || !g.rated || g.moves.length < 2) continue;
-      final end = (g.lastMoveAt ?? g.createdAt ?? now).toUtc();
-      if (end.isBefore(monday)) continue;
-      for (final (id, white) in [(g.whiteId, true), (g.blackId, false)]) {
-        if (id == null) continue;
-        final pts = g.result == '1/2-1/2' ? 1 : ((g.result == '1-0') == white ? 2 : 0);
-        final r = rows.putIfAbsent(id, () => [0, 0, 0, 0]);
-        r[0]++;
-        if (pts == 2) r[1]++;
-        if (pts == 1) r[2]++;
-        r[3] += pts;
-      }
-    }
-    final list = [
-      for (final MapEntry(key: id, value: r) in rows.entries)
-        WeeklyEntry(player: server.profiles[id]!, games: r[0], wins: r[1], draws: r[2], points: r[3]),
-    ]..sort((a, b) => b.points != a.points
-        ? b.points.compareTo(a.points)
-        : (b.wins != a.wins ? b.wins.compareTo(a.wins) : b.player.rating.compareTo(a.player.rating)));
-    return list.take(limit).toList();
-  }
-
-  @override
   Future<void> submitPuzzleScore({
     required int rating,
     required int bestRating,
@@ -1555,32 +1610,121 @@ class FakeOnlineApi implements OnlineApi {
     );
   }
 
+  /// Punkte (Partien, Siege, Remis, Punkte) je Spieler in einem Zeitraum.
+  Map<String, List<int>> _points(DateTime from, [DateTime? to]) {
+    final rows = <String, List<int>>{};
+    for (final g in server.games.values) {
+      if (g.status != OnlineGameStatus.finished || !g.rated || g.moves.length < 2) continue;
+      final end = (g.endedAt ?? g.lastMoveAt ?? g.createdAt ?? server.now()).toUtc();
+      if (end.isBefore(from) || (to != null && !end.isBefore(to))) continue;
+      for (final (id, white) in [(g.whiteId, true), (g.blackId, false)]) {
+        if (id == null) continue;
+        final pts = g.result == '1/2-1/2' ? 1 : ((g.result == '1-0') == white ? 2 : 0);
+        final r = rows.putIfAbsent(id, () => [0, 0, 0, 0]);
+        r[0]++;
+        if (pts == 2) r[1]++;
+        if (pts == 1) r[2]++;
+        r[3] += pts;
+      }
+    }
+    return rows;
+  }
+
   @override
-  Future<List<PuzzleScore>> puzzleRanking({
-    PuzzleRankBy by = PuzzleRankBy.rating,
-    bool friendsOnly = false,
-    int limit = 50,
+  Future<List<LeaderEntry>> leaderboard(
+    LeaderBoard board, {
+    LeaderScope scope = LeaderScope.world,
+    int top = 50,
   }) async {
-    final rush = by == PuzzleRankBy.rush;
+    final monday = weekStart(server.now());
+    final now = server.now().toUtc();
+    // Spieler -> Wert, Partien, Siege, Remis, vorläufig.
+    final rows = <String, (int, int, int, int, bool)>{};
+    if (board.isElo) {
+      for (final r in server.ratings.values) {
+        if (r.category.name != board.name || r.games == 0) continue;
+        rows[r.playerId] = (r.rating.round(), r.games, 0, 0, r.games < 10 || r.rd > 150);
+      }
+    } else if (board.isPuzzle) {
+      for (final e in server.puzzleScores.values) {
+        final v = board == LeaderBoard.rush ? e.rushBest : e.rating;
+        if (board == LeaderBoard.rush ? v == 0 : e.solved == 0) continue;
+        rows[e.player.id] = (v, e.solved, 0, 0, false);
+      }
+    } else {
+      final pts = switch (board) {
+        LeaderBoard.week => _points(monday),
+        LeaderBoard.lastWeek => _points(monday.subtract(const Duration(days: 7)), monday),
+        _ => _points(DateTime.utc(now.year, now.month)),
+      };
+      pts.forEach((id, r) => rows[id] = (r[3], r[0], r[1], r[2], false));
+    }
+    final me = server.profiles[_uid]!;
+    final clan = server.members[_uid]?.clan;
+    bool inScope(String id) => switch (scope) {
+      LeaderScope.world => true,
+      LeaderScope.country => me.country != null && server.profiles[id]!.country == me.country,
+      LeaderScope.friends => id == _uid || _isFriend(id),
+      LeaderScope.clan => clan != null && server.members[id]?.clan == clan,
+    };
     final list = [
-      for (final e in server.puzzleScores.values)
-        if ((rush ? e.rushBest > 0 : e.solved > 0) &&
-            (!friendsOnly || e.player.id == _uid || _isFriend(e.player.id)))
-          PuzzleScore(
-            player: server.profiles[e.player.id]!,
-            rating: e.rating,
-            bestRating: e.bestRating,
-            solved: e.solved,
-            rushBest: e.rushBest,
-            updatedAt: e.updatedAt,
-          ),
+      for (final e in rows.entries)
+        if (server.profiles[e.key] != null &&
+            (server.rankingBots || !server.bots.containsKey(e.key)) &&
+            inScope(e.key))
+          e,
     ]..sort((a, b) {
-        final d = rush ? b.rushBest.compareTo(a.rushBest) : b.rating.compareTo(a.rating);
-        if (d != 0) return d;
-        final s = b.solved.compareTo(a.solved);
-        return s != 0 ? s : a.updatedAt!.compareTo(b.updatedAt!);
+        for (final d in [b.value.$1 - a.value.$1, b.value.$3 - a.value.$3, b.value.$2 - a.value.$2]) {
+          if (d != 0) return d;
+        }
+        return a.key.compareTo(b.key);
       });
-    return list.take(limit.clamp(1, 100)).toList();
+    final mine = list.indexWhere((e) => e.key == _uid);
+    return [
+      for (final (i, e) in list.indexed)
+        if (i < top.clamp(1, 100) || (mine >= 0 && (i - mine).abs() <= 2))
+          LeaderEntry(
+            place: i + 1,
+            total: list.length,
+            player: server.profiles[e.key]!,
+            value: e.value.$1,
+            games: e.value.$2,
+            wins: e.value.$3,
+            draws: e.value.$4,
+            provisional: e.value.$5,
+          ),
+    ];
+  }
+
+  @override
+  Future<List<ClanRankEntry>> clanLeaderboard({int top = 50}) async {
+    final pts = _points(weekStart(server.now()));
+    final myClan = server.members[_uid]?.clan;
+    final rows = [
+      for (final c in server.clans.values)
+        if ([
+          for (final m in server.members.entries)
+            if (m.value.clan == c.id) m.key,
+        ] case final ids when ids.isNotEmpty)
+          (
+            clan: c,
+            n: ids.length,
+            avg: (ids.fold(0, (s, id) => s + server.profiles[id]!.rating) / ids.length).round(),
+            points: ids.fold(0, (s, id) => s + (pts[id]?[3] ?? 0)),
+          ),
+    ]..sort((a, b) => a.points != b.points ? b.points - a.points : b.avg - a.avg);
+    return [
+      for (final (i, r) in rows.indexed)
+        if (i < top.clamp(1, 100) || r.clan.id == myClan)
+          ClanRankEntry(
+            place: i + 1,
+            clan: r.clan,
+            members: r.n,
+            avgRating: r.avg,
+            points: r.points,
+            mine: r.clan.id == myClan,
+          ),
+    ];
   }
 
   @override
@@ -2703,6 +2847,18 @@ class FakeOnlineApi implements OnlineApi {
       waitSeconds: waitSeconds.clamp(3, 120),
       rated: rated,
     );
+  }
+
+  @override
+  Future<bool> rankingBots() async {
+    if (server.profiles[_uid]?.isAdmin != true) throw const OnlineException('Nur der Besitzer.');
+    return server.rankingBots;
+  }
+
+  @override
+  Future<void> setRankingBots(bool show) async {
+    if (server.profiles[_uid]?.isAdmin != true) throw const OnlineException('Nur der Besitzer.');
+    server.rankingBots = show;
   }
 
   @override

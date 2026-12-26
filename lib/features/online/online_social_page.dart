@@ -358,7 +358,7 @@ class _OnlinePlayerPageState extends State<OnlinePlayerPage> {
             children: [
               Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
               if (g.ratingChangeFor(widget.player.id) case final c?)
-                Text(c > 0 ? '+$c' : '$c',
+                Text(ltr(c > 0 ? '+$c' : '$c'),
                     key: Key('player_change_${g.id}'),
                     style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
             ],

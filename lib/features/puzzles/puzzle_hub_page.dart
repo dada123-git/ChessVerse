@@ -11,7 +11,8 @@ import '../../core/widgets/royal_scaffold.dart';
 import '../board/chess_position.dart';
 import '../home/showcase_widgets.dart';
 import '../online/online_service.dart';
-import '../online/puzzle_ranking_page.dart';
+import '../online/leaderboard_page.dart';
+import '../online/online_api.dart';
 import 'puzzle.dart';
 import 'puzzle_page.dart';
 import 'puzzle_service.dart';
@@ -191,7 +192,7 @@ class PuzzleHubPage extends StatelessWidget {
                         icon: Icons.leaderboard_outlined,
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => const PuzzleRankingPage(),
+                            builder: (_) => const LeaderboardPage(start: LeaderBoard.puzzle),
                           ),
                         ),
                       ),

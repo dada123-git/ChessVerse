@@ -17,6 +17,7 @@ import '../treasury/share_image.dart';
 import 'chronicle.dart';
 import 'premium_features.dart';
 import 'premium_widgets.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Schach-Rückblick. Das Jahr ist gratis, die Monate sind Premium.
 class ChroniclePage extends StatefulWidget {
@@ -179,7 +180,7 @@ class ChronicleCard extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(value,
-                textAlign: TextAlign.right,
+                textAlign: TextAlign.end,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: _text, fontSize: 12.5, fontWeight: FontWeight.w600)),
@@ -211,7 +212,7 @@ class ChronicleCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(tx('SCHACH-RÜCKBLICK', 'CHESS RECAP'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: _gold, fontSize: 11, letterSpacing: 3, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: _gold, fontSize: 11, letterSpacing: AppText.tracking(3), fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,
@@ -248,7 +249,7 @@ class ChronicleCard extends StatelessWidget {
                 const Spacer(),
                 Text(AppInfo.name.toUpperCase(),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: _gold, fontSize: 10.5, letterSpacing: 3, fontWeight: FontWeight.w700)),
+                    style: TextStyle(color: _gold, fontSize: 10.5, letterSpacing: AppText.tracking(3), fontWeight: FontWeight.w700)),
               ]),
             ),
           ),
@@ -270,10 +271,16 @@ class _Bars extends StatelessWidget {
     final first = values.indexOf(top);
     final names = months
         ? const ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
-        : isEnglish
-            ? const ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']
-            : const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-    return SizedBox(
+        : [
+            tx('Mo', 'Mo'),
+            tx('Di', 'Tu'),
+            tx('Mi', 'We'),
+            tx('Do', 'Th'),
+            tx('Fr', 'Fr'),
+            tx('Sa', 'Sa'),
+            tx('So', 'Su'),
+          ];
+    return LeftToRight(child: SizedBox(
       height: 78,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -298,6 +305,6 @@ class _Bars extends StatelessWidget {
             ),
         ],
       ),
-    );
+    ));
   }
 }

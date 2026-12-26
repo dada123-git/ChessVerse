@@ -305,8 +305,8 @@ class _MedalTile extends StatelessWidget {
                 children: [
                   AchievementMedal(achievement: a, earned: earned, size: 40),
                   if (earned)
-                    Positioned(
-                      right: -3,
+                    PositionedDirectional(
+                      end: -3,
                       bottom: -3,
                       child: Icon(Icons.verified, key: Key('unlocked_${a.id}'), size: 16, color: a.rarity.color),
                     ),

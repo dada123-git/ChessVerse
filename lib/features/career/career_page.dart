@@ -471,7 +471,7 @@ class _CareerHub extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(width: 36, child: Text('$v', textAlign: TextAlign.right)),
+        SizedBox(width: 36, child: Text('$v', textAlign: TextAlign.end)),
       ],
     ),
   );
@@ -548,7 +548,7 @@ class _CareerHub extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               _bar(tx('Energie', 'Energy'), c.energy),
-              _bar('Form', c.form),
+              _bar(tx('Form', 'Form'), c.form),
               if (next != null) ...[
                 const SizedBox(height: 10),
                 Text(

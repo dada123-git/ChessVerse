@@ -22,30 +22,29 @@ class ExplainLine {
   final bool opponent;
 }
 
-String _noun(PieceType t) => switch (t) {
-      PieceType.pawn => tx('Bauer', 'pawn'),
-      PieceType.knight => tx('Springer', 'knight'),
-      PieceType.bishop => tx('Läufer', 'bishop'),
-      PieceType.rook => tx('Turm', 'rook'),
-      PieceType.queen => tx('Dame', 'queen'),
-      PieceType.king => tx('König', 'king'),
+String _nounDe(PieceType t) => switch (t) {
+      PieceType.pawn => 'Bauer',
+      PieceType.knight => 'Springer',
+      PieceType.bishop => 'Läufer',
+      PieceType.rook => 'Turm',
+      PieceType.queen => 'Dame',
+      PieceType.king => 'König',
     };
 
+String _noun(PieceType t) => tx(_nounDe(t), t.name);
+
 /// „den Springer“ / „die Dame“ / „den Bauern“ (Akkusativ).
-String _acc(PieceType t) {
-  if (isEnglish) return 'the ${_noun(t)}';
-  return switch (t) {
-    PieceType.queen => 'die Dame',
-    PieceType.pawn => 'den Bauern',
-    _ => 'den ${_noun(t)}',
-  };
-}
+String _acc(PieceType t) => tx(
+    switch (t) {
+      PieceType.queen => 'die Dame',
+      PieceType.pawn => 'den Bauern',
+      _ => 'den ${_nounDe(t)}',
+    },
+    'the ${t.name}');
 
 /// „der Springer“ / „die Dame“ (Nominativ).
-String _nom(PieceType t) {
-  if (isEnglish) return 'the ${_noun(t)}';
-  return t == PieceType.queen ? 'die Dame' : 'der ${_noun(t)}';
-}
+String _nom(PieceType t) => tx(
+    t == PieceType.queen ? 'die Dame' : 'der ${_nounDe(t)}', 'the ${t.name}');
 
 String _mv(ChessPosition p, ChessMove m) => san(p.notation(m));
 

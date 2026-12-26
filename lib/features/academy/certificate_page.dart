@@ -17,9 +17,7 @@ class CertificatePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = certificate.date;
-    final date = isEnglish
-        ? '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}'
-        : '${d.day}.${d.month}.${d.year}';
+    final date = dateText(d);
     return RoyalScaffold(
       appBar: AppBar(
         title: Text(tx('Zertifikat', 'Certificate'), style: AppText.display(20)),

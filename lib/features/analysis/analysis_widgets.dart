@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/l10n/strings.dart';
 import '../board/chess_position.dart';
 import 'game_analysis.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Farbe je Zug-Einstufung.
 /// Eigene „Royal Luxury“-Farben (Edelsteine und Metalle).
@@ -255,13 +256,13 @@ class LineChart extends StatelessWidget {
   final double height;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
+  Widget build(BuildContext context) => LeftToRight(child: ClipRRect(
     borderRadius: BorderRadius.circular(10),
     child: CustomPaint(
       size: Size(double.infinity, height),
       painter: _LinePainter(values),
     ),
-  );
+  ));
 }
 
 class _LinePainter extends CustomPainter {

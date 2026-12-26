@@ -1,0 +1,7 @@
+ChessRegent Beta 1.4.0 (Build 111) - 25.12.2026
+Basis 1.3.0+109. Enthaelt 1.3.1 (Fehlersuche), Coach-Analyse, Ranglisten, zehn Sprachen (siehe CHANGELOG.md).
+1) SQL ZUERST: supabase/024_leaderboards.sql im Supabase-SQL-Editor ausfuehren (Kontrolle: bots_in_ranglisten = false).
+2) HOCHLADEN: Inhalt von chessregent-web-1.4.zip bei Cloudflare (Worker chessregent). 814 Dateien.
+   Zurueck auf 1.3: Cloudflare-Version a4e2ec8c-5ddb-480c-8189-3ec1193abe90 neu ausrollen.
+3) PC: update_1.4.zip (geaendert gegenueber 1.3) in C:\dev\ChessVerse entpacken und
+   lib\features\online\puzzle_ranking_page.dart loeschen (DEPLOY_1.3.txt mit committen).

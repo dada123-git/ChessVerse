@@ -8,7 +8,7 @@ import '../../core/theme/app_colors.dart';
 import 'online_api.dart';
 import 'online_history.dart';
 import 'online_service.dart';
-import 'puzzle_ranking_page.dart';
+import 'puzzle_score_sync.dart';
 
 /// Hinweise aus dem Online-Bereich: Wo bist du am Zug, wer lädt dich ein,
 /// wer möchte dein Freund sein, welcher Clan fordert euch heraus?
@@ -83,7 +83,14 @@ class OnlineAlerts extends ChangeNotifier {
 
   Future<void> _refreshOnce() async {
     final s = OnlineService.instance;
-    if (!s.ready) return;
+    if (!s.ready) {
+      // Abgemeldet: keine alten Zahlen stehen lassen.
+      if (s.state == OnlineState.idle) {
+        _active = null;
+        set();
+      }
+      return;
+    }
     try {
       final api = s.api;
       final me = api.userId;
@@ -221,8 +228,8 @@ class AlertDot extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           child,
-          Positioned(
-            right: -6,
+          PositionedDirectional(
+            end: -6,
             top: -4,
             child: Container(
               key: const Key('alert_dot'),

@@ -178,7 +178,7 @@ class FlashcardService extends ChangeNotifier {
     final box = correct ? ((old?.box ?? 1) + 1).clamp(1, kMaxBox) : 1;
     final s = CardState(
       box: box,
-      due: today.add(Duration(days: kBoxDays[box - 1])),
+      due: DateTime(today.year, today.month, today.day + kBoxDays[box - 1]),
       reps: (old?.reps ?? 0) + 1,
       lapses: (old?.lapses ?? 0) + (correct ? 0 : 1),
     );
@@ -190,7 +190,10 @@ class FlashcardService extends ChangeNotifier {
 
   /// Wann kommt die Karte wieder? In Worten.
   static String nextText(CardState s, DateTime now) {
-    final d = _day(s.due).difference(_day(now)).inDays;
+    // In UTC gerechnet: ein Tag mit Zeitumstellung hat nur 23 Stunden.
+    final d = DateTime.utc(s.due.year, s.due.month, s.due.day)
+        .difference(DateTime.utc(now.year, now.month, now.day))
+        .inDays;
     if (d <= 0) return tx('heute noch einmal', 'again today');
     if (d == 1) return tx('morgen', 'tomorrow');
     return tx('in $d Tagen', 'in $d days');

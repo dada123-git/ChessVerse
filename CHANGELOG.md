@@ -4,6 +4,61 @@
 
 Alle wichtigen Änderungen, neueste zuerst.
 
+## Beta 1.4.0 – 25.12.2026
+
+Enthält auch alle Korrekturen aus Beta 1.3.1.
+
+Coach
+- Coach erkennt jetzt die Fehlerart: „Figur eingestellt“, „Drohung übersehen“, „Deckung aufgegeben“, „Gabel zugelassen“, „Matt zugelassen“, „Matt verpasst“, „Gewinn verpasst“, „Stellung verschlechtert“ – mit Erklärung, wie man den Fehler beim nächsten Mal merkt. Die betroffene Figur wird auf dem Brett rot markiert. Der bessere Zug bleibt weiterhin versteckt.
+- Neue Datenleiste im Coach-Bereich (Trainingspartie): Material, Entwicklung, König, bedrohte eigene Figuren, Ziele beim Gegner, Anzahl Züge – mit „?“-Erklärung.
+- Coach-Bericht nach jeder Trainingspartie: Genauigkeit in %, Vergleich mit deinem Schnitt, Kurve der Gewinnchance, Genauigkeit je Abschnitt (Eröffnung/Mittelspiel/Endspiel), Fehlerarten, die drei Schlüsselmomente (besserer Zug erst auf Knopfdruck), Wendepunkt, beste Serie und ein Ziel für die nächste Partie.
+- Coach-Seite: neuer Bereich „Dein Lernverlauf“ (Genauigkeit der letzten Partien als Balken, Trend, häufigste Fehlerarten).
+
+Ranglisten
+- Neue Ranglisten-Seite: Elo getrennt nach Bullet, Blitz und Rapid, Punkte der Woche und des Monats, Rätsel-Wertung, Zeit-Challenge und Clans.
+- Vergleich weltweit, im eigenen Land, unter Freunden oder im Clan.
+- Siegertreppchen für die ersten drei, dazu die Besten der letzten Woche.
+- Der eigene Platz steht immer oben, auch außerhalb der besten 50, mit den Nachbarn in der Liste und der Veränderung seit dem letzten Besuch.
+- Bots stehen nicht mehr in den Ranglisten. Schalter für den Besitzer: Profil → Konto → „Online-Gegner (Bots)“.
+- Neue SQL-Datei: 024_leaderboards.sql (vor dem Online-Stellen ausführen).
+
+Zehn Sprachen
+- Neun neue Sprachen: Chinesisch, Hindi, Spanisch, Arabisch, Französisch, Bengalisch, Portugiesisch, Indonesisch und Urdu. Mit Englisch sind damit die zehn größten Sprachen der Welt dabei, dazu Deutsch.
+- Auswahl unter Einstellungen > Sprache. Es wird nur die gewählte Sprache geladen.
+- Arabisch und Urdu laufen von rechts nach links; Brett, Züge und Uhren bleiben wie gewohnt.
+- Züge, Datum und Kommazahlen erscheinen in der Schreibweise der Sprache.
+- Fehlermeldungen beim Anmelden und online erscheinen jetzt auch auf Englisch übersetzt (vorher teils deutsch).
+
+## Beta 1.3.1 – 24.12.2026
+
+Große Fehlersuche durch die ganze App.
+
+Konto und Spielstand
+- App ohne Internet geöffnet: Man wird nicht mehr abgemeldet, und das Gast-Konto (Wertung, Freunde) geht nicht mehr verloren.
+- Ein Konto auf zwei Geräten: Der neuere Spielstand wird nicht mehr überschrieben. Ohne eigene Änderung wird er beim Start geladen, sonst fragt die App.
+- Ist der Spielstand im Konto gerade nicht erreichbar, bietet die App „Nochmal versuchen“ an, statt ihn zu überschreiben.
+- Ohne Internet steht jetzt ein verständlicher Hinweis statt einer technischen Meldung.
+- Ohne Internet gestartet: Verbindung und Speichern werden später nachgeholt.
+- Auch gelöste Rätsel und Lektionen zählen als eigener Spielstand.
+
+Online
+- Fünffache Stellungswiederholung und 75-Züge-Regel beenden die Partie (blieb vorher hängen).
+- Uhr stimmt nach dem Wiederöffnen einer Partie und nach einem Remis-Angebot.
+- Vorgemerkter Zug geht nicht mehr verloren, wenn der Gegner sehr schnell antwortet.
+- Nimmt man eine andere Partie an, wird die eigene wartende Herausforderung zurückgezogen. Keine zwei Partien übereinander mehr.
+- Zug nicht gesendet (kein Internet): Das Brett springt zurück, statt zu hängen.
+- Bot zieht nach einer Verbindungsstörung weiter. Doppeltippen verschickt keine doppelten Einladungen.
+- Nach dem Abmelden verschwinden die roten Zahlen.
+- Weniger Neuzeichnen während der Partie (spart Akku).
+
+Partie, Analyse, Rätsel
+- Zurücknehmen oder „Neue Partie“ direkt nach dem Ende: Das alte Ergebnis erscheint nicht mehr über der laufenden Partie.
+- Läuft die Zeit bei der Bauernumwandlung ab, kommt das Ergebnis nur einmal.
+- „Neue Partie“ mit Coach fängt wirklich frisch an.
+- Zurückgenommene und neu beendete Partien werden neu analysiert.
+- Serien und Karteikarten stimmen auch bei der Zeitumstellung.
+- Menüs und Online-Partie passen auch quer, auf kleinen Handys und bei großer Schrift.
+
 ## Beta 1.3.0 – 24.12.2026
 
 Figuren-Bewegung zum Anpassen (Einstellungen > Spiel > Figuren-Bewegung, eigene Seite mit Vorschau-Brett).

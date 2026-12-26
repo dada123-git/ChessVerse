@@ -132,16 +132,16 @@ class _OpeningsPageState extends State<OpeningsPage> {
   }
 }
 
-/// Zugfolge in der gewählten Sprache (Deutsch: S, L, T, D, K).
+/// Zugfolge mit den Figurenbuchstaben der gewählten Sprache.
 String lineMovesLabel(String moves) {
-  if (isEnglish) return moves;
+  if (AppStrings.current.pieceLetters == 'KQRBN') return ltr(moves);
   final g = gameFromMoves(moves);
   final b = StringBuffer();
   for (var i = 0; i < g.moves.length; i++) {
     if (i.isEven) b.write('${i ~/ 2 + 1}. ');
-    b.write('${g.moves[i].notation} ');
+    b.write('${san(g.moves[i].notation)} ');
   }
-  return b.toString().trim();
+  return ltr(b.toString().trim());
 }
 
 /// Brett und Zugfolge öffnen: Analyse oder gegen den Computer weiterspielen.

@@ -13,9 +13,12 @@ import '../../core/theme/app_colors.dart';
 import '../settings/settings_service.dart';
 import 'coach_analyst.dart';
 import 'coach_elo.dart';
+import 'coach_insight.dart';
+import 'coach_report_view.dart';
 import 'coach_service.dart';
 import 'coach_voice.dart';
 import 'coaches.dart';
+import '../../core/widgets/left_to_right.dart';
 
 Color toneColor(CoachTone t) => switch (t) {
       CoachTone.good => const Color(0xFF6FBF73),
@@ -42,6 +45,9 @@ class CoachPanel extends StatefulWidget {
     required this.ownMove,
     this.advice,
     this.showBetter = false,
+    this.stats,
+    this.report,
+    this.previousAccuracy,
     this.onShowBetter,
     this.onTakeBack,
     this.fewHints = false,
@@ -76,6 +82,9 @@ class CoachPanel extends StatefulWidget {
   final VoidCallback onCorrectWithHint;
   final VoidCallback onContinue;
   final bool showBetter;
+  final List<StatChip>? stats;
+  final CoachReport? report;
+  final int? previousAccuracy;
   final VoidCallback? onShowBetter;
   final VoidCallback? onTakeBack;
   final bool fewHints;
@@ -130,6 +139,13 @@ class _CoachPanelState extends State<CoachPanel> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (widget.report != null) ...[
+                    CoachReportView(report: widget.report!, previousAccuracy: widget.previousAccuracy),
+                    const SizedBox(height: 6),
+                  ] else if (widget.stats != null && widget.stats!.isNotEmpty) ...[
+                    CoachStatsRow(stats: widget.stats!),
+                    const SizedBox(height: 4),
+                  ],
                   if (widget.checking)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -146,7 +162,7 @@ class _CoachPanelState extends State<CoachPanel> {
                     for (final pt in shown) _PointRow(point: pt),
                     if (widget.compact && points.length > 2)
                       Align(
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: TextButton(
                           key: const Key('coach_more'),
                           onPressed: () => setState(() => _open = !_open),
@@ -374,7 +390,7 @@ class _EvalBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = cp.clamp(-1500, 1500);
     final share = 1 / (1 + math.exp(-c / 250));
-    return Padding(
+    return LeftToRight(child: Padding(
       key: const Key('coach_eval_bar'),
       padding: const EdgeInsets.only(top: 2, bottom: 4),
       child: Row(children: [
@@ -395,6 +411,6 @@ class _EvalBar extends StatelessWidget {
         const SizedBox(width: 6),
         Text(coach, style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
       ]),
-    );
+    ));
   }
 }

@@ -36,9 +36,7 @@ class DailyGoalsCard extends StatelessWidget {
                 border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
               ),
               child: Text(
-                isEnglish
-                    ? '🔥 Goal streak $streak'
-                    : '🔥 Ziel-Serie $streak',
+                tx('🔥 Ziel-Serie $streak', '🔥 Goal streak $streak'),
                 key: const Key('goal_streak'),
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
               ),

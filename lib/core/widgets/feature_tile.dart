@@ -37,8 +37,8 @@ class FeatureTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: Stack(
           children: [
-            Positioned(
-              right: -14,
+            PositionedDirectional(
+              end: -14,
               bottom: -18,
               child: Icon(icon,
                   size: tall ? 96 : 76, color: AppColors.gold.withValues(alpha: 0.07)),

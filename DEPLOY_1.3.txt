@@ -1,0 +1,4 @@
+ChessRegent Beta 1.3.0 (Build 109) - 24.12.2026
+Basis 1.2.0+108. Neu: Figuren-Bewegung anpassbar, Lauf-Klaenge. Keine neue SQL.
+HOCHLADEN: Inhalt von chessregent-web-1.3.zip bei Cloudflare (Worker chessregent) als neue Version.
+PC: update_1.3.zip (geaenderte Dateien gegenueber 1.2) in C:\dev\ChessVerse entpacken.

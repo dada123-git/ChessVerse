@@ -7,6 +7,7 @@ import '../coach/coach_service.dart';
 import '../coach/coach_voice.dart';
 import '../coach/coaches.dart';
 import '../coach/coach_analyst.dart';
+import '../coach/coach_insight.dart';
 import '../coach/coach_elo.dart';
 import '../coach/coach_panel.dart';
 
@@ -34,6 +35,7 @@ import '../rating/rating_widgets.dart';
 import 'board_layout.dart';
 import '../../core/widgets/royal_alert.dart';
 import '../../core/l10n/strings.dart';
+import '../../core/widgets/left_to_right.dart';
 
 /// Eine Partie: lokal zu zweit oder gegen den Computer.
 class GamePage extends StatefulWidget {
@@ -337,6 +339,7 @@ class _GamePageState extends State<GamePage> {
   @override
   void initState() {
     super.initState();
+    if (widget.coach != null) CoachGameLog.reset();
     _resumeOnce = widget.resume;
     _setupGame();
     if (_computerToMove) _startComputer();
@@ -518,6 +521,15 @@ class _GamePageState extends State<GamePage> {
               ? CoachMoment.win
               : CoachMoment.loss);
       if (won && !_helpUsed) CoachService.instance.recordBeaten(coach);
+      if (_coachTraining) {
+        final r = CoachGameLog.report();
+        if (r != null) {
+          // Zurückgenommen und neu beendet: alten Bericht ersetzen.
+          CoachService.instance.recordReport(r.toSummary(DateTime.now()),
+              replaceLast: _coachReport != null);
+          _coachReport = r;
+        }
+      }
     }
     final humanSide = _vsComputer || widget.event != null;
     SoundService.instance.play(outcome.winner == null
@@ -527,6 +539,7 @@ class _GamePageState extends State<GamePage> {
             : outcome.winner == widget.humanColor
                 ? GameSound.win
                 : GameSound.loss);
+    final gameId = _gameId;
     final record = await _persist();
     // Erst den letzten Zug zeigen (3,5 s), dann das Ergebnis – antippen
     // überspringt die Pause.
@@ -541,7 +554,9 @@ class _GamePageState extends State<GamePage> {
       await Future.any([done.future, Future<void>.delayed(Duration(milliseconds: pauseMs))]);
       if (mounted) setState(() => _endPause = null);
     }
-    if (mounted) _showGameOver(outcome, record);
+    // In der Pause zurückgenommen oder neu angefangen: Ergebnis gilt nicht mehr.
+    if (!mounted || _gameId != gameId || !identical(_game.outcome?.reason, outcome.reason)) return;
+    _showGameOver(outcome, record);
   }
 
   void _tick(Timer _) {
@@ -553,7 +568,10 @@ class _GamePageState extends State<GamePage> {
       _cancelComputer();
       _game.flag(flagged);
       clock.stop();
-      setState(() => _selected = null);
+      setState(() {
+        _selected = null;
+        _awaitCorrection = false;
+      });
       _finish(_game.outcome!);
       return;
     }
@@ -644,7 +662,9 @@ class _GamePageState extends State<GamePage> {
       promotion = SettingsService.instance.value.autoQueen
           ? PieceType.queen
           : await _askPromotion(_position.sideToMove);
-      if (promotion == null) {
+      // Während der Auswahl kann die Zeit abgelaufen sein.
+      if (!mounted) return;
+      if (promotion == null || !_canInteract) {
         _dragged = false;
         setState(() => _selected = null); // abgebrochen
         return;
@@ -679,6 +699,21 @@ class _GamePageState extends State<GamePage> {
 
   /// Besseren Zug erst auf Wunsch zeigen (selbst nachdenken).
   bool _showBetter = false;
+
+  /// Bericht nach einer Trainingspartie.
+  CoachReport? _coachReport;
+  List<StatChip>? _stats;
+  String? _statsFen;
+
+  List<StatChip>? get _coachStats {
+    if (!_coachTraining) return null;
+    final fen = _position.toFen();
+    if (_statsFen != fen) {
+      _statsFen = fen;
+      _stats = positionStats(_position, widget.humanColor);
+    }
+    return _stats;
+  }
   int? _badgeSquare;
 
   /// Trainingspartie mit Trainer: Hinweise, Kommentare, Korrektur.
@@ -745,6 +780,17 @@ class _GamePageState extends State<GamePage> {
       seed: moveNo,
     );
     CoachService.instance.recordWeaknesses(fb.weaknesses);
+    CoachGameLog.add(MoveLog(
+      moveNo: moveNo,
+      played: moveWords(before, played),
+      quality: fb.quality ?? MoveQuality.good,
+      winBefore: best == null ? (fb.evalAfter == null ? 50 : winChance(fb.evalAfter!)) : winChance(best.score),
+      winAfter: fb.evalAfter == null ? 50 : winChance(fb.evalAfter!),
+      phase: phaseOf(before),
+      kind: fb.kind,
+      better: best != null && best.move != played ? moveWords(before, best.move) : null,
+      fen: before.toFen(),
+    ));
     setState(() {
       _coachChecking = false;
       _feedback = fb;
@@ -774,9 +820,16 @@ class _GamePageState extends State<GamePage> {
       _badgeSquare = null;
       _selected = null;
       final clock = _clock;
-      if (clock != null && _game.moves.isNotEmpty) clock.start(_position.sideToMove);
+      if (clock != null) {
+        if (_game.moves.isEmpty) {
+          clock.stop();
+        } else {
+          clock.start(_position.sideToMove);
+        }
+      }
     });
     _persist();
+    _prepareCoach();
     if (withHint) _coachTip();
   }
 
@@ -946,16 +999,17 @@ class _GamePageState extends State<GamePage> {
     ]);
     if (cancelled()) return;
     final result = results.first as EngineResult?;
+    // Engine ohne Antwort: lieber irgendeinen erlaubten Zug als Stillstand.
+    final legal = _position.legalMoves;
+    final move = result?.move ??
+        (legal.isEmpty ? null : legal[Random().nextInt(legal.length)]);
     setState(() {
       _thinking = false;
-      if (result != null) {
-        _game.play(
-          result.move.from,
-          result.move.to,
-          promotion: result.move.promotion,
-        );
+      if (move != null) {
+        _game.play(move.from, move.to, promotion: move.promotion);
       }
     });
+    if (move == null) return;
     _afterMove();
   }
 
@@ -1026,7 +1080,7 @@ class _GamePageState extends State<GamePage> {
       ? (c == PieceColor.white ? _whiteName : _blackName) ?? c.label
       : c == widget.humanColor
       ? _data.profile.displayName
-      : widget.event?.opponent ?? widget.coach?.label ?? 'Computer';
+      : widget.event?.opponent ?? widget.coach?.label ?? tx('Computer', 'Computer');
 
   /// Siegerehrung für das Ergebnis-Fenster.
   Widget _ceremony(GameOutcome outcome) {
@@ -1165,6 +1219,9 @@ class _GamePageState extends State<GamePage> {
   void _undo() {
     if (!_game.canUndo) return;
     _helpUsed = true;
+    _skipEndPause();
+    // Nach Partieende oder Pause läuft die Spielzeit jetzt weiter.
+    _playWatch.start();
     setState(() {
       if (_thinking) {
         // Computer rechnet noch: eigenen letzten Zug zurücknehmen.
@@ -1260,6 +1317,7 @@ class _GamePageState extends State<GamePage> {
       _game.resign(loser);
       _clock?.stop();
       _selected = null;
+      _awaitCorrection = false;
     });
     _finish(_game.outcome!);
   }
@@ -1280,7 +1338,9 @@ class _GamePageState extends State<GamePage> {
       backgroundColor: AppColors.surface,
       builder: (sheet) => StatefulBuilder(
         builder: (sheet, setSheet) => SafeArea(
-          child: Column(
+          // Scrollbar: Handy quer oder große Schrift.
+          child: SingleChildScrollView(
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (!_vsComputer)
@@ -1381,6 +1441,7 @@ class _GamePageState extends State<GamePage> {
               const SizedBox(height: 8),
             ],
           ),
+          ),
         ),
       ),
     );
@@ -1389,13 +1450,40 @@ class _GamePageState extends State<GamePage> {
   void _newGame() {
     // Bewusst neu angefangen: die alte, unbeendete Partie verwerfen.
     if (_game.outcome == null) _data.clearCurrent(id: _gameId);
+    _skipEndPause();
+    _moveSound?.cancel();
     setState(() {
       _cancelComputer();
       _setupGame();
       _selected = null;
       _intro = GameShow.enabled(context);
+      // Coach: nichts aus der alten Partie stehen lassen.
+      _coachHint = null;
+      _hint = null;
+      _feedback = null;
+      _showBetter = false;
+      _badgeSquare = null;
+      _awaitCorrection = false;
+      _coachChecking = false;
+      _advice = null;
+      _ownMoveNote = null;
+      _ownMoveCount = 0;
     });
     if (_computerToMove) _startComputer();
+    if (widget.coach != null) {
+      CoachGameLog.reset();
+      _coachReport = null;
+      CoachVoice.instance.skip();
+      _prepareCoach();
+      _coachSay(CoachMoment.start);
+      if (_coachTraining && !_computerToMove) _giveAdvice(null, null);
+    }
+  }
+
+  /// Pause nach Partieende abbrechen (zurückgenommen oder neue Partie).
+  void _skipEndPause() {
+    final p = _endPause;
+    if (p != null && !p.isCompleted) p.complete();
   }
 
   @override
@@ -1512,6 +1600,8 @@ class _GamePageState extends State<GamePage> {
                   interactive: _canInteract,
                   hint: _coachHint,
                   marks: {
+                    if (_hint == null && _feedback?.dangerSquare != null && _feedback!.showArrows)
+                      _feedback!.dangerSquare!: const Color(0x88E06B5F),
                     if (_hint?.mark != null) _hint!.mark!: AppColors.gold.withValues(alpha: 0.55),
                     if (outcome?.reason == GameEndReason.checkmate &&
                         _position.kingSquare(_position.sideToMove) != null)
@@ -1632,6 +1722,9 @@ class _GamePageState extends State<GamePage> {
                   ownMove: _ownMoveNote,
                   advice: _advice,
                   showBetter: _showBetter,
+                  stats: _coachStats,
+                  report: _game.outcome != null ? _coachReport : null,
+                  previousAccuracy: CoachService.instance.avgAccuracy(skipLast: 1),
                   onShowBetter: () => setState(() => _showBetter = true),
                   onTakeBack: _coachTraining && _game.canUndo && !_thinking ? _undo : null,
                   fewHints: CoachService.instance.fewHints,
@@ -1790,7 +1883,7 @@ class _PlayerStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     final white = color == PieceColor.white;
     final name = isComputer
-        ? (opponentName ?? 'Computer')
+        ? (opponentName ?? tx('Computer', 'Computer'))
         : isHuman
         ? tx('Du', 'You')
         : localName ?? color.label;
@@ -1909,7 +2002,7 @@ class _ClockFace extends StatelessWidget {
         : low
         ? const Color(0xFFE8705C)
         : AppColors.textMuted;
-    return AnimatedContainer(
+    return LeftToRight(child: AnimatedContainer(
       duration: const Duration(milliseconds: 200),
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -1926,7 +2019,7 @@ class _ClockFace extends StatelessWidget {
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
-    );
+    ));
   }
 }
 
